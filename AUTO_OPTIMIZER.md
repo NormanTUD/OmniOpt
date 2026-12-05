@@ -340,6 +340,9 @@ scores. Use it to reconstruct why AUTO changed its strategy.
 
 ## Requirements and troubleshooting
 
+See `AUTO_OPTIMIZER_OUTSIDE_SANDBOX.md` for the exact commands to run on your own host and for the files to send back.
+
+
 `.tests/main` installs the requirements from `requirements.txt` into the managed
 virtual environment. If the installation is skipped on purpose, use
 `DONT_INSTALL_MODULES=1` after installing the test tools manually.

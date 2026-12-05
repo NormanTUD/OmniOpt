@@ -188,3 +188,11 @@ Current blocker (repeated here on purpose)
     cannot be executed here. They must run on the glibc CI/HPC host. All pure
     Python orchestration, statistics, GUI helper and fake optimizer tests run
     here.
+
+Outside sandbox handoff
+-----------------------
+[x] AUTO_OPTIMIZER_OUTSIDE_SANDBOX.md lists the host checks, local glibc
+    runtime commands, local and Slurm meta runs, nested metrics runs and the
+    result files to send back.
+[~] Waiting for real host output for the Ax runtime, meta CI, nested HPC
+    self-tuning and GUI/share verification.

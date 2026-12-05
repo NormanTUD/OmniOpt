@@ -34,7 +34,7 @@ requirements first:
 python3 .tests/main --only=install_requirements
 ```
 
-## Local glibc checks
+## Local `glibc` checks
 
 ```bash
 CI=1 python3 .tests/main --only=auto_optimizer_runtime

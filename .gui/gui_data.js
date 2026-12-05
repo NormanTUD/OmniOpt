@@ -132,7 +132,9 @@ var valid_models_with_descriptions = Object.fromEntries(
 	])
 );
 
-var model_list_html = `<ul class="make_markable">${model_data.map(model => `
+valid_models_with_descriptions["AUTO"] = "Measure the completed trials, group the problem by practical properties, and choose the next algorithm for each batch with a written reason. Starts with a fixed SOBOL phase and records decisions and metrics under .tools.";
+
+var model_list_html = `<ul class="make_markable"><li><strong>AUTO</strong>: ${valid_models_with_descriptions["AUTO"]}</li>${model_data.map(model => `
 	<li><strong>${model.id}</strong>: ${valid_models_with_descriptions[model.id]}</li>
 `).join('')}</ul>`;
 
@@ -140,7 +142,7 @@ var model_list_html_custom_generation_strategy = `<ul class="make_markable">${mo
 	<li><strong>${model.id}</strong>: ${valid_models_with_descriptions[model.id]}</li>
 `).join('')}</ul>`;
 
-var valid_models = model_data.map(model => model.id);
+var valid_models = ["AUTO"].concat(model_data.map(model => model.id));
 
 var valid_models_generation_strategy = model_data
     .filter(model => !model.hide_in_custom_generation_strategy)
@@ -417,7 +419,7 @@ var hiddenTableData = [
 		options: valid_models.map(model => ({ text: model, value: model })),
 		required: true,
 		info: model_list_html,
-		help: "The model chosen here tries to make an informed choice (except SOBOL, which means random search) about where to look for new hyperparameters. Different models are useful for different optimization problems, though which is best for what is something that I still need to search exactly (TODO!)"
+		help: "The model chosen here tries to make an informed choice (except SOBOL, which means random search) about where to look for new hyperparameters. Different models are useful for different optimization problems. AUTO starts with a fixed SOBOL phase, then measures every batch and explains why it picks the next algorithm."
 	},
 	{
 		label: "External program for EXTERNAL_GENERATOR",

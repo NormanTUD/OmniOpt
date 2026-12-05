@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Checks for the pure metric, grouping and ranking functions of the AUTO model."""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Dict, List, Sequence
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+AUTO_PATH = REPO_ROOT / ".auto_optimizer.py"
+
+auto = SourceFileLoader("auto_optimizer_metrics_test", str(AUTO_PATH)).load_module()
+
+
+def _record(
+    index: int,
+    params: Dict[str, Any],
+    results: Dict[str, float],
+    node: str = "SOBOL",
+    run_time: float = 1.0,
+) -> Dict[str, Any]:
+    row: Dict[str, Any] = {
+        "trial_index": index,
+        "trial_status": "COMPLETED",
+        "generation_node": node,
+        "run_time": run_time,
+        "queue_time": 0.0,
+    }
+    row.update(params)
+    row.update(results)
+    return row
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def test_distribution_metrics() -> None:
+    values = [0.0, 0.0, 1e-12, 0.5, 1.0, 100.0]
+    metrics = auto._ao_distribution_metrics(values)
+    _check(metrics["near_zero_fraction"] >= 0.5, "near zero mass was not detected")
+    _check(metrics["max"] == 100.0, "max value is wrong")
+    _check(0.0 <= metrics["unique_ratio"] <= 1.0, "unique ratio out of range")
+
+
+def test_sparse_high_dimensional_classification() -> None:
+    records: List[Dict[str, Any]] = []
+    for index in range(30):
+        params = {f"x{dim}": 0.0 for dim in range(40)}
+        active = [0, 3, 7, 11, 19]
+        for dim in active:
+            params[f"x{dim}"] = math.sin(index * (dim + 1)) * 2.0
+        loss = sum(params[f"x{dim}"] ** 2 for dim in active)
+        records.append(_record(index, params, {"loss": loss}, run_time=2.0))
+    observations = auto.auto_observations_from_records(list(records), ["loss"], [f"x{dim}" for dim in range(40)])
+    metrics = auto.auto_compute_metrics(
+        observations,
+        ["loss"],
+        [f"x{dim}" for dim in range(40)],
+        {"loss": True},
+    )
+    classification = auto.auto_classify_problem(metrics)
+    _check(metrics["n_parameters"] == 40, "parameter count is wrong")
+    _check(classification["groups"]["high_dimensional"] >= 0.5, "high dimension was not detected")
+    _check(
+        classification["groups"]["sparse_high_dimensional"] >= 0.3,
+        "sparse high dimension was not detected",
+    )
+    defaults = auto.auto_load_defaults()
+    recommendations = auto.auto_recommend_algorithms(metrics, classification, defaults)
+    _check(bool(recommendations), "no recommendation was produced")
+    _check(recommendations[0]["model"] != "OPTUNA_CMAES", "a low dimensional model won on sparse data")
+
+
+def test_multimodal_and_noisy_classification() -> None:
+    records: List[Dict[str, Any]] = []
+    for index in range(40):
+        x = -3.0 + 6.0 * (index % 20) / 19.0
+        y = -3.0 + 6.0 * ((index * 7) % 20) / 19.0
+        loss = 20.0 + x * x + y * y - 10.0 * (math.cos(2.0 * math.pi * x) + math.cos(2.0 * math.pi * y))
+        noise = ((index % 3) - 1) * 0.8
+        records.append(_record(index, {"x": x, "y": y}, {"loss": loss + noise}))
+    observations = auto.auto_observations_from_records(records, ["loss"], ["x", "y"])
+    metrics = auto.auto_compute_metrics(observations, ["loss"], ["x", "y"], {"loss": True})
+    classification = auto.auto_classify_problem(metrics)
+    _check(classification["groups"]["multimodal"] >= 0.4, "multimodal shape was not detected")
+    _check(metrics["topology_metrics"]["max_holes"] >= 0, "hole curve is missing")
+
+
+def test_multi_objective_filtering() -> None:
+    records: List[Dict[str, Any]] = []
+    for index in range(20):
+        x = index / 19.0
+        records.append(
+            _record(
+                index,
+                {"x": x},
+                {"loss_a": x * x, "loss_b": (1.0 - x) ** 2},
+            )
+        )
+    observations = auto.auto_observations_from_records(records, ["loss_a", "loss_b"], ["x"])
+    metrics = auto.auto_compute_metrics(
+        observations,
+        ["loss_a", "loss_b"],
+        ["x"],
+        {"loss_a": True, "loss_b": True},
+    )
+    classification = auto.auto_classify_problem(metrics)
+    _check(classification["groups"]["multi_objective"] == 1.0, "multi objective was not detected")
+    defaults = auto.auto_load_defaults()
+    recommendations = auto.auto_recommend_algorithms(metrics, classification, defaults)
+    selected, _ = auto.auto_pick_recommendation(recommendations, "", defaults)
+    _check(selected["model"] in {"BOTORCH_MODULAR", "OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE", "SOBOL", "FACTORIAL", "OPTUNA_RANDOM", "OPTUNA_QMC"}, "multi objective filter failed")
+
+
+def test_decision_files() -> None:
+    records: List[Dict[str, Any]] = []
+    for index in range(10):
+        x = index / 9.0
+        records.append(
+            _record(
+                index,
+                {"learning_rate": 10 ** (-5 + 4 * x), "dropout": 0.1 + 0.2 * x},
+                {"loss": (x - 0.6) ** 2},
+                node="BOTORCH_MODULAR",
+                run_time=3.0,
+            )
+        )
+    observations = auto.auto_observations_from_records(
+        records,
+        ["loss"],
+        ["learning_rate", "dropout"],
+    )
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        state = auto.AOState(tools_dir=tmp_dir)
+        decision = state.decide(
+            observations=observations,
+            result_names=["loss"],
+            parameter_names=["learning_rate", "dropout"],
+            minimize_flags={"loss": True},
+            completed_jobs=10,
+            fixed_sobol_steps=5,
+            current_model="BOTORCH_MODULAR",
+        )
+        state.record(decision)
+        csv_path = os.path.join(tmp_dir, auto.AO_DECISION_FILENAME)
+        metrics_path = os.path.join(tmp_dir, auto.AO_METRICS_FILENAME)
+        _check(os.path.exists(csv_path), "decision.csv was not written")
+        _check(os.path.exists(metrics_path), "metrics.jsonl was not written")
+        with open(csv_path, mode="r", encoding="utf-8") as handle:
+            content = handle.read()
+        _check("selected_model" in content, "decision.csv has no selected model column")
+        _check("explanation" in content, "decision.csv has no explanation column")
+        with open(metrics_path, mode="r", encoding="utf-8") as handle:
+            first = json.loads(handle.readline())
+        _check("metrics" in first, "metrics.jsonl has no metric bundle")
+        _check(first["measurement_site"]["signature"], "measurement site signature is missing")
+
+
+def test_defaults_file_is_valid() -> None:
+    defaults = auto.auto_load_defaults()
+    _check(defaults["version"] == 1, "defaults version is missing")
+    _check("BOTORCH_MODULAR" in defaults["models"], "core model defaults are missing")
+    _check("selection" in defaults, "selection defaults are missing")
+    _check("smooth_low_dimensional" in defaults["groups"], "group defaults are missing")
+
+
+def main() -> int:
+    tests = [
+        test_distribution_metrics,
+        test_sparse_high_dimensional_classification,
+        test_multimodal_and_noisy_classification,
+        test_multi_objective_filtering,
+        test_decision_files,
+        test_defaults_file_is_valid,
+    ]
+    for test in tests:
+        print(f"[auto-metrics] running {test.__name__} ...")
+        test()
+        print(f"[auto-metrics] ok {test.__name__}")
+    print("[auto-metrics] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[auto-metrics] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[auto-metrics] ERROR: {error}. Run with Python --traceback for details.")
+        raise

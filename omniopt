@@ -2629,18 +2629,23 @@ shown_run_live_share_command: bool = False
 ci_env: bool = os.getenv("CI", "false").lower() == "true"
 original_print = print
 overwritten_to_random: bool = False
+AUTO_OPTIMIZER_ENABLED: bool = False
+AUTO_OPTIMIZER_STATE: Any = None
+AUTO_OPTIMIZER_CURRENT_MODEL: str = ""
+AUTO_OPTIMIZER_LAST_OBSERVATIONS: int = -1
+AUTO_OPTIMIZER_FALLBACK_USED: bool = False
 
 valid_occ_types: list = ["geometric", "euclid", "signed_harmonic", "signed_minkowski", "weighted_euclid", "composite"]
 joined_valid_occ_types: str = ", ".join(valid_occ_types)
 
-SUPPORTED_MODELS = ["SOBOL", "FACTORIAL", "SAASBO", "BOTORCH_MODULAR", "UNIFORM", "BO_MIXED", "RANDOMFOREST", "EXTERNAL_GENERATOR", "PSEUDORANDOM", "TPE", "OPTUNA_TPE", "OPTUNA_CMAES", "OPTUNA_GP", "OPTUNA_RANDOM", "OPTUNA_GRID", "OPTUNA_QMC", "OPTUNA_BruteForce", "OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE"]  # type: ignore
+SUPPORTED_MODELS = ["SOBOL", "FACTORIAL", "SAASBO", "BOTORCH_MODULAR", "UNIFORM", "BO_MIXED", "RANDOMFOREST", "EXTERNAL_GENERATOR", "PSEUDORANDOM", "TPE", "OPTUNA_TPE", "OPTUNA_CMAES", "OPTUNA_GP", "OPTUNA_RANDOM", "OPTUNA_GRID", "OPTUNA_QMC", "OPTUNA_BruteForce", "OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE", "AUTO"]  # type: ignore
 SUPPORTED_MODELS: list = SUPPORTED_MODELS
 joined_supported_models: str = ", ".join(SUPPORTED_MODELS)
 
 special_col_names: list = ["arm_name", "generation_method", "trial_index", "trial_status", "generation_node", "idxs", "start_time", "end_time", "run_time", "exit_code", "program_string", "signal", "hostname", "submit_time", "queue_time", "metric_name", "mean", "sem", "worker_generator_uuid", "runtime", "status"]
 
 IGNORABLE_COLUMNS: list = ["start_time", "end_time", "hostname", "signal", "exit_code", "run_time", "program_string"] + special_col_names
-uncontinuable_models: list = ["RANDOMFOREST", "EXTERNAL_GENERATOR", "PSEUDORANDOM", "HUMAN_INTERVENTION_MINIMUM", "OPTUNA_TPE", "OPTUNA_CMAES", "OPTUNA_GP", "OPTUNA_RANDOM", "OPTUNA_GRID", "OPTUNA_QMC", "OPTUNA_BruteForce", "OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE"]
+uncontinuable_models: list = ["RANDOMFOREST", "EXTERNAL_GENERATOR", "PSEUDORANDOM", "HUMAN_INTERVENTION_MINIMUM", "OPTUNA_TPE", "OPTUNA_CMAES", "OPTUNA_GP", "OPTUNA_RANDOM", "OPTUNA_GRID", "OPTUNA_QMC", "OPTUNA_BruteForce", "OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE", "AUTO"]
 
 post_generation_constraints: list = []
 abandoned_trial_indices: list = []
@@ -4109,6 +4114,18 @@ try:
         if args.seed is not None:
             with spinner("Importing ax random seed..."):
                 ax_backend.set_rng_seed(args.seed)
+
+    with spinner("Loading auto optimizer..."):
+        import importlib.util as _ao_spec_util
+        _ao_module_path = f"{script_dir}/.auto_optimizer.py"
+        _ao_module_spec = _ao_spec_util.spec_from_file_location(
+            name="auto_optimizer",
+            location=_ao_module_path,
+        )
+        if _ao_module_spec is None or _ao_module_spec.loader is None:
+            raise ImportError(f"Could not load .auto_optimizer.py from {_ao_module_path}")
+        auto_optimizer = importlib.util.module_from_spec(_ao_module_spec)
+        _ao_module_spec.loader.exec_module(auto_optimizer)
 
     with spinner("Loading executor backend..."):
         _eb_path = f"{script_dir}/.executor_backend.py"
@@ -12835,6 +12852,194 @@ def get_batched_arms(nr_of_jobs_to_get: int, reload_state: bool = True) -> list:
 
     return batched_arms
 
+def auto_optimizer_is_selected() -> bool:
+    """Return True when the user selected --model AUTO."""
+    global AUTO_OPTIMIZER_ENABLED
+    if AUTO_OPTIMIZER_ENABLED:
+        return True
+    try:
+        if str(getattr(args, "model", "") or "").upper() == "AUTO":
+            AUTO_OPTIMIZER_ENABLED = True
+    except Exception as e:
+        print_debug(f"[auto] Could not check whether AUTO is active: {e}")
+    return AUTO_OPTIMIZER_ENABLED
+
+def auto_optimizer_init_state() -> None:
+    """Create the decision state and the editable defaults file."""
+    global AUTO_OPTIMIZER_STATE
+    try:
+        if AUTO_OPTIMIZER_STATE is None:
+            AUTO_OPTIMIZER_STATE = auto_optimizer.AOState()
+        defaults_path = auto_optimizer.auto_ensure_defaults_file()
+        tools_dir = auto_optimizer.auto_get_tools_dir()
+        original_print(f"[auto] Decisions: {os.path.join(tools_dir, 'decision.csv')}")
+        original_print(f"[auto] Metrics:   {os.path.join(tools_dir, 'metrics.jsonl')}")
+        original_print(f"[auto] Defaults:  {defaults_path}")
+    except Exception as e:
+        print_red(
+            f"[auto] Could not prepare the auto optimizer files: {e}. "
+            "Check that the .tools directory is writable or set OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR to a writable folder. "
+            "AUTO will continue with safe built-in defaults."
+        )
+        try:
+            AUTO_OPTIMIZER_STATE = auto_optimizer.AOState(tools_dir=os.path.join(tempfile.gettempdir(), "omniopt_auto_optimizer"))
+        except Exception as fallback_error:
+            AUTO_OPTIMIZER_STATE = None
+            print_red(f"[auto] Could not create a fallback state either: {fallback_error}. AUTO will keep the current model.")
+        print_debug(f"[auto] init failure: {e}\n{traceback.format_exc()}")
+
+def auto_optimizer_result_flags() -> Dict[str, bool]:
+    """Map every result name to True for minimize and False for maximize."""
+    flags: Dict[str, bool] = {}
+    for index, name in enumerate(arg_result_names):
+        mode = arg_result_min_or_max[index] if index < len(arg_result_min_or_max) else "min"
+        flags[name] = str(mode).lower() != "max"
+    return flags
+
+def auto_optimizer_collect_observations() -> list:
+    """Read all completed trials, preferring the live Ax experiment."""
+    try:
+        df = fetch_and_prepare_trials()
+        if df is not None and hasattr(df, "to_dict"):
+            records = df.to_dict("records")
+            return auto_optimizer.auto_observations_from_records(records, arg_result_names, global_param_names)
+    except Exception as e:
+        print_debug(f"[auto] Could not read trials from Ax: {e}. Reading the results CSV instead.")
+    try:
+        return auto_optimizer.auto_observations_from_csv(RESULT_CSV_FILE, arg_result_names, global_param_names)
+    except Exception as e:
+        print_red(
+            f"[auto] Could not read completed trials from {RESULT_CSV_FILE}: {e}. "
+            "The current generation strategy is kept so the run can continue."
+        )
+        return []
+
+def auto_optimizer_current_node_name() -> str:
+    """Return the active generation node name, or an empty string on failure."""
+    try:
+        if global_gs is None:
+            return ""
+        return str(ax_backend.generation_strategy_current_node_name(global_gs))
+    except Exception as e:
+        print_debug(f"[auto] Could not read the current generation node: {e}")
+        return ""
+
+def auto_optimizer_minimum_observations(state: Any) -> int:
+    """Read the minimum number of completed trials from the defaults."""
+    try:
+        defaults = state.get_defaults() if state is not None else auto_optimizer.auto_load_defaults()
+        return int(defaults.get("selection", {}).get("min_observations_for_dynamic", 4))
+    except Exception:
+        return 4
+
+def auto_optimizer_log_decision(decision: Any) -> None:
+    """Show the full decision and the reasons as a rich panel."""
+    try:
+        table = Table(show_header=False, box=box.SIMPLE)
+        table.add_column("Field", style="bold cyan")
+        table.add_column("Value")
+        table.add_row("Measurement site", decision.site_signature)
+        table.add_row("Completed trials", str(decision.n_observations))
+        table.add_row("Problem groups", ", ".join(decision.labels) if decision.labels else decision.top_group)
+        table.add_row("Previous model", decision.previous_model or "none")
+        table.add_row("Chosen model", decision.selected_model)
+        for highlight in auto_optimizer.auto_summarize_metric_groups(decision.metrics):
+            table.add_row("Measurement", highlight)
+        for index, entry in enumerate(decision.recommendations[:3], start=1):
+            table.add_row(
+                f"Option {index}",
+                f"{entry.get('model')} (score {entry.get('score')})",
+            )
+        text_lines = list(decision.explanation)
+        table.add_row("Why", "\n".join(text_lines))
+        console.print(Panel(table, title="AUTO optimizer decision", border_style="cyan"))
+    except Exception as e:
+        print_debug(f"[auto] Rich rendering failed: {e}")
+        original_print(auto_optimizer.auto_render_decision(decision))
+
+def auto_optimizer_rebuild_generation_strategy(model: str, remaining: int) -> None:
+    """Replace the active generation strategy with one node for ``model``."""
+    global global_gs, generation_strategy_names, generation_strategy_human_readable
+    safe_remaining = max(1, int(remaining))
+    try:
+        node = create_node(model, safe_remaining, None, is_last=True)
+        new_gs = ax_backend.create_generation_strategy(name=f"AUTO:{model}", nodes=[node])
+        global_gs = new_gs
+        step_name = get_step_name(model, safe_remaining)
+        generation_strategy_names = [step_name]
+        generation_strategy_human_readable = step_name
+        print_debug(f"[auto] Rebuilt generation strategy with {step_name}")
+    except Exception as e:
+        print_red(
+            f"[auto] Could not build a generation strategy for {model}: {e}. "
+            "AUTO will keep the previous strategy if it is usable; otherwise it falls back to SOBOL."
+        )
+        print_debug(f"[auto] generation strategy failure: {e}\n{traceback.format_exc()}")
+        if global_gs is None:
+            try:
+                set_global_gs_to_sobol()
+                print_yellow("[auto] Fell back to SOBOL so the optimization can continue.")
+            except Exception as fallback_error:
+                print_red(
+                    f"[auto] The SOBOL fallback also failed: {fallback_error}. "
+                    "Please re-run with --model BOTORCH_MODULAR and report the log."
+                )
+
+def auto_optimizer_apply_before_generation() -> None:
+    """Measure the current data and switch the model for the next batch."""
+    global AUTO_OPTIMIZER_STATE, AUTO_OPTIMIZER_CURRENT_MODEL, AUTO_OPTIMIZER_LAST_OBSERVATIONS
+    if not auto_optimizer_is_selected():
+        return
+    try:
+        node_name = auto_optimizer_current_node_name()
+        if node_name.lower().startswith("sobol") or node_name.lower().startswith("random"):
+            print_debug(f"[auto] Fixed SOBOL phase is still active ({node_name}). No dynamic switch yet.")
+            return
+        state = AUTO_OPTIMIZER_STATE
+        if state is None:
+            auto_optimizer_init_state()
+            state = AUTO_OPTIMIZER_STATE
+        if state is None:
+            print_red("[auto] No auto optimizer state is available. The current model is kept.")
+            return
+        observations = auto_optimizer_collect_observations()
+        minimum = auto_optimizer_minimum_observations(state)
+        decision = state.decide(
+            observations=observations,
+            result_names=arg_result_names,
+            parameter_names=global_param_names,
+            minimize_flags=auto_optimizer_result_flags(),
+            completed_jobs=len(observations),
+            fixed_sobol_steps=random_steps,
+            current_model=AUTO_OPTIMIZER_CURRENT_MODEL,
+        )
+        if decision.n_observations < minimum:
+            keep_model = AUTO_OPTIMIZER_CURRENT_MODEL or "BOTORCH_MODULAR"
+            decision.selected_model = keep_model
+            decision.changed_model = False
+            decision.explanation.append(
+                f"Only {decision.n_observations} completed trial(s) are available; at least {minimum} are needed for a reliable switch."
+            )
+            decision.explanation.append(f"I keep {keep_model} until there is more evidence.")
+            print_yellow(
+                f"[auto] {decision.n_observations}/{minimum} completed trials measured. "
+                f"Keeping {keep_model}; the next batch will be measured again."
+            )
+        state.record(decision)
+        auto_optimizer_log_decision(decision)
+        AUTO_OPTIMIZER_LAST_OBSERVATIONS = decision.n_observations
+        if global_gs is None or decision.selected_model != AUTO_OPTIMIZER_CURRENT_MODEL:
+            remaining = max_eval - count_done_jobs() + get_nr_of_imported_jobs()
+            auto_optimizer_rebuild_generation_strategy(decision.selected_model, remaining)
+            AUTO_OPTIMIZER_CURRENT_MODEL = decision.selected_model
+    except Exception as e:
+        print_red(auto_optimizer.auto_format_error("choosing the next algorithm", e))
+        print_yellow(
+            "[auto] The current generation strategy is kept. "
+            "Use --debug for a detailed trace, or choose a fixed --model if this repeats."
+        )
+        print_debug(f"[auto] apply failure: {e}\n{traceback.format_exc()}")
+
 def fetch_next_trials(nr_of_jobs_to_get: int, recursion: bool = False) -> Tuple[Dict[int, Any], bool]:
     die_101_if_no_ax_client_or_experiment_or_gs()
 
@@ -12914,6 +13119,8 @@ def generate_trials(n: int, recursion: bool) -> Tuple[Dict[int, Any], bool]:
         max_retries = max(max_retries, n * 2)
 
     try:
+        auto_optimizer_apply_before_generation()
+
         # Load the experiment state once per generation round.  Afterwards we
         # keep working on the in-memory ax_client so that trials created below
         # are visible to the generator.  Reloading before every single arm
@@ -13061,6 +13268,7 @@ def handle_generation_failure(
     requested: int,
     recursion: bool
 ) -> Tuple[Dict[int, Any], bool]:
+    global AUTO_OPTIMIZER_FALLBACK_USED
     external_failure = _find_external_generator_failure(e)
     if external_failure is not None:
         _fatal_error(str(external_failure), 248)
@@ -13089,6 +13297,24 @@ def handle_generation_failure(
         # it as an unexpected general exception; the warning above already
         # explains what happened.
         return {}, True
+
+    if auto_optimizer_is_selected() and not recursion and not AUTO_OPTIMIZER_FALLBACK_USED:
+        AUTO_OPTIMIZER_FALLBACK_USED = True
+        print_red(
+            f"[auto] The selected model could not create new points: {e}. "
+            "Falling back to BOTORCH_MODULAR so the run can continue. "
+            "Check the chosen model requirements or use --debug for details."
+        )
+        try:
+            auto_optimizer_rebuild_generation_strategy("BOTORCH_MODULAR", max(1, max_eval - count_done_jobs() + get_nr_of_imported_jobs()))
+            return fetch_next_trials(requested, True)
+        except Exception as fallback_error:
+            print_red(
+                f"[auto] The BOTORCH_MODULAR fallback also failed: {fallback_error}. "
+                "Switching to SOBOL so the run can finish instead of crashing."
+            )
+            set_global_gs_to_sobol()
+            return fetch_next_trials(requested, True)
 
     print_red(f"handle_generation_failure: General Exception: {e}")
 
@@ -13484,6 +13710,8 @@ def get_next_nr_steps(_num_parallel_jobs: int, _max_eval: int) -> int:
 def select_model(model_arg: Any) -> Any:
     """Selects the model based on user input or defaults to BOTORCH_MODULAR."""
     available_models = ax_backend.list_supported_model_names()
+    if model_arg and str(model_arg).upper() == "AUTO":
+        return ax_backend.select_model("BOTORCH_MODULAR")
     chosen_model = ax_backend.select_model(model_arg)
 
     if model_arg and str(model_arg).upper() not in available_models:
@@ -13877,6 +14105,16 @@ def setup_default_generation_strategy() -> None:
 
     chosen_model = get_chosen_model()
     print_debug(f"Chosen model: {chosen_model}")
+
+    if chosen_model == "AUTO":
+        global AUTO_OPTIMIZER_ENABLED
+        AUTO_OPTIMIZER_ENABLED = True
+        auto_optimizer_init_state()
+        print_yellow(
+            f"AUTO is active. The first {random_steps} point(s) are fixed SOBOL jobs. "
+            "After that, each batch is measured and the next algorithm is chosen with a written reason."
+        )
+        chosen_model = "BOTORCH_MODULAR"
 
     if chosen_model == "SOBOL":
         set_random_steps(max_eval)

@@ -21,16 +21,16 @@ import os
 import random
 import statistics
 import time
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-_scipy_ndimage: Any = None
+_scipy_ndimage: Any
 try:  # Optional speed-up; the fallback below is dependency free.
-    from scipy import ndimage as _scipy_ndimage
+    from scipy import ndimage as _scipy_ndimage_import
+    _scipy_ndimage = _scipy_ndimage_import
 except Exception:
     _scipy_ndimage = None
 
@@ -116,6 +116,7 @@ class AODecision:
     metrics: Dict[str, Any]
     recommendations: List[Dict[str, Any]]
     explanation: List[str]
+    labels: List[str]
     changed_model: bool
     status: str = "ok"
 
@@ -1475,6 +1476,7 @@ def auto_build_decision(
         metrics=metrics,
         recommendations=recommendations[:8],
         explanation=explanation,
+        labels=list(classification.get("labels", [])),
         changed_model=bool(current_model) and selected_model != current_model,
     )
 
@@ -1534,7 +1536,7 @@ def _ao_decision_csv_row(decision: AODecision) -> Dict[str, Any]:
         "previous_model": decision.previous_model,
         "changed_model": decision.changed_model,
         "top_group": decision.top_group,
-        "labels": ",".join(decision.explanation[:1]),
+        "labels": ",".join(decision.labels),
         "groups": json.dumps(decision.groups, sort_keys=True),
         "top_recommendations": json.dumps(decision.recommendations[:5], sort_keys=True),
         "explanation": " | ".join(decision.explanation),

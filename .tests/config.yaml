@@ -924,6 +924,24 @@ tests:
     cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_meta_ci"
     wanted_exit_code: 0
     tags: [suite:auto_optimizer, quick:never, env:ci]
+  - id: auto_optimizer_hpc_metrics_self_check
+    class: auto_optimizer_meta
+    name: "AUTO HPC metrics wrapper self check"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_hpc_metrics --self-check"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+  - id: auto_optimizer_hpc_metrics_ci
+    class: auto_optimizer_meta
+    name: "AUTO HPC metrics nested self tuning"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_hpc_metrics_ci"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:never, env:ci]
+  - id: auto_optimizer_share
+    class: auto_optimizer_share
+    name: "AUTO share type and reason data"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_share"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
   - id: auto_optimizer_gui_security
     class: auto_optimizer_security
     name: "AUTO GUI security checks"

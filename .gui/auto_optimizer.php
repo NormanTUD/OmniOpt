@@ -154,6 +154,50 @@
 			</tbody>
 		</table>
 	<?php endif; ?>
+	<?php
+		$last_generated = "";
+		if (is_array($stats) && isset($stats["meta_runs"]) && is_array($stats["meta_runs"])) {
+			foreach ($stats["meta_runs"] as $meta_entry) {
+				if (is_array($meta_entry) && isset($meta_entry["generated_at"])) {
+					$last_generated = (string)$meta_entry["generated_at"];
+				}
+			}
+		}
+	?>
+	<div id="auto_live_status" data-last="<?php echo ao_escape($last_generated); ?>">Live statistics every five seconds.</div>
+	<script>
+		(function () {
+			const statusElement = document.getElementById("auto_live_status");
+			if (!statusElement) {
+				return;
+			}
+			const initialStamp = statusElement.getAttribute("data-last") || "";
+			async function pollLiveStatistics() {
+				try {
+					const response = await fetch("auto_optimizer_live.php", {cache: "no-store"});
+					if (!response.ok) {
+						throw new Error("HTTP " + response.status);
+					}
+					const data = await response.json();
+					const runs = Array.isArray(data.meta_runs) ? data.meta_runs : [];
+					const lastRun = runs.length ? runs[runs.length - 1] : null;
+					const stamp = lastRun && lastRun.generated_at ? String(lastRun.generated_at) : "";
+					if (!stamp) {
+						statusElement.textContent = "No live meta statistics yet.";
+						return;
+					}
+					statusElement.textContent = "Live statistics updated: " + stamp;
+					if (initialStamp && stamp !== initialStamp) {
+						window.location.reload();
+					}
+				} catch (error) {
+					statusElement.textContent = "Live statistics could not be loaded.";
+				}
+			}
+			window.setInterval(pollLiveStatistics, 5000);
+			pollLiveStatistics();
+		})();
+	</script>
 </div>
 <?php
 	include("footer.php");

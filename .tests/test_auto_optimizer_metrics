@@ -190,6 +190,8 @@ def test_run_manifest_is_gui_friendly() -> None:
             manifest = json.load(handle)
         _check(manifest["selected_model"], "the run manifest has no selected model")
         _check(manifest["explanation"], "the run manifest has no explanation")
+        _check(manifest["suspected_data_type"] != "", "the run manifest has no suspected data type")
+        _check(manifest["why_selected"] != "", "the run manifest has no selection reason")
         _check(manifest["run_folder"] == run_dir, "the run manifest points to the wrong run folder")
         auto.auto_write_run_manifest(run_dir, "demo", decision, tools_dir=tmp_dir)
         with open(os.path.join(tmp_dir, "meta_runs.jsonl"), mode="r", encoding="utf-8") as handle:

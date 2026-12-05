@@ -1,0 +1,571 @@
+#!/usr/bin/env python3
+"""Collect real OmniOpt metrics locally or on HPC and self-tune AUTO.
+
+The outer OmniOpt run samples AUTO parameters such as the number of observations
+needed for a dynamic switch. Every trial calls
+``.tests/auto_optimizer_hpc_score``, which starts one normal inner OmniOpt run
+and prints a scalar SCORE. The outer run minimizes that SCORE, so the parameters
+that drive OmniOpt are optimized by OmniOpt again.
+
+If ``sbatch`` exists the wrapper uses Slurm automatically. Every default can be
+overridden with the Argparse flags below.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import csv
+import json
+import math
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+OMNIOPT = REPO_ROOT / "omniopt"
+WORKER = THIS_DIR / "auto_optimizer_hpc_score"
+DEFAULTS_FILE = REPO_ROOT / ".tools" / "auto_optimizer_defaults.json"
+RESULT_NAME = "SCORE"
+
+
+def _load_meta_module() -> Any:
+    loader = SourceFileLoader("hpc_metrics_auto_meta", str(REPO_ROOT / ".auto_meta.py"))
+    module = loader.load_module()
+    sys.modules[loader.name] = module
+    return module
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        with open(path, mode="r", encoding="utf-8") as stream:
+            return json.load(stream)
+    except (OSError, ValueError):
+        return None
+
+
+def _write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, mode="w", encoding="utf-8") as stream:
+        json.dump(payload, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+
+
+def _central_defaults() -> Dict[str, Any]:
+    data = _read_json(DEFAULTS_FILE)
+    if not isinstance(data, dict):
+        return {}
+    selection = data.get("selection")
+    if not isinstance(selection, dict):
+        return {}
+    return {
+        "min_observations": selection.get("min_observations_for_dynamic", 4),
+        "performance_bonus": selection.get("performance_bonus", 0.25),
+        "hysteresis_margin": selection.get("hysteresis_margin", 0.03),
+        "exploration_jitter": selection.get("exploration_jitter", 0.03),
+    }
+
+
+def _parameter_specs(args: argparse.Namespace) -> List[List[str]]:
+    if args.parameter:
+        return [[str(token) for token in row] for row in args.parameter]
+    return [
+        ["min_observations", "range", str(args.min_observations_range[0]), str(args.min_observations_range[1]), "int"],
+        ["performance_bonus", "range", str(args.performance_bonus_range[0]), str(args.performance_bonus_range[1]), "float"],
+        ["hysteresis_margin", "range", str(args.hysteresis_margin_range[0]), str(args.hysteresis_margin_range[1]), "float"],
+        ["exploration_jitter", "range", str(args.exploration_jitter_range[0]), str(args.exploration_jitter_range[1]), "float"],
+    ]
+
+
+def _resolve_mode(args: argparse.Namespace) -> Tuple[str, Dict[str, Any]]:
+    has_sbatch = shutil.which("sbatch") is not None
+    mode = args.run_mode
+    if mode == "auto":
+        mode = "slurm" if has_sbatch else "local"
+    defaults: Dict[str, Any] = {
+        "run_mode": mode,
+        "num_parallel_jobs": args.num_parallel_jobs,
+        "partition": args.partition,
+        "gpus": args.gpus,
+        "mem_gb": args.mem_gb,
+        "time": args.time,
+        "worker_timeout": args.worker_timeout,
+        "cpus_per_task": args.cpus_per_task,
+        "nodes_per_job": args.nodes_per_job,
+    }
+    if mode == "slurm":
+        defaults.update(
+            {
+                "num_parallel_jobs": args.num_parallel_jobs or 4,
+                "partition": args.partition or os.environ.get("SLURM_PARTITION") or "alpha",
+                "gpus": args.gpus or "1",
+                "mem_gb": args.mem_gb or "16",
+                "time": args.time or "02:00:00",
+                "worker_timeout": args.worker_timeout or "7200",
+            }
+        )
+    else:
+        defaults.update(
+            {
+                "num_parallel_jobs": args.num_parallel_jobs or min(4, os.cpu_count() or 1),
+                "gpus": args.gpus or "0",
+                "mem_gb": args.mem_gb or "2",
+                "time": args.time or "00:10:00",
+                "worker_timeout": args.worker_timeout or "900",
+            }
+        )
+    return mode, defaults
+
+
+def _worker_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> str:
+    metrics_dir = os.path.abspath(os.path.join(args.output_dir, "metrics"))
+    inner_root = os.path.abspath(os.path.join(args.output_dir, "inner_runs"))
+    parts = [
+        sys.executable,
+        str(WORKER),
+        "--min-observations", "%(min_observations)",
+        "--performance-bonus", "%(performance_bonus)",
+        "--hysteresis-margin", "%(hysteresis_margin)",
+        "--exploration-jitter", "%(exploration_jitter)",
+        "--inner-model", args.inner_model,
+        "--inner-max-eval", str(args.inner_max_eval),
+        "--inner-random-steps", str(args.inner_random_steps),
+        "--inner-parallel-jobs", str(args.inner_parallel_jobs),
+        "--inner-timeout", str(args.inner_timeout),
+        "--metrics-dir", metrics_dir,
+        "--inner-run-root", inner_root,
+    ]
+    if args.keep_inner_runs:
+        parts.append("--keep-inner-runs")
+    return " ".join(shlex.quote(part) for part in parts)
+
+
+def _outer_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> List[str]:
+    program = _worker_command(args, resolved)
+    encoded = base64.b64encode(program.encode("utf-8")).decode("ascii")
+    command = [
+        str(OMNIOPT),
+        "--experiment_name", args.experiment_name,
+        "--run_dir", os.path.abspath(args.output_dir),
+        "--run_mode", str(resolved["run_mode"]),
+        "--seed", str(args.seed),
+        "--model", args.outer_model,
+        "--max_eval", str(args.max_eval),
+        "--num_random_steps", str(args.num_random_steps),
+        "--num_parallel_jobs", str(resolved["num_parallel_jobs"]),
+        "--run_program", encoded,
+        "--result_names", f"{RESULT_NAME}=min",
+    ]
+    if not args.sleep:
+        command.append("--no_sleep")
+    if resolved["run_mode"] == "slurm":
+        command.extend(["--partition", str(resolved["partition"])])
+        command.extend(["--gpus", str(resolved["gpus"])])
+        command.extend(["--mem_gb", str(resolved["mem_gb"])])
+        command.extend(["--time", str(resolved["time"])])
+        command.extend(["--worker_timeout", str(resolved["worker_timeout"])])
+        if resolved.get("cpus_per_task"):
+            command.extend(["--cpus_per_task", str(resolved["cpus_per_task"])])
+        if resolved.get("nodes_per_job"):
+            command.extend(["--nodes_per_job", str(resolved["nodes_per_job"])])
+    else:
+        command.extend(["--mem_gb", str(resolved["mem_gb"])])
+    for parameter in _parameter_specs(args):
+        command.append("--parameter")
+        command.extend(parameter)
+    return command
+
+
+def _latest_run_folder(run_root: str, experiment_name: str) -> str:
+    base = os.path.join(run_root, experiment_name)
+    if not os.path.isdir(base):
+        return ""
+    candidates = sorted(
+        (int(entry), os.path.join(base, entry))
+        for entry in os.listdir(base)
+        if entry.isdigit() and os.path.isdir(os.path.join(base, entry))
+    )
+    return candidates[-1][1] if candidates else ""
+
+
+def _signature(values: Dict[str, Any]) -> str:
+    import hashlib
+
+    encoded = json.dumps(values, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha1(encoded, usedforsecurity=False).hexdigest()[:16]
+
+
+def _typed_value(raw: str, definition: Sequence[str]) -> Any:
+    kind = definition[-1].lower() if definition else "str"
+    if kind == "int":
+        try:
+            return int(float(raw))
+        except ValueError:
+            return raw
+    if kind == "float":
+        try:
+            return float(raw)
+        except ValueError:
+            return raw
+    return raw
+
+
+def _collect_sidecars(metrics_dir: str) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    if not os.path.isdir(metrics_dir):
+        return rows
+    for name in sorted(os.listdir(metrics_dir)):
+        if not name.endswith(".json"):
+            continue
+        data = _read_json(Path(metrics_dir) / name)
+        if isinstance(data, dict):
+            data["sidecar_file"] = os.path.join(metrics_dir, name)
+            rows.append(data)
+    return rows
+
+
+def _read_live_scores(results_path: str) -> Tuple[List[float], int, int]:
+    scores: List[float] = []
+    total = 0
+    completed = 0
+    if not os.path.exists(results_path):
+        return scores, total, completed
+    try:
+        with open(results_path, mode="r", encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                total += 1
+                if str(row.get("trial_status", "")).upper() != "COMPLETED":
+                    continue
+                completed += 1
+                try:
+                    value = float(str(row.get(RESULT_NAME, "")))
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(value):
+                    scores.append(value)
+    except OSError:
+        return scores, total, completed
+    return scores, total, completed
+
+
+def _write_live_progress(args: argparse.Namespace, resolved: Dict[str, Any]) -> None:
+    run_folder = _latest_run_folder(os.path.abspath(args.output_dir), args.experiment_name)
+    if not run_folder:
+        return
+    scores, total, completed = _read_live_scores(os.path.join(run_folder, "results.csv"))
+    if total == 0:
+        return
+    try:
+        meta = _load_meta_module()
+        meta.auto_meta_write_progress(
+            args.tools_dir,
+            os.path.abspath(args.output_dir),
+            f"hpc_metrics_{args.experiment_name}",
+            f"HPC self tuning {args.experiment_name}",
+            args.experiment_name,
+            args.outer_model,
+            RESULT_NAME,
+            scores,
+            total,
+            completed,
+        )
+    except Exception as error:
+        if args.verbose:
+            print(f"[hpc-metrics] live statistics update failed: {error}")
+
+
+def _build_summary(
+    args: argparse.Namespace,
+    resolved: Dict[str, Any],
+    run_folder: str,
+    command: Sequence[str],
+    return_code: int,
+    runtime: float,
+) -> Dict[str, Any]:
+    results_path = os.path.join(run_folder, "results.csv")
+    specs = _parameter_specs(args)
+    by_name = {row[0]: row for row in specs}
+    rows: List[Dict[str, Any]] = []
+    if os.path.exists(results_path):
+        with open(results_path, mode="r", encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                score_raw = row.get(RESULT_NAME, "")
+                try:
+                    score = float(score_raw)
+                except (TypeError, ValueError):
+                    score = float("nan")
+                values: Dict[str, Any] = {}
+                for name, definition in by_name.items():
+                    values[name] = _typed_value(str(row.get(name, "")), definition)
+                rows.append(
+                    {
+                        "trial_index": row.get("trial_index", ""),
+                        "trial_status": row.get("trial_status", ""),
+                        "exit_code": row.get("exit_code", ""),
+                        "score": score if math.isfinite(score) else None,
+                        "parameters": values,
+                        "signature": _signature(values),
+                    }
+                )
+    sidecars = _collect_sidecars(os.path.join(args.output_dir, "metrics"))
+    by_signature = {str(item.get("signature", "")): item for item in sidecars}
+    for row in rows:
+        row["inner_metrics"] = by_signature.get(str(row.get("signature", "")))
+    finite = [row for row in rows if isinstance(row.get("score"), float)]
+    best = min(finite, key=lambda item: float(item["score"])) if finite else None
+    metrics = [row["inner_metrics"] for row in rows if isinstance(row.get("inner_metrics"), dict)]
+    summary = {
+        "version": 1,
+        "kind": "omniopt_auto_optimizer_hpc_metrics",
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "outer_command": " ".join(shlex.quote(part) for part in command),
+        "outer_run_folder": run_folder,
+        "outer_exit_code": return_code,
+        "outer_runtime_seconds": runtime,
+        "run_mode": resolved["run_mode"],
+        "parallel_jobs": resolved["num_parallel_jobs"],
+        "central_defaults": _central_defaults(),
+        "parameter_specs": specs,
+        "counts": {
+            "trials": len(rows),
+            "completed": sum(1 for row in rows if str(row.get("trial_status", "")).upper() == "COMPLETED"),
+            "with_metrics": len(metrics),
+        },
+        "best_score": None if best is None else best.get("score"),
+        "best_parameters": {} if best is None else best.get("parameters"),
+        "best_inner_metrics": {} if best is None else best.get("inner_metrics") or {},
+        "trials": rows,
+        "sidecar_metrics": sidecars,
+    }
+    summary["best_vs_defaults"] = _compare_defaults(summary)
+    return summary
+
+
+def _compare_defaults(summary: Dict[str, Any]) -> Dict[str, Any]:
+    defaults = summary.get("central_defaults") or {}
+    best = summary.get("best_parameters") or {}
+    if not defaults or not best:
+        return {}
+    comparison: Dict[str, Any] = {}
+    for name, default_value in defaults.items():
+        if name not in best:
+            continue
+        try:
+            comparison[name] = {
+                "default": default_value,
+                "best": best[name],
+                "difference": float(best[name]) - float(default_value),
+            }
+        except (TypeError, ValueError):
+            comparison[name] = {"default": default_value, "best": best[name]}
+    return comparison
+
+
+def _write_outputs(args: argparse.Namespace, summary: Dict[str, Any]) -> Tuple[str, str, str]:
+    output = Path(args.output_dir)
+    summary_path = output / "hpc_metrics_summary.json"
+    _write_json(summary_path, summary)
+    table_path = output / "parameter_table.csv"
+    metrics_path = output / "metrics.jsonl"
+    specs = summary.get("parameter_specs") or []
+    names = [row[0] for row in specs]
+    with open(table_path, mode="w", encoding="utf-8", newline="") as stream:
+        fields = ["trial_index", "trial_status", "exit_code", "SCORE", "signature"] + names
+        fields += ["inner_best_result", "inner_median_runtime", "decision_count", "successful_decisions"]
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        for row in summary.get("trials", []):
+            values = {"trial_index": row.get("trial_index"), "trial_status": row.get("trial_status"),
+                      "exit_code": row.get("exit_code"), "SCORE": row.get("score"),
+                      "signature": row.get("signature")}
+            values.update(row.get("parameters") or {})
+            inner = row.get("inner_metrics") or {}
+            values.update(
+                {
+                    "inner_best_result": inner.get("inner_best_result"),
+                    "inner_median_runtime": inner.get("inner_median_runtime"),
+                    "decision_count": inner.get("decision_count"),
+                    "successful_decisions": inner.get("successful_decisions"),
+                }
+            )
+            writer.writerow(values)
+    with open(metrics_path, mode="w", encoding="utf-8") as stream:
+        stream.writelines(json.dumps(item, sort_keys=True) + "\n" for item in summary.get("sidecar_metrics", []))
+    return str(summary_path), str(table_path), str(metrics_path)
+
+
+def _self_check() -> int:
+    parser = build_parser()
+    args = parser.parse_args([
+        "--output-dir", tempfile.mkdtemp(prefix="hpc_metrics_self_check_"),
+        "--tools-dir", tempfile.mkdtemp(prefix="hpc_metrics_self_check_tools_"),
+        "--max-eval", "2",
+        "--inner-max-eval", "2",
+        "--run-mode", "local",
+    ])
+    resolved = {"run_mode": "local", "num_parallel_jobs": 1, "gpus": "0", "mem_gb": "2",
+                "time": "00:10:00", "worker_timeout": "900", "partition": "alpha"}
+    command = _outer_command(args, resolved)
+    _check(command[0].endswith("omniopt"), "the outer command does not use omniopt")
+    _check("--result_names" in command and "SCORE=min" in command, "the result name is missing")
+    _check(command.count("--parameter") == 4, "the default parameter set is incomplete")
+    specs = _parameter_specs(args)
+    _check([row[0] for row in specs] == ["min_observations", "performance_bonus", "hysteresis_margin", "exploration_jitter"],
+           "the default parameter names changed")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        run_folder = os.path.join(tmp_dir, "auto_hpc_metrics", "0")
+        os.makedirs(run_folder)
+        fields = [
+            "trial_index", "trial_status", "exit_code", "SCORE",
+            "min_observations", "performance_bonus", "hysteresis_margin", "exploration_jitter",
+        ]
+        row = {
+            "trial_index": "0", "trial_status": "COMPLETED", "exit_code": "0", "SCORE": "3.5",
+            "min_observations": "4", "performance_bonus": "0.25",
+            "hysteresis_margin": "0.03", "exploration_jitter": "0.03",
+        }
+        with open(os.path.join(run_folder, "results.csv"), "w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            writer.writerow(row)
+        os.makedirs(os.path.join(tmp_dir, "metrics"))
+        values = {"min_observations": 4, "performance_bonus": 0.25,
+                  "hysteresis_margin": 0.03, "exploration_jitter": 0.03}
+        sidecar = {"signature": _signature(values), "inner_best_result": -10.0,
+                   "inner_median_runtime": 1.0, "decision_count": 1, "successful_decisions": 1}
+        _write_json(Path(tmp_dir) / "metrics" / "trial.json", sidecar)
+        args.output_dir = tmp_dir
+        summary = _build_summary(args, resolved, run_folder, command, 0, 1.0)
+        _check(summary["counts"]["trials"] == 1, "the self check trial was not read")
+        _check(summary["best_score"] == 3.5, "the self check score was not read")
+        _check(summary["counts"]["with_metrics"] == 1, "the sidecar metrics were not matched")
+        paths = _write_outputs(args, summary)
+        _check(all(os.path.exists(path) for path in paths), "the self check outputs were not written")
+        _write_live_progress(args, resolved)
+        live_path = Path(args.tools_dir) / "meta_run_stats.json"
+        _check(live_path.exists(), "the live meta statistics were not written")
+        print("[hpc-metrics] self check passed")
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Collect real OmniOpt metrics and self-tune AUTO parameters locally or on HPC."
+    )
+    parser.add_argument("--self-check", action="store_true", help="Run the fast internal checks and exit.")
+    parser.add_argument("--dry-run", action="store_true", help="Print the outer command without running it.")
+    parser.add_argument("--output-dir", default=os.path.join(str(REPO_ROOT), "runs", "hpc_metrics"))
+    parser.add_argument("--tools-dir", default=os.path.join(str(REPO_ROOT), ".tools"))
+    parser.add_argument("--experiment-name", default="auto_hpc_metrics")
+    parser.add_argument("--run-mode", choices=("auto", "local", "slurm"), default="auto")
+    parser.add_argument("--outer-model", default="AUTO")
+    parser.add_argument("--max-eval", type=int, default=8)
+    parser.add_argument("--num-random-steps", type=int, default=2)
+    parser.add_argument("--num-parallel-jobs", type=int, default=0)
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--partition", default=None)
+    parser.add_argument("--gpus", default=None)
+    parser.add_argument("--mem-gb", dest="mem_gb", default=None)
+    parser.add_argument("--time", default=None)
+    parser.add_argument("--worker-timeout", dest="worker_timeout", default=None)
+    parser.add_argument("--cpus-per-task", dest="cpus_per_task", default=None)
+    parser.add_argument("--nodes-per-job", dest="nodes_per_job", default=None)
+    parser.add_argument("--sleep", action="store_true", help="Keep the normal short sleep between workers.")
+    parser.add_argument("--parameter", action="append", nargs="+", default=None,
+                        help="Override all tuned parameter definitions with one or more OmniOpt rows.")
+    parser.add_argument("--min-observations-range", nargs=2, type=int, default=(1, 8))
+    parser.add_argument("--performance-bonus-range", nargs=2, type=float, default=(0.0, 1.0))
+    parser.add_argument("--hysteresis-margin-range", nargs=2, type=float, default=(0.0, 0.2))
+    parser.add_argument("--exploration-jitter-range", nargs=2, type=float, default=(0.0, 0.2))
+    parser.add_argument("--inner-model", default="AUTO")
+    parser.add_argument("--inner-max-eval", type=int, default=6)
+    parser.add_argument("--inner-random-steps", type=int, default=2)
+    parser.add_argument("--inner-parallel-jobs", type=int, default=1)
+    parser.add_argument("--inner-timeout", type=int, default=900)
+    parser.add_argument("--keep-inner-runs", action="store_true")
+    parser.add_argument("--verbose", action="store_true")
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.self_check:
+        return _self_check()
+    mode, resolved = _resolve_mode(args)
+    command = _outer_command(args, resolved)
+    print(f"[hpc-metrics] mode: {mode}, parallel workers: {resolved['num_parallel_jobs']}")
+    print("[hpc-metrics] outer command:")
+    print(" ".join(shlex.quote(part) for part in command))
+    if args.dry_run:
+        print("[hpc-metrics] dry run finished")
+        return 0
+    os.makedirs(args.output_dir, exist_ok=True)
+    log_path = os.path.join(args.output_dir, "outer.log")
+    started = time.time()
+    try:
+        with open(log_path, mode="w", encoding="utf-8") as log_stream:
+            process = subprocess.Popen(
+                command,
+                cwd=str(REPO_ROOT),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            )
+            if process.stdout is None:
+                print("[hpc-metrics] the outer run has no output stream")
+                return 1
+            last_live_update = 0.0
+            for line in process.stdout:
+                print(line, end="")
+                log_stream.write(line)
+                log_stream.flush()
+                now = time.time()
+                if now - last_live_update >= 2.0:
+                    _write_live_progress(args, resolved)
+                    last_live_update = now
+            return_code = process.wait()
+    except OSError as error:
+        print(f"[hpc-metrics] could not start OmniOpt: {error}")
+        return 1
+    runtime = time.time() - started
+    run_folder = _latest_run_folder(os.path.abspath(args.output_dir), args.experiment_name)
+    if not run_folder:
+        print("[hpc-metrics] OmniOpt did not create a run folder")
+        return 1
+    summary = _build_summary(args, resolved, run_folder, command, return_code, runtime)
+    summary_path, table_path, metrics_path = _write_outputs(args, summary)
+    _write_live_progress(args, resolved)
+    print(f"[hpc-metrics] outer run: {run_folder}")
+    print(f"[hpc-metrics] summary:   {summary_path}")
+    print(f"[hpc-metrics] table:     {table_path}")
+    print(f"[hpc-metrics] metrics:   {metrics_path}")
+    if summary["best_score"] is not None:
+        print(f"[hpc-metrics] best SCORE: {summary['best_score']}")
+        print(f"[hpc-metrics] best parameters: {json.dumps(summary['best_parameters'], sort_keys=True)}")
+        print(f"[hpc-metrics] best inner metrics: {json.dumps(summary['best_inner_metrics'], sort_keys=True)}")
+    return 0 if return_code == 0 else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except AssertionError as error:
+        print(f"[hpc-metrics] self check failed: {error}")
+        sys.exit(1)

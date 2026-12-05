@@ -16,6 +16,10 @@ REPO_ROOT = THIS_DIR.parent
 GUI_DIR = REPO_ROOT / ".gui"
 PAGE = GUI_DIR / "auto_optimizer.php"
 HELPER = GUI_DIR / "auto_optimizer_security.php"
+LIVE = GUI_DIR / "auto_optimizer_live.php"
+SHARE = GUI_DIR / "share_functions.php"
+SHARE_PAGE = GUI_DIR / "share.php"
+SHARE_SERVER = GUI_DIR / "share_internal.php"
 
 
 def _check(condition: bool, message: str) -> None:
@@ -70,6 +74,21 @@ def _static_checks() -> None:
     _check("ao_escape($meta_label)" in stats_page, "the meta run name is not escaped")
     _check("ao_escape((string)$result_name)" in stats_page, "the result name is not escaped")
     _check("ao_number(" in stats_page, "the numeric meta values are not rendered safely")
+    live = LIVE.read_text(encoding="utf-8")
+    for token in blocked:
+        _check(token not in live, f"the live statistics endpoint uses a forbidden construct: {token}")
+    _check("ao_safe_tools_file(\"meta_run_stats.json\"" in live, "the live endpoint does not use the safe path helper")
+    _check("ao_read_json_file(" in live, "the live endpoint does not validate its JSON")
+    _check("auto_optimizer_live.php" in page, "the page does not poll the live endpoint")
+    _check("textContent" in page, "the live status is not rendered with textContent")
+    share = SHARE.read_text(encoding="utf-8")
+    share_page = SHARE_PAGE.read_text(encoding="utf-8")
+    share_server = SHARE_SERVER.read_text(encoding="utf-8")
+    _check("function add_auto_optimizer_tab(" in share, "the share AUTO tab function is missing")
+    _check("add_auto_optimizer_tab($tabs, $warnings, $run_dir)" in share_page, "the share page does not add the AUTO tab")
+    _check("auto_optimizer_meta.json" in share, "the share AUTO tab does not read the run manifest")
+    _check("auto_optimizer_meta.json" in share_server, "the share server does not accept the AUTO manifest")
+    _check("my_htmlentities(" in share, "the share AUTO tab does not escape its output")
 
 
 def _php_checks() -> None:

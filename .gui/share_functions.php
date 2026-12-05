@@ -4374,6 +4374,66 @@ $onclick_string
 		return $markdown;
 	}
 
+	function add_auto_optimizer_tab($tabs, $warnings, $run_dir) {
+		$file = "$run_dir/auto_optimizer_meta.json";
+		if(!is_file($file)) {
+			return [$tabs, $warnings];
+		}
+		if(!filesize($file)) {
+			$warnings[] = "$file is empty";
+			return [$tabs, $warnings];
+		}
+		if(filesize($file) > 8 * 1024 * 1024 || !is_ascii_or_utf8($file)) {
+			$warnings[] = "$file cannot be read safely";
+			return [$tabs, $warnings];
+		}
+		$raw = file_get_contents($file);
+		$meta = json_decode((string)$raw, true);
+		if(!is_array($meta)) {
+			$warnings[] = "$file is not valid JSON";
+			return [$tabs, $warnings];
+		}
+		$suspected = (string)($meta["suspected_data_type"] ?? ($meta["top_group"] ?? "unknown"));
+		$why = (string)($meta["why_selected"] ?? "");
+		if($why === "" && isset($meta["explanation"]) && is_array($meta["explanation"])) {
+			$why = implode(" ", array_map(function($item) { return (string)$item; }, $meta["explanation"]));
+		}
+		$labels = isset($meta["labels"]) && is_array($meta["labels"]) ? implode(", ", array_map(function($item) { return (string)$item; }, $meta["labels"])) : "";
+		$selected_model = (string)($meta["selected_model"] ?? "");
+		$top_group = (string)($meta["top_group"] ?? "");
+		$site = (string)($meta["site_signature"] ?? "");
+		$n_observations = (string)($meta["n_observations"] ?? "");
+		$groups = $meta["groups"] ?? array();
+		$html = "<h2>AUTO optimizer decision</h2>";
+		$html .= "<p><strong>Suspected data type:</strong> " . my_htmlentities($suspected) . "</p>";
+		$html .= "<p><strong>Top problem group:</strong> " . my_htmlentities($top_group) . "</p>";
+		$html .= "<p><strong>Labels:</strong> " . my_htmlentities($labels) . "</p>";
+		$html .= "<p><strong>Selected model:</strong> " . my_htmlentities($selected_model) . "</p>";
+		$html .= "<p><strong>Observations used:</strong> " . my_htmlentities($n_observations) . "</p>";
+		$html .= "<p><strong>Why this was chosen:</strong> " . my_htmlentities($why) . "</p>";
+		if($site !== "") {
+			$html .= "<p><strong>Measurement site:</strong> <code>" . my_htmlentities($site) . "</code></p>";
+		}
+		if(isset($meta["explanation"]) && is_array($meta["explanation"]) && count($meta["explanation"])) {
+			$html .= "<h3>Explanation steps</h3><ul>";
+			foreach($meta["explanation"] as $step) {
+				$html .= "<li>" . my_htmlentities((string)$step) . "</li>";
+			}
+			$html .= "</ul>";
+		}
+		if(is_array($groups) && count($groups)) {
+			$html .= "<h3>Measured group scores</h3><pre>";
+			$html .= my_htmlentities(json_encode($groups, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+			$html .= "</pre>";
+		}
+		$svg_icon = get_icon_html("insights.svg");
+		$tabs["{$svg_icon}AUTO"] = [
+			'id' => 'tab_auto_optimizer',
+			'content' => $html
+		];
+		return [$tabs, $warnings];
+	}
+
 	function add_insights_from_file($tabs, $warnings, $run_dir, $result_names, $result_min_max) {
 		$results_csv_file = "$run_dir/results.csv";
 

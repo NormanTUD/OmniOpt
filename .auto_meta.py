@@ -15,15 +15,12 @@ import math
 import os
 import re
 import shlex
-import shutil
 import statistics
 import subprocess
-import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 META_VERSION = 1
 META_RESULTS_FILENAME = "results" + ".csv"
@@ -754,6 +751,60 @@ def auto_meta_write_stats(
     return json_path, csv_path, global_path
 
 
+def auto_meta_write_progress(
+    tools_dir: str,
+    output_dir: str,
+    meta_run_id: str,
+    meta_run_name: str,
+    case_id: str,
+    setting_id: str,
+    result_name: str,
+    values: Sequence[float],
+    total: int,
+    success_count: int,
+) -> Tuple[str, str, str]:
+    """Write a live statistics snapshot while the outer optimization is running."""
+    result_stats = _summary(values, "min")
+    result_stats.update(
+        {
+            "mode": "min",
+            "baseline_mean": None,
+            "improvement": None,
+            "improvement_ci95": None,
+            "paired_count": 0,
+            "relative_improvement_pct": None,
+        }
+    )
+    stats: Dict[str, Any] = {
+        "version": META_VERSION,
+        "meta_run_id": meta_run_id,
+        "meta_run_name": meta_run_name,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "output_dir": output_dir,
+        "baseline_setting": "",
+        "counts": {
+            "cases": 1,
+            "settings": 1,
+            "seeds": total,
+            "individual_runs": total,
+            "successful_runs": success_count,
+        },
+        "groups": [
+            {
+                "case_id": case_id,
+                "setting_id": setting_id,
+                "total": total,
+                "success_count": success_count,
+                "success_rate": (success_count / total) if total else 0.0,
+                "results": {result_name: result_stats},
+            }
+        ],
+        "comparisons": [],
+        "best_by_case": {},
+    }
+    return auto_meta_write_stats(stats, output_dir, tools_dir)
+
+
 def auto_meta_run(
     config: MetaConfig,
     printer: PrintFunction = print,
@@ -838,6 +889,9 @@ def auto_meta_run(
                     "output_tail": output_text.splitlines()[-20:],
                 }
                 entries.append(entry)
+                auto_meta_write_index(os.path.join(config.tools_dir, META_INDEX_FILENAME), entries[-1:])
+                live_stats = auto_meta_compute_stats(entries, config)
+                auto_meta_write_stats(live_stats, config.output_dir, config.tools_dir)
     manifest = {
         "version": META_VERSION,
         "kind": "omniopt_auto_optimizer_meta_run",
@@ -927,7 +981,7 @@ def auto_meta_main(argv: Optional[Sequence[str]] = None, printer: PrintFunction 
         printer(f"[auto-meta] stats:    {manifest.get('stats_json', '')}")
         printer(f"[auto-meta] csv:      {manifest.get('stats_csv', '')}")
         printer(f"[auto-meta] index:    {os.path.join(config.tools_dir, META_INDEX_FILENAME)}")
-        printer(f"[auto-meta] GUI:      .gui/auto_optimizer.php")
+        printer("[auto-meta] GUI:      .gui/auto_optimizer.php")
         return 0 if success == total else 1
     except (OSError, ValueError, KeyError) as error:
         printer(f"[auto-meta] Error: {error}")

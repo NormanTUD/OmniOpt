@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import csv
 import json
 import os
 import sys
@@ -18,7 +17,6 @@ META_PATH = REPO_ROOT / ".auto_meta.py"
 
 FAKE_OMNIOPT = r'''#!/usr/bin/env python3
 import argparse
-import csv
 import json
 import os
 import sys

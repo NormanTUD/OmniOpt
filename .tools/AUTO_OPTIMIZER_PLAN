@@ -131,3 +131,48 @@ Verification update
     system utilities stdbuf, uuidgen and tput. requirements.txt remains the
     single automatic install path; on a glibc HPC/CI host with those utilities
     the same command installs normally. This must be re-run there before release.
+
+
+Meta runs and HPC self tuning
+-----------------------------
+[x] .auto_meta.py runs many normal OmniOpt commands and writes one shared
+    index plus publication statistics (mean, median, std, stderr, ci95, best,
+    success rate, paired baseline improvement).
+[x] omniopt_auto_meta is the main meta-run entry point. It accepts a JSON
+    config with many cases and many AUTO settings, or all values directly via
+    argparse. It forwards local and Slurm flags.
+[x] Per-run manifests are written into each run folder and into
+    .tools/meta_runs.jsonl. .tools/meta_run_stats.json is the GUI statistics
+    file.
+[x] .gui/auto_optimizer.php shows meta-run statistics and the individual runs.
+    New statistics JSON is read through the safe helper, escaped and size
+    limited.
+[x] .tests/test_auto_optimizer_meta_stats covers config building, command
+    building, result reading, statistics, CSV/JSON output and index merging.
+[x] .tests/test_auto_optimizer_meta_fake covers the complete orchestration with
+    a fake optimizer and four individual runs.
+[x] .tests/test_auto_optimizer_meta_ci is the minimal real CI test. It runs two
+    OmniOpt instances with one SOBOL step and one AUTO step, fixed seeds and a
+    deterministic random worker, then compares recorded values with expected
+    values.
+[x] .tests/auto_optimizer_hpc_score is the inner benchmark worker. It starts a
+    real OmniOpt run from sampled AUTO parameters and prints one SCORE for the
+    outer OmniOpt self-tuning run.
+[~] .tests/test_auto_optimizer_hpc_metrics is the user facing wrapper for real
+    local and HPC metrics. It uses Argparse for every parameter, auto-selects
+    Slurm when sbatch exists, uses sane parallel defaults and writes a summary,
+    parameter table and collected sidecar metrics.
+[ ] Self-check and CI coverage for the HPC self-tuning wrapper.
+[ ] Final documentation pass for the new wrapper commands and all manual flags.
+[~] Local verification: meta statistics and fake orchestration pass; the real
+    CI test is skipped outside CI. The nested HPC self-tuning test still needs
+    a host with Ax/torch and either a working local runtime or sbatch.
+
+Current blocker (repeated here on purpose)
+------------------------------------------
+[!] This Alpine/musl sandbox has no musl torch wheel, so ax-platform and
+    botorch cannot install; stdbuf, uuidgen and tput are also missing. The
+    full Ax runtime, the real meta CI test and the nested HPC self-tuning test
+    cannot be executed here. They must run on the glibc CI/HPC host. All pure
+    Python orchestration, statistics, GUI helper and fake optimizer tests run
+    here.

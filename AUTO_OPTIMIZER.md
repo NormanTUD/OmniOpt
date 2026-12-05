@@ -3,6 +3,38 @@
 This document explains the new AUTO optimizer, the meta-run runner, the
 publication statistics, the GUI page and the local and HPC activation steps.
 
+## Current status and blockers
+
+Done and tested locally:
+
+- AUTO metrics, model ranking, explanations and decision files.
+- Central defaults JSON, CLI defaults and GUI defaults from one source.
+- Normal AUTO run manifest, shared meta index and GUI meta statistics page.
+- Meta-run runner `omniopt_auto_meta` with local and Slurm flags.
+- Publication statistics JSON and CSV with confidence intervals and paired
+  baseline improvement.
+- Fast meta statistics test, fake optimizer orchestration test and the minimal
+  real CI test wiring.
+- GUI security helper, escaping, path checks and regression tests.
+- Inner benchmark worker `.tests/auto_optimizer_hpc_score` for the nested
+  self-tuning run.
+
+In progress right now:
+
+- `.tests/test_auto_optimizer_hpc_metrics`, the user facing local and HPC
+  metrics wrapper. It will collect inner metrics and use a second OmniOpt run
+  to optimize the AUTO parameters that caused those metrics.
+- Self-check and CI coverage for that wrapper.
+- Final manual flag documentation for every new script.
+
+Blocked in this sandbox:
+
+- The real Ax runtime tests, the real meta CI test and the nested HPC
+  self-tuning test need a platform with a `torch` wheel and `ax-platform`.
+  This Alpine with `musl` sandbox has no compatible `torch` wheel and also lacks
+  `stdbuf`, `uuidgen` and `tput`. Pure Python orchestration, statistics, GUI
+  helper and fake optimizer checks run here.
+
 ## What is new
 
 - `--model AUTO` measures finished trials, classifies the problem and chooses
@@ -38,6 +70,8 @@ publication statistics, the GUI page and the local and HPC activation steps.
 | `.tests/test_auto_optimizer_meta_stats` | Fast statistics and index tests. |
 | `.tests/test_auto_optimizer_meta_fake` | Full orchestration test with a small fake optimizer. |
 | `.tests/test_auto_optimizer_meta_ci` | Minimal CI test with two real OmniOpt instances. |
+| `.tests/auto_optimizer_hpc_score` | Inner worker that scores one nested OmniOpt run. |
+| `.tests/test_auto_optimizer_hpc_metrics` | Local and HPC metrics wrapper and self-tuning entry point. |
 
 ## Activate locally
 
@@ -247,6 +281,35 @@ Run the complete AUTO group:
 python3 .tests/main --only=suite:auto_optimizer
 ```
 
+## Real HPC metrics and nested self tuning
+
+`.tests/test_auto_optimizer_hpc_metrics` is the benchmark entry point for real
+local and HPC jobs. It samples the AUTO parameters with an outer OmniOpt run.
+For every sampled parameter set it starts one normal inner OmniOpt job through
+`.tests/auto_optimizer_hpc_score`. The worker records the inner best result,
+runtime, decision count and selected models, then prints one `SCORE` that the
+outer OmniOpt run minimizes.
+
+The wrapper has Argparse options for all values, including the outer model,
+evaluation budget, seeds, parallel jobs, Slurm partition, memory, time, GPUs,
+inner model, inner evaluation budget and the parameter ranges.
+
+When `sbatch` exists it switches to Slurm automatically with sane defaults
+(four parallel workers, one GPU, 16 GB memory, two hours wall time and the
+partition from `SLURM_PARTITION` or `alpha`). Without `sbatch` it uses a local
+run with up to four parallel workers. Every default can be overridden:
+
+```bash
+.tests/test_auto_optimizer_hpc_metrics --help
+.tests/test_auto_optimizer_hpc_metrics --dry-run
+.tests/test_auto_optimizer_hpc_metrics --run-mode local --max-eval 4
+.tests/test_auto_optimizer_hpc_metrics --run-mode slurm --partition alpha --gpus 1
+```
+
+The wrapper writes a summary JSON, a parameter table and the collected sidecar
+metrics under the output folder. The score and every metric are also visible in
+the parameter table, so the result can be used to choose better AUTO defaults.
+
 ## Requirements and troubleshooting
 
 `.tests/main` installs the requirements from `requirements.txt` into the managed
@@ -264,8 +327,8 @@ and that the web server user can read it. The page also shows a hint when no
 meta run has been started yet.
 
 The Ax based runtime tests need a platform with an available `torch` wheel. On
-Alpine with musl, PyPI currently has no compatible wheel, so the full AUTO
-runtime test cannot start there. Use a glibc CI or HPC host for that check.
+Alpine with `musl`, PyPI currently has no compatible wheel, so the full AUTO
+runtime test cannot start there. Use a `glibc` CI or HPC host for that check.
 
 ## Minimal CI behaviour
 

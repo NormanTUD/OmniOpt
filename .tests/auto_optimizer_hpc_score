@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Inner benchmark worker for the AUTO self-tuning run.
+
+The outer OmniOpt run samples values for the AUTO parameters below and calls
+this worker. The worker then starts one normal OmniOpt run with those values,
+reads the resulting metrics and prints one scalar SCORE that the outer run
+minimizes.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import csv
+import hashlib
+import json
+import math
+import os
+import shlex
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+OMNIOPT = REPO_ROOT / "omniopt"
+OPTIMIZATION_EXAMPLE = THIS_DIR / "optimization_example"
+
+
+def _safe_float(value: str) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return math.nan
+    return number if math.isfinite(number) else math.nan
+
+
+def _read_result_file(path: str) -> Tuple[Optional[float], int, float]:
+    if not os.path.exists(path):
+        return None, 0, 0.0
+    best: Optional[float] = None
+    completed = 0
+    runtimes: List[float] = []
+    with open(path, mode="r", encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            if str(row.get("trial_status", "")).upper() != "COMPLETED":
+                continue
+            raw = _safe_float(str(row.get("RESULT", "")))
+            if math.isnan(raw):
+                continue
+            completed += 1
+            if best is None or raw < best:
+                best = raw
+            runtime = _safe_float(str(row.get("run_time", "")))
+            if not math.isnan(runtime):
+                runtimes.append(runtime)
+    median_runtime = statistics.median(runtimes) if runtimes else 0.0
+    return best, completed, median_runtime
+
+
+def _read_json_lines(path: str) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    if not os.path.exists(path):
+        return rows
+    try:
+        with open(path, mode="r", encoding="utf-8") as stream:
+            for line in stream:
+                text = line.strip()
+                if not text:
+                    continue
+                try:
+                    value = json.loads(text)
+                except ValueError:
+                    continue
+                if isinstance(value, dict):
+                    rows.append(value)
+    except OSError:
+        return rows
+    return rows
+
+
+def _parameter_signature(values: Dict[str, Any]) -> str:
+    encoded = json.dumps(values, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha1(encoded, usedforsecurity=False).hexdigest()[:16]
+
+
+def _inner_seed(values: Dict[str, Any], fixed_seed: Optional[int]) -> int:
+    if fixed_seed is not None:
+        return int(fixed_seed)
+    digest = _parameter_signature(values)
+    return int(digest, 16) % 1_000_000
+
+
+def _build_inner_command(args: argparse.Namespace, values: Dict[str, Any], run_dir: str, experiment: str) -> List[str]:
+    program = (
+        f"python3 {shlex.quote(str(OPTIMIZATION_EXAMPLE))} "
+        "--int_param=%(int_param) --float_param=%(float_param) "
+        "--choice_param=%(choice_param) --int_param_two=%(int_param_two) --nr_results=1"
+    )
+    encoded_program = base64.b64encode(program.encode("utf-8")).decode("ascii")
+    command = [
+        str(OMNIOPT),
+        "--experiment_name", experiment,
+        "--run_dir", run_dir,
+        "--run_mode", "local",
+        "--no_sleep",
+        "--seed", str(_inner_seed(values, args.inner_seed)),
+        "--model", args.inner_model,
+        "--max_eval", str(args.inner_max_eval),
+        "--num_random_steps", str(args.inner_random_steps),
+        "--num_parallel_jobs", str(args.inner_parallel_jobs),
+        "--auto_optimizer_min_observations", str(values["min_observations"]),
+        "--auto_optimizer_performance_bonus", str(values["performance_bonus"]),
+        "--auto_optimizer_hysteresis_margin", str(values["hysteresis_margin"]),
+        "--auto_optimizer_exploration_jitter", str(values["exploration_jitter"]),
+        "--run_program", encoded_program,
+        "--result_names", "RESULT=min",
+        "--parameter", "int_param", "range", "-100", "100", "int",
+        "--parameter", "float_param", "range", "-100", "100", "float",
+        "--parameter", "choice_param", "choice", "1,2,4,8,16",
+        "--parameter", "int_param_two", "range", "-100", "100", "int",
+    ]
+    return command
+
+
+def _latest_run_folder(run_dir: str, experiment: str) -> str:
+    base = os.path.join(run_dir, experiment)
+    if not os.path.isdir(base):
+        return ""
+    candidates = sorted(
+        (int(entry), os.path.join(base, entry))
+        for entry in os.listdir(base)
+        if entry.isdigit() and os.path.isdir(os.path.join(base, entry))
+    )
+    return candidates[-1][1] if candidates else ""
+
+
+def _write_metrics(args: argparse.Namespace, payload: Dict[str, Any]) -> str:
+    os.makedirs(args.metrics_dir, exist_ok=True)
+    name = f"trial_{_parameter_signature(payload.get('parameters', {}))}_{uuid.uuid4().hex[:8]}.json"
+    path = os.path.join(args.metrics_dir, name)
+    with open(path, mode="w", encoding="utf-8") as stream:
+        json.dump(payload, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+    return path
+
+
+def _score(best: Optional[float], completed: int, median_runtime: float, decisions: int) -> float:
+    if best is None:
+        return 1.0e9
+    success_rate = 1.0 if completed > 0 else 0.0
+    decision_bonus = 0.005 * max(0, decisions)
+    return float(best) + 0.01 * float(median_runtime) + 0.5 * (1.0 - success_rate) - decision_bonus
+
+
+def _run_benchmark(args: argparse.Namespace) -> int:
+    values = {
+        "min_observations": int(args.min_observations),
+        "performance_bonus": float(args.performance_bonus),
+        "hysteresis_margin": float(args.hysteresis_margin),
+        "exploration_jitter": float(args.exploration_jitter),
+    }
+    signature = _parameter_signature(values)
+    base = os.path.join(args.inner_run_root, f"inner_{signature}_{uuid.uuid4().hex[:8]}")
+    os.makedirs(base, exist_ok=True)
+    experiment = f"hpc_score_{signature}"
+    command = _build_inner_command(args, values, base, experiment)
+    started = time.time()
+    if args.dry_run:
+        print("INNER_COMMAND: " + " ".join(shlex.quote(part) for part in command))
+        print("SCORE: 0")
+        return 0
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=max(60, int(args.inner_timeout)),
+            check=False,
+        )
+        output = (completed.stdout or "") + (completed.stderr or "")
+        return_code = completed.returncode
+    except subprocess.TimeoutExpired:
+        output = "inner OmniOpt run timed out"
+        return_code = 124
+    elapsed = time.time() - started
+    run_folder = _latest_run_folder(base, experiment)
+    results_path = os.path.join(run_folder, "results.csv")
+    best, completed_count, median_runtime = _read_result_file(results_path)
+    decisions = _read_json_lines(os.path.join(run_folder, ".tools", "decision.jsonl"))
+    metrics = _read_json_lines(os.path.join(run_folder, ".tools", "metrics.jsonl"))
+    successful_decisions = sum(1 for decision in decisions if decision.get("selected_model"))
+    score = _score(best, completed_count, median_runtime, successful_decisions)
+    payload = {
+        "version": 1,
+        "kind": "auto_optimizer_hpc_inner_metrics",
+        "parameters": values,
+        "signature": signature,
+        "inner_command": command,
+        "inner_run_folder": run_folder,
+        "inner_exit_code": return_code,
+        "inner_elapsed_seconds": elapsed,
+        "inner_completed_trials": completed_count,
+        "inner_best_result": best,
+        "inner_median_runtime": median_runtime,
+        "decision_count": len(decisions),
+        "metric_count": len(metrics),
+        "successful_decisions": successful_decisions,
+        "selected_models": [decision.get("selected_model", "") for decision in decisions],
+        "labels": [decision.get("labels", []) for decision in decisions],
+        "score": score,
+        "score_formula": "best + 0.01 * median_runtime + 0.5 * failure_penalty - 0.005 * decisions",
+        "output_tail": output.splitlines()[-30:],
+    }
+    metrics_path = _write_metrics(args, payload)
+    if not args.keep_inner_runs:
+        shutil.rmtree(base, ignore_errors=True)
+    print(f"SCORE: {score:.12g}")
+    print(f"INNER_METRICS: {metrics_path}")
+    if args.verbose:
+        print(output)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Score one inner OmniOpt run for AUTO self tuning.")
+    parser.add_argument("--min-observations", type=int, default=4)
+    parser.add_argument("--performance-bonus", type=float, default=0.25)
+    parser.add_argument("--hysteresis-margin", type=float, default=0.03)
+    parser.add_argument("--exploration-jitter", type=float, default=0.03)
+    parser.add_argument("--inner-model", default="AUTO")
+    parser.add_argument("--inner-max-eval", type=int, default=6)
+    parser.add_argument("--inner-random-steps", type=int, default=2)
+    parser.add_argument("--inner-parallel-jobs", type=int, default=1)
+    parser.add_argument("--inner-seed", type=int, default=None)
+    parser.add_argument("--inner-timeout", type=int, default=900)
+    parser.add_argument("--inner-run-root", default=os.path.join(str(REPO_ROOT), "runs", "hpc_metrics_inner"))
+    parser.add_argument("--metrics-dir", default=os.path.join(str(REPO_ROOT), "runs", "hpc_metrics_sidecars"))
+    parser.add_argument("--keep-inner-runs", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--verbose", action="store_true")
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    return _run_benchmark(args)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)

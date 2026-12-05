@@ -127,6 +127,7 @@
 
 				$status_data = null;
 				[$tabs, $warnings, $status_data] = add_overview_tab($tabs, $warnings, $run_dir, $status_data, $result_names, $result_min_max);
+				[$tabs, $warnings] = add_auto_optimizer_tab($tabs, $warnings, $run_dir);
 
 				if (count($result_names) > 1) {
 					$tabs = add_pareto_cloud_tab($tabs);

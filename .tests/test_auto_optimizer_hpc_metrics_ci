@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Minimal CI test for the nested HPC metrics and self-tuning wrapper."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+WRAPPER = THIS_DIR / "test_auto_optimizer_hpc_metrics"
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _read_json(path: Path) -> Any:
+    with open(path, mode="r", encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Minimal CI check for the nested HPC metrics wrapper.")
+    parser.add_argument("--max-eval", type=int, default=2)
+    parser.add_argument("--inner-max-eval", type=int, default=2)
+    parser.add_argument("--seed", type=int, default=123)
+    parser.add_argument("--timeout", type=int, default=1800)
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        command = [
+            sys.executable, str(WRAPPER),
+            "--run-mode", "local",
+            "--output-dir", tmp_dir,
+            "--experiment-name", "ci_hpc_metrics",
+            "--max-eval", str(args.max_eval),
+            "--num-random-steps", "1",
+            "--num-parallel-jobs", "1",
+            "--inner-max-eval", str(args.inner_max_eval),
+            "--inner-random-steps", "1",
+            "--inner-parallel-jobs", "1",
+            "--seed", str(args.seed),
+            "--mem-gb", "1",
+            "--time", "00:05:00",
+        ]
+        print("[hpc-metrics-ci] step 1/4: running outer OmniOpt and two inner jobs")
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout)
+        if completed.returncode != 0:
+            print(completed.stdout[-5000:])
+            print(completed.stderr[-5000:])
+        _check(completed.returncode == 0, f"the HPC metrics wrapper exited with {completed.returncode}")
+
+        print("[hpc-metrics-ci] step 2/4: checking the summary")
+        summary_path = Path(tmp_dir) / "hpc_metrics_summary.json"
+        _check(summary_path.exists(), "the HPC metrics summary was not written")
+        summary: Dict[str, Any] = _read_json(summary_path)
+        _check(summary.get("counts", {}).get("trials") == args.max_eval,
+               "the outer run did not create the expected trials")
+        _check(summary.get("best_score") is not None, "the best outer score is missing")
+        _check(isinstance(summary.get("best_parameters"), dict) and summary["best_parameters"],
+               "the best parameter set is missing")
+        _check(set(summary["best_parameters"]) == {
+            "min_observations", "performance_bonus", "hysteresis_margin", "exploration_jitter"
+        }, "the optimized parameter names changed")
+
+        print("[hpc-metrics-ci] step 3/4: checking collected inner metrics")
+        _check(summary.get("counts", {}).get("with_metrics", 0) >= 1,
+               "no inner metrics sidecar was matched to an outer trial")
+        best_inner = summary.get("best_inner_metrics") or {}
+        _check(best_inner.get("inner_best_result") is not None, "the best inner result is missing")
+        _check(best_inner.get("score") is not None, "the inner score is missing")
+
+        print("[hpc-metrics-ci] step 4/4: checking the publication tables")
+        table_path = Path(tmp_dir) / "parameter_table.csv"
+        metrics_path = Path(tmp_dir) / "metrics.jsonl"
+        _check(table_path.exists(), "the parameter table was not written")
+        _check(metrics_path.exists(), "the collected metrics file was not written")
+        with open(table_path, mode="r", encoding="utf-8", newline="") as stream:
+            rows: List[Dict[str, str]] = list(csv.DictReader(stream))
+        _check(len(rows) == args.max_eval, "the parameter table does not contain every trial")
+        with open(metrics_path, mode="r", encoding="utf-8") as stream:
+            metric_rows = [json.loads(line) for line in stream if line.strip()]
+        _check(len(metric_rows) == summary["counts"]["with_metrics"],
+               "the collected metrics file does not match the summary")
+        print("[hpc-metrics-ci] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[hpc-metrics-ci] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[hpc-metrics-ci] ERROR: {error}")
+        raise

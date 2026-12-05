@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Check that AUTO type and reason data travels with an OmniOpt share."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+SHARE_PATH = REPO_ROOT / "omniopt_share"
+
+
+def _load_share() -> Any:
+    loader = SourceFileLoader("auto_optimizer_share_test", str(SHARE_PATH))
+    module = loader.load_module()
+    sys.modules[loader.name] = module
+    return module
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def main() -> int:
+    share = _load_share()
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        run_dir = Path(tmp_dir) / "run"
+        run_dir.mkdir()
+        (run_dir / "results.csv").write_text("trial_index,trial_status,RESULT\n0,COMPLETED,1.0\n", encoding="utf-8")
+        manifest = {
+            "kind": "omniopt_auto_optimizer_run",
+            "selected_model": "BOTORCH_MODULAR",
+            "suspected_data_type": "smooth_low_dimensional",
+            "why_selected": "The measured surface is smooth and low dimensional.",
+            "labels": ["smooth", "cheap"],
+            "top_group": "smooth_low_dimensional",
+            "explanation": ["Measured roughness.", "Chose the smooth group."],
+            "groups": {"smooth_low_dimensional": 0.9},
+        }
+        (run_dir / "auto_optimizer_meta.json").write_text(json.dumps(manifest), encoding="utf-8")
+        files = share.collect_shareable_files(str(run_dir))
+        paths = {str(item["archive_path"]) for item in files}
+        _check("auto_optimizer_meta.json" in paths, "the AUTO run manifest is not shared")
+        built = share.build_manifest(
+            run_dir=str(run_dir),
+            user_id="test_user",
+            experiment_name="auto_share",
+            update=False,
+            update_uuid=None,
+            password=None,
+            send_single_runs=True,
+            include_state_files=False,
+        )
+        names = {str(item["archive_path"]) for item in built["files"]}
+        _check("auto_optimizer_meta.json" in names, "the AUTO run manifest is missing from the share manifest")
+        _check("results.csv" in names, "the normal result file was lost")
+        print("[auto-share] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[auto-share] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[auto-share] ERROR: {error}")
+        raise

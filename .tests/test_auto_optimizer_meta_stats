@@ -136,6 +136,23 @@ def test_statistics_and_files() -> None:
         _check(gui_stats["meta_runs"][0]["meta_run_id"] == "unit_meta", "the GUI stats run id is wrong")
 
 
+def test_live_progress_writes_gui_snapshot() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tools_dir = os.path.join(tmp_dir, "tools")
+        output_dir = os.path.join(tmp_dir, "out")
+        auto.auto_meta_write_progress(
+            tools_dir, output_dir, "live_meta", "Live meta", "case", "default",
+            "SCORE", [1.0, 2.0], 3, 2,
+        )
+        with open(os.path.join(tools_dir, "meta_run_stats.json"), mode="r", encoding="utf-8") as stream:
+            stats = json.load(stream)
+        _check(len(stats["meta_runs"]) == 1, "the live meta run was not stored")
+        group = stats["meta_runs"][0]["groups"][0]
+        _check(group["total"] == 3 and group["success_count"] == 2, "the live counts are wrong")
+        _check(abs(group["results"]["SCORE"]["mean"] - 1.5) < 1e-9, "the live mean is wrong")
+        _check(group["results"]["SCORE"]["count"] == 2, "the live sample count is wrong")
+
+
 def test_index_keeps_normal_runs() -> None:
     with tempfile.TemporaryDirectory() as tmp_dir:
         index_path = os.path.join(tmp_dir, "meta_runs.jsonl")
@@ -155,6 +172,7 @@ def main() -> int:
         test_config_and_command,
         test_result_reading,
         test_statistics_and_files,
+        test_live_progress_writes_gui_snapshot,
         test_index_keeps_normal_runs,
     ]
     for test in tests:

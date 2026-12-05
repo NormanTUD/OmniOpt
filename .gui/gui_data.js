@@ -148,6 +148,9 @@ var valid_models_generation_strategy = model_data
     .filter(model => !model.hide_in_custom_generation_strategy)
     .map(model => model.id);
 
+var ao_selection = (auto_optimizer_defaults && auto_optimizer_defaults.selection) || {};
+var ao_thresholds = (auto_optimizer_defaults && auto_optimizer_defaults.thresholds) || {};
+
 var regex_path = "^(/([a-zA-Z0-9_-]+/?)*)?$";
 
 var tableData = [
@@ -975,5 +978,193 @@ var hiddenTableData = [
 		],
 		value: "auto",
 		help: "How to interpret --formula: 'auto' (default), 'latex' or 'infix'."
+	},
+	{
+		label: "AUTO defaults file",
+		id: "auto_optimizer_defaults_file",
+		type: "text",
+		value: "",
+		info: "Optional path to a different AUTO defaults JSON. Leave empty to use .tools/auto_optimizer_defaults.json, which is also the file the GUI reads.",
+		help: "Use this to run a meta-optimization that tunes the AUTO settings on another defaults file."
+	},
+	{
+		label: "AUTO minimum observations",
+		id: "auto_optimizer_min_observations",
+		type: "number",
+		value: ao_selection.min_observations_for_dynamic !== undefined ? ao_selection.min_observations_for_dynamic : 4,
+		min: 1,
+		info: "AUTO will not switch algorithms until this many completed trials are available.",
+		help: "Higher values are safer but slower to react. Lower values react earlier but can be noisy."
+	},
+	{
+		label: "AUTO performance bonus",
+		id: "auto_optimizer_performance_bonus",
+		type: "number",
+		value: ao_selection.performance_bonus !== undefined ? ao_selection.performance_bonus : 0.25,
+		min: 0,
+		info: "How strongly models that already worked well in this run are preferred.",
+		help: "Set to 0 to ignore measured model history; raise it to exploit the best model faster."
+	},
+	{
+		label: "AUTO exploration jitter",
+		id: "auto_optimizer_exploration_jitter",
+		type: "number",
+		value: ao_selection.exploration_jitter !== undefined ? ao_selection.exploration_jitter : 0.03,
+		min: 0,
+		info: "Tiny deterministic score noise that breaks ties without making results random.",
+		help: "Use 0 for fully deterministic ties, or a small value to avoid always picking the same near-tied model."
+	},
+	{
+		label: "AUTO hysteresis margin",
+		id: "auto_optimizer_hysteresis_margin",
+		type: "number",
+		value: ao_selection.hysteresis_margin !== undefined ? ao_selection.hysteresis_margin : 0.03,
+		min: 0,
+		info: "Keep the current model when it is within this score margin of the best model.",
+		help: "Prevents unnecessary switching between almost equally good algorithms."
+	},
+	{
+		label: "AUTO fallback model",
+		id: "auto_optimizer_fallback_model",
+		type: "select",
+		value: ao_selection.fallback_model || "BOTORCH_MODULAR",
+		options: valid_models.filter(model => model !== "AUTO").map(model => ({text: model, value: model})),
+		info: "Model used when AUTO has no usable recommendation or not enough data.",
+		help: "BOTORCH_MODULAR is a robust general fallback."
+	},
+	{
+		label: "AUTO default group score",
+		id: "auto_optimizer_default_group_score",
+		type: "number",
+		value: (auto_optimizer_defaults && auto_optimizer_defaults.default_group_score !== undefined) ? auto_optimizer_defaults.default_group_score : 0.3,
+		min: 0,
+		info: "Score used for a model in a problem group that has no explicit mapping.",
+		help: "Raise it if unknown models should get more chances."
+	},
+	{
+		label: "AUTO high dimension parameters",
+		id: "auto_optimizer_high_dimension_parameters",
+		type: "number",
+		value: ao_thresholds.high_dimension_parameters !== undefined ? ao_thresholds.high_dimension_parameters : 20,
+		min: 1,
+		info: "Parameter count where a problem starts to count as high dimensional.",
+		help: "Used by the grouping step before any model is chosen."
+	},
+	{
+		label: "AUTO low dimension parameters",
+		id: "auto_optimizer_low_dimension_parameters",
+		type: "number",
+		value: ao_thresholds.low_dimension_parameters !== undefined ? ao_thresholds.low_dimension_parameters : 12,
+		min: 1,
+		info: "Parameter count below which a problem counts as low dimensional.",
+		help: "Used together with roughness and spatial autocorrelation."
+	},
+	{
+		label: "AUTO expensive runtime seconds",
+		id: "auto_optimizer_expensive_runtime_seconds",
+		type: "number",
+		value: ao_thresholds.expensive_runtime_seconds !== undefined ? ao_thresholds.expensive_runtime_seconds : 120,
+		min: 1,
+		info: "Median runtime in seconds that marks a problem as expensive.",
+		help: "Expensive problems favour sample efficient models."
+	},
+	{
+		label: "AUTO very expensive runtime seconds",
+		id: "auto_optimizer_very_expensive_runtime_seconds",
+		type: "number",
+		value: ao_thresholds.very_expensive_runtime_seconds !== undefined ? ao_thresholds.very_expensive_runtime_seconds : 600,
+		min: 1,
+		info: "Median runtime in seconds that marks a problem as very expensive HPC work.",
+		help: "Use this to distinguish GPU or HPC jobs from merely slow local jobs."
+	},
+	{
+		label: "AUTO moderate runtime seconds",
+		id: "auto_optimizer_moderate_runtime_seconds",
+		type: "number",
+		value: ao_thresholds.moderate_runtime_seconds !== undefined ? ao_thresholds.moderate_runtime_seconds : 30,
+		min: 1,
+		info: "Median runtime in seconds that marks a problem as moderate cost.",
+		help: "Between cheap and expensive."
+	},
+	{
+		label: "AUTO near zero fraction",
+		id: "auto_optimizer_near_zero_fraction",
+		type: "number",
+		value: ao_thresholds.near_zero_fraction !== undefined ? ao_thresholds.near_zero_fraction : 0.25,
+		min: 0,
+		info: "Fraction of near-zero values that marks near-zero-heavy data.",
+		help: "The log shows the measured near-zero share for every batch."
+	},
+	{
+		label: "AUTO discrete unique ratio",
+		id: "auto_optimizer_discrete_unique_ratio",
+		type: "number",
+		value: ao_thresholds.discrete_unique_ratio !== undefined ? ao_thresholds.discrete_unique_ratio : 0.35,
+		min: 0,
+		info: "Unique-value ratio below which a parameter counts as discrete.",
+		help: "Discrete problems favour TPE, BO_MIXED, grid or factorial search."
+	},
+	{
+		label: "AUTO multimodal holes",
+		id: "auto_optimizer_multimodal_holes",
+		type: "number",
+		value: ao_thresholds.multimodal_holes !== undefined ? ao_thresholds.multimodal_holes : 3,
+		min: 0,
+		info: "Hole count in the loss surface that marks a problem as multimodal.",
+		help: "Measured with the lightweight component and hole analysis."
+	},
+	{
+		label: "AUTO roughness threshold",
+		id: "auto_optimizer_roughness_threshold",
+		type: "number",
+		value: ao_thresholds.roughness_threshold !== undefined ? ao_thresholds.roughness_threshold : 0.5,
+		min: 0,
+		info: "Normalized roughness that marks a surface as rugged.",
+		help: "Rugged or noisy surfaces favour TPE, random forest or random search."
+	},
+	{
+		label: "AUTO noise threshold",
+		id: "auto_optimizer_noise_threshold",
+		type: "number",
+		value: ao_thresholds.noise_threshold !== undefined ? ao_thresholds.noise_threshold : 0.4,
+		min: 0,
+		info: "Noise ratio that marks a problem as noisy.",
+		help: "Computed from nearby points with similar parameters."
+	},
+	{
+		label: "AUTO plateau length",
+		id: "auto_optimizer_plateau_length",
+		type: "number",
+		value: ao_thresholds.plateau_length !== undefined ? ao_thresholds.plateau_length : 5,
+		min: 1,
+		info: "Trials without improvement that mark a plateau.",
+		help: "Plateaus can trigger a more exploratory model."
+	},
+	{
+		label: "AUTO topology resolution",
+		id: "auto_optimizer_topology_resolution",
+		type: "number",
+		value: ao_thresholds.topology_resolution !== undefined ? ao_thresholds.topology_resolution : 22,
+		min: 8,
+		info: "Grid resolution for the lightweight component and hole analysis.",
+		help: "Higher values see finer structures but cost more time."
+	},
+	{
+		label: "AUTO nearest neighbours",
+		id: "auto_optimizer_knn_neighbors",
+		type: "number",
+		value: ao_thresholds.knn_neighbors !== undefined ? ao_thresholds.knn_neighbors : 6,
+		min: 2,
+		info: "Neighbour count for smoothness, noise and spatial autocorrelation.",
+		help: "Small values see local structure; larger values smooth noise."
+	},
+	{
+		label: "AUTO maximum analysis rows",
+		id: "auto_optimizer_max_analysis_rows",
+		type: "number",
+		value: ao_thresholds.max_analysis_rows !== undefined ? ao_thresholds.max_analysis_rows : 400,
+		min: 20,
+		info: "Maximum rows used for the quadratic analysis of very large runs.",
+		help: "Caps runtime on huge HPC result sets while keeping a representative sample."
 	}
 ];

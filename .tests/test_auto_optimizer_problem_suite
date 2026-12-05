@@ -1,0 +1,568 @@
+#!/usr/bin/env python3
+"""Realistic problem classes for the AUTO measurement and selection pipeline.
+
+Every case prints a short step by step explanation so a human can see what is
+measured, which groups were found and why the next algorithm was chosen. The
+quick scale is cheap and local. The hpc scale is meant for the opt-in Slurm
+and GPU tests and can be made much larger there.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import os
+import sys
+import tempfile
+from dataclasses import dataclass
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Sequence, Tuple
+
+import numpy as np
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+auto = SourceFileLoader("auto_optimizer_problem_suite", str(REPO_ROOT / ".auto_optimizer.py")).load_module()
+
+CaseEvaluator = Callable[[Dict[str, Any]], Dict[str, float]]
+
+
+@dataclass
+class ProblemCase:
+    name: str
+    family: str
+    description: str
+    params: List[Dict[str, Any]]
+    evaluate: CaseEvaluator
+    result_names: List[str]
+    objective_modes: List[str]
+    run_time: float
+    queue_time: float
+    expected_groups: List[str]
+    hpc: bool = False
+
+
+def _rng_for(name: str, scale: str) -> np.random.Generator:
+    seed = abs(hash((name, scale))) % (2 ** 32)
+    return np.random.default_rng(seed)
+
+
+def _float_param(name: str, low: float, high: float, log: bool = False) -> Dict[str, Any]:
+    return {"name": name, "kind": "float", "low": low, "high": high, "log": log}
+
+
+def _int_param(name: str, low: int, high: int) -> Dict[str, Any]:
+    return {"name": name, "kind": "int", "low": low, "high": high, "log": False}
+
+
+def _choice_param(name: str, choices: Sequence[str]) -> Dict[str, Any]:
+    return {"name": name, "kind": "choice", "choices": list(choices)}
+
+
+def _sample_param(spec: Dict[str, Any], rng: np.random.Generator) -> Any:
+    if spec["kind"] == "choice":
+        choices = list(spec["choices"])
+        return choices[int(rng.integers(0, len(choices)))]
+    low = float(spec["low"])
+    high = float(spec["high"])
+    if spec["kind"] == "int":
+        return int(rng.integers(int(low), int(high) + 1))
+    if bool(spec.get("log", False)):
+        value = math.exp(float(rng.uniform(math.log(max(low, 1e-12)), math.log(max(high, 1e-12)))))
+    else:
+        value = float(rng.uniform(low, high))
+    return value
+
+
+def _sample(specs: Sequence[Dict[str, Any]], rng: np.random.Generator) -> Dict[str, Any]:
+    return {spec["name"]: _sample_param(spec, rng) for spec in specs}
+
+
+def _tiny_dataset(rng: np.random.Generator, count: int = 96) -> Tuple[np.ndarray, np.ndarray]:
+    x = rng.normal(size=(count, 2))
+    y = ((x[:, 0] > 0) ^ (x[:, 1] > 0)).astype(float)
+    return x, y
+
+
+def _train_tiny_mlp(
+    x: np.ndarray,
+    y: np.ndarray,
+    hidden: int,
+    lr: float,
+    epochs: int,
+    dropout: float,
+    weight_decay: float,
+    rng: np.random.Generator,
+) -> float:
+    hidden = max(1, int(hidden))
+    epochs = max(1, int(epochs))
+    w1 = rng.normal(scale=0.5, size=(x.shape[1], hidden))
+    b1 = np.zeros(hidden)
+    w2 = rng.normal(scale=0.5, size=(hidden, 1))
+    b2 = np.zeros(1)
+    loss = 1.0
+    for _ in range(epochs):
+        hidden_pre = x @ w1 + b1
+        hidden_out = np.tanh(hidden_pre)
+        if dropout > 0.0:
+            mask = (rng.random(hidden_out.shape) > float(dropout)).astype(float)
+            hidden_out = hidden_out * mask / max(1e-9, 1.0 - float(dropout))
+        logits = (hidden_out @ w2 + b2).reshape(-1)
+        probabilities = 1.0 / (1.0 + np.exp(-np.clip(logits, -30.0, 30.0)))
+        loss = float(-np.mean(y * np.log(probabilities + 1e-9) + (1.0 - y) * np.log(1.0 - probabilities + 1e-9)))
+        error = (probabilities - y).reshape(-1, 1) / max(1, len(y))
+        grad_w2 = hidden_out.T @ error + float(weight_decay) * w2
+        grad_b2 = np.sum(error, axis=0)
+        grad_hidden = error @ w2.T * (1.0 - hidden_out ** 2)
+        grad_w1 = x.T @ grad_hidden + float(weight_decay) * w1
+        grad_b1 = np.sum(grad_hidden, axis=0)
+        w1 -= float(lr) * grad_w1
+        b1 -= float(lr) * grad_b1
+        w2 -= float(lr) * grad_w2
+        b2 -= float(lr) * grad_b2
+    return loss
+
+
+def _eval_llm_surrogate(params: Dict[str, Any]) -> Dict[str, float]:
+    lr = max(1e-8, float(params["learning_rate"]))
+    batch = max(1.0, float(params["batch_size"]))
+    warmup = max(1.0, float(params["warmup"]))
+    dropout = float(params["dropout"])
+    decay = float(params["weight_decay"])
+    seq = max(8.0, float(params["seq_len"]))
+    layers = max(1.0, float(params["layers"]))
+    temperature = max(0.05, float(params["temperature"]))
+    top_p = max(0.05, min(1.0, float(params["top_p"])))
+    lr_gap = math.log10(lr) - math.log10(3e-4)
+    batch_gap = math.log10(batch) - math.log10(64.0)
+    loss = (
+        2.55
+        + 0.18 * lr_gap ** 2
+        + 0.05 * batch_gap ** 2
+        + 0.02 * (warmup / (warmup + 200.0))
+        + 0.35 * dropout
+        + 8.0 * decay
+        + 0.00008 * seq
+        - 0.045 * math.log(layers + 1.0)
+        + 0.15 * (temperature - 0.8) ** 2
+        + 0.08 * (1.0 - top_p) ** 2
+    )
+    return {"loss": loss}
+
+
+def _eval_neural_network(params: Dict[str, Any]) -> Dict[str, float]:
+    rng = np.random.default_rng(12345)
+    x, y = _tiny_dataset(rng)
+    loss = _train_tiny_mlp(
+        x,
+        y,
+        int(params["hidden"]),
+        float(params["learning_rate"]),
+        int(params["epochs"]),
+        float(params["dropout"]),
+        float(params["weight_decay"]),
+        rng,
+    )
+    return {"loss": loss}
+
+
+def _eval_image_recognition(params: Dict[str, Any]) -> Dict[str, float]:
+    rng = np.random.default_rng(9876)
+    images = rng.normal(size=(120, 8, 8))
+    labels = (images[:, :, :4].sum(axis=(1, 2)) > images[:, :, 4:].sum(axis=(1, 2))).astype(float)
+    x = images.reshape(120, 64) / 8.0
+    loss = _train_tiny_mlp(
+        x,
+        labels,
+        int(params["hidden"]),
+        float(params["learning_rate"]),
+        int(params["epochs"]),
+        float(params["dropout"]),
+        float(params["weight_decay"]),
+        rng,
+    )
+    return {"loss": loss}
+
+
+def _eval_heat_3d(params: Dict[str, Any]) -> Dict[str, float]:
+    resolution = max(4, int(params["resolution"]))
+    steps = max(1, int(params["steps"]))
+    conductivity = float(params["conductivity"])
+    dt = float(params["dt"])
+    source = float(params["source"])
+    cooling = float(params["cooling"])
+    field = np.zeros((resolution, resolution, resolution), dtype=float)
+    center = resolution // 2
+    field[center, center, center] = source
+    for _ in range(steps):
+        laplacian = (
+            np.roll(field, 1, axis=0) + np.roll(field, -1, axis=0)
+            + np.roll(field, 1, axis=1) + np.roll(field, -1, axis=1)
+            + np.roll(field, 1, axis=2) + np.roll(field, -1, axis=2)
+            - 6.0 * field
+        )
+        field = field + conductivity * dt * laplacian - cooling * dt * field
+        field[center, center, center] += source * dt
+    gradient = np.gradient(field)
+    gradient_norm = sum(float(np.mean(component ** 2)) for component in gradient)
+    target = 0.02
+    return {"loss": (gradient_norm - target) ** 2 + 0.01 * float(np.mean(field ** 2))}
+
+
+def _eval_sparse_high_dim(params: Dict[str, Any]) -> Dict[str, float]:
+    active = [0, 3, 7, 11, 19, 23]
+    loss = 0.0
+    for index in active:
+        value = float(params.get(f"x{index}", 0.0))
+        loss += value ** 2
+    loss += 0.5 * float(params.get("x0", 0.0)) * float(params.get("x3", 0.0))
+    return {"loss": loss}
+
+
+def _eval_multimodal(params: Dict[str, Any]) -> Dict[str, float]:
+    values = [float(params[f"x{index}"]) for index in range(6)]
+    loss = 60.0 + sum(value ** 2 - 10.0 * math.cos(2.0 * math.pi * value) for value in values)
+    return {"loss": loss}
+
+
+def _eval_noisy(params: Dict[str, Any]) -> Dict[str, float]:
+    values = [float(params[f"x{index}"]) for index in range(8)]
+    base = sum(value ** 2 for value in values)
+    noise_scale = 0.15 + abs(values[0]) * 0.35
+    noise = noise_scale * math.sin(sum(values) * 9.7) * math.cos(values[1] * 5.3)
+    return {"loss": base + noise}
+
+
+def _eval_discrete(params: Dict[str, Any]) -> Dict[str, float]:
+    values = [1_000, 700, 600, 500, 450, 400, 350, 300, 250, 200, 150, 100]
+    weights = [10, 9, 8, 8, 7, 6, 6, 5, 5, 4, 3, 2]
+    capacity = 30
+    total_value = 0.0
+    total_weight = 0.0
+    for index in range(12):
+        chosen = int(params[f"p{index}"])
+        total_value += chosen * values[index]
+        total_weight += chosen * weights[index]
+    penalty = max(0.0, total_weight - capacity) * 500.0
+    return {"loss": -total_value + penalty}
+
+
+def _eval_multiobjective(params: Dict[str, Any]) -> Dict[str, float]:
+    values = [float(params[key]) for key in ("x", "y", "z", "w")]
+    first = sum(value ** 2 for value in values)
+    second = sum((value - 1.5) ** 2 for value in values)
+    return {"loss_a": first, "loss_b": second}
+
+
+def _eval_hpc_heat(params: Dict[str, Any]) -> Dict[str, float]:
+    return _eval_heat_3d(params)
+
+
+def _eval_high_dim_simulation(params: Dict[str, Any]) -> Dict[str, float]:
+    active = [1, 4, 9, 15, 22, 31, 44, 52]
+    energy = sum(float(params.get(f"x{index}", 0.0)) ** 2 for index in active)
+    coupling = sum(
+        float(params.get(f"x{active[index]}", 0.0)) * float(params.get(f"x{active[index + 1]}", 0.0))
+        for index in range(len(active) - 1)
+    )
+    return {"loss": energy + 0.2 * coupling}
+
+
+def _range_params(prefix: str, count: int, low: float, high: float) -> List[Dict[str, Any]]:
+    return [_float_param(f"{prefix}{index}", low, high) for index in range(count)]
+
+
+def _binary_params(count: int) -> List[Dict[str, Any]]:
+    return [_int_param(f"p{index}", 0, 1) for index in range(count)]
+
+
+def build_cases() -> Dict[str, ProblemCase]:
+    cases = [
+        ProblemCase(
+            name="llm_surrogate",
+            family="llm",
+            description="A language-model training landscape with learning rate, batch, warmup, dropout, decay, sequence length and layers.",
+            params=[
+                _float_param("learning_rate", 1e-5, 1e-2, log=True),
+                _int_param("batch_size", 8, 256),
+                _int_param("warmup", 0, 2000),
+                _float_param("dropout", 0.0, 0.3),
+                _float_param("weight_decay", 0.0, 0.1),
+                _int_param("seq_len", 128, 2048),
+                _int_param("layers", 4, 48),
+                _float_param("temperature", 0.1, 1.5),
+                _float_param("top_p", 0.5, 1.0),
+            ],
+            evaluate=_eval_llm_surrogate,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=45.0,
+            queue_time=0.0,
+            expected_groups=["llm_hyperparameters"],
+        ),
+        ProblemCase(
+            name="neural_network",
+            family="neural_network",
+            description="A real tiny neural network is trained on a nonlinear two-dimensional data set.",
+            params=[
+                _int_param("hidden", 4, 64),
+                _float_param("learning_rate", 1e-4, 0.1, log=True),
+                _int_param("epochs", 2, 12),
+                _float_param("dropout", 0.0, 0.5),
+                _float_param("weight_decay", 0.0, 0.01),
+                _int_param("batch_size", 8, 64),
+            ],
+            evaluate=_eval_neural_network,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=8.0,
+            queue_time=0.0,
+            expected_groups=["neural_network_training"],
+        ),
+        ProblemCase(
+            name="image_recognition",
+            family="image_recognition",
+            description="A small image classifier is trained on synthetic 8 by 8 images with a left-versus-right brightness task.",
+            params=[
+                _int_param("hidden", 8, 64),
+                _float_param("learning_rate", 1e-4, 0.1, log=True),
+                _int_param("epochs", 2, 12),
+                _float_param("dropout", 0.0, 0.5),
+                _float_param("weight_decay", 0.0, 0.01),
+                _int_param("batch_size", 8, 64),
+            ],
+            evaluate=_eval_image_recognition,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=6.0,
+            queue_time=0.0,
+            expected_groups=["neural_network_training"],
+        ),
+        ProblemCase(
+            name="simulation_3d",
+            family="simulation_3d",
+            description="A 3D heat equation simulation with conductivity, time step, source strength and cooling.",
+            params=[
+                _float_param("conductivity", 0.01, 1.0),
+                _float_param("dt", 1e-4, 1e-2, log=True),
+                _float_param("source", 0.0, 1.0),
+                _float_param("cooling", 0.0, 0.1),
+                _int_param("steps", 8, 32),
+                _int_param("resolution", 6, 10),
+            ],
+            evaluate=_eval_heat_3d,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=10.0,
+            queue_time=0.0,
+            expected_groups=["simulation_3d"],
+        ),
+        ProblemCase(
+            name="sparse_high_dim",
+            family="highly_dimensional",
+            description="A 40 dimensional problem where only six parameters and one interaction matter.",
+            params=_range_params("x", 40, -2.0, 2.0),
+            evaluate=_eval_sparse_high_dim,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=3.0,
+            queue_time=0.0,
+            expected_groups=["high_dimensional", "sparse_high_dimensional"],
+        ),
+        ProblemCase(
+            name="multimodal",
+            family="optimization",
+            description="A six dimensional Rastrigin landscape with many local minima.",
+            params=_range_params("x", 6, -5.0, 5.0),
+            evaluate=_eval_multimodal,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=1.0,
+            queue_time=0.0,
+            expected_groups=["multimodal"],
+        ),
+        ProblemCase(
+            name="noisy",
+            family="optimization",
+            description="An eight dimensional quadratic with input dependent noise.",
+            params=_range_params("x", 8, -3.0, 3.0),
+            evaluate=_eval_noisy,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=1.0,
+            queue_time=0.0,
+            expected_groups=["noisy"],
+        ),
+        ProblemCase(
+            name="discrete_combinatorial",
+            family="discrete",
+            description="A twelve item knapsack with a hard capacity penalty.",
+            params=_binary_params(12),
+            evaluate=_eval_discrete,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=1.0,
+            queue_time=0.0,
+            expected_groups=["discrete_combinatorial"],
+        ),
+        ProblemCase(
+            name="multi_objective",
+            family="multi_objective",
+            description="Two conflicting four dimensional quadratic objectives.",
+            params=[_float_param(key, -2.0, 2.0) for key in ("x", "y", "z", "w")],
+            evaluate=_eval_multiobjective,
+            result_names=["loss_a", "loss_b"],
+            objective_modes=["min", "min"],
+            run_time=2.0,
+            queue_time=0.0,
+            expected_groups=["multi_objective"],
+        ),
+        ProblemCase(
+            name="expensive_hpc_3d",
+            family="hpc_simulation",
+            description="A large 3D heat simulation with GPU-scale runtimes and queue time.",
+            params=[
+                _float_param("conductivity", 0.01, 1.0),
+                _float_param("dt", 1e-4, 1e-2, log=True),
+                _float_param("source", 0.0, 1.0),
+                _float_param("cooling", 0.0, 0.1),
+                _int_param("steps", 16, 48),
+                _int_param("resolution", 10, 16),
+            ],
+            evaluate=_eval_hpc_heat,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=1500.0,
+            queue_time=600.0,
+            expected_groups=["expensive_hpc", "simulation_3d"],
+            hpc=True,
+        ),
+        ProblemCase(
+            name="high_dim_simulation",
+            family="hpc_high_dimensional",
+            description="A 60 dimensional simulation with a sparse active subspace and HPC-scale runtimes.",
+            params=_range_params("x", 60, -1.0, 1.0),
+            evaluate=_eval_high_dim_simulation,
+            result_names=["loss"],
+            objective_modes=["min"],
+            run_time=900.0,
+            queue_time=300.0,
+            expected_groups=["high_dimensional_simulation", "high_dimensional", "expensive_hpc"],
+            hpc=True,
+        ),
+    ]
+    return {case.name: case for case in cases}
+
+
+def make_records(case: ProblemCase, count: int, scale: str) -> List[Dict[str, Any]]:
+    rng = _rng_for(case.name, scale)
+    records: List[Dict[str, Any]] = []
+    for index in range(count):
+        params = _sample(case.params, rng)
+        results = case.evaluate(params)
+        jitter = 0.8 + 0.4 * float(rng.random())
+        record: Dict[str, Any] = {
+            "trial_index": index,
+            "trial_status": "COMPLETED",
+            "generation_node": "SOBOL",
+            "run_time": case.run_time * jitter,
+            "queue_time": case.queue_time * jitter,
+        }
+        record.update(params)
+        record.update(results)
+        records.append(record)
+    return records
+
+
+def _step(number: int, total: int, text: str) -> None:
+    print(f"[problem-suite] step {number}/{total}: {text}")
+
+
+def analyze_case(case: ProblemCase, scale: str) -> None:
+    count = 32 if scale == "quick" else 96
+    if case.family in ("highly_dimensional", "hpc_high_dimensional"):
+        count = 40 if scale == "quick" else 120
+    print("")
+    print(f"[problem-suite] case {case.name} ({case.family})")
+    print(f"[problem-suite] {case.description}")
+    _step(1, 4, f"sampling {count} parameter sets with a fixed seed")
+    records = make_records(case, count, scale)
+    parameter_names = [spec["name"] for spec in case.params]
+    _step(2, 4, "evaluating the problem and measuring the loss landscape")
+    observations = auto.auto_observations_from_records(records, case.result_names, parameter_names)
+    flags = {name: mode == "min" for name, mode in zip(case.result_names, case.objective_modes)}
+    metrics = auto.auto_compute_metrics(observations, case.result_names, parameter_names, flags)
+    classification = auto.auto_classify_problem(metrics)
+    _step(3, 4, "grouping the measurements into practical problem classes")
+    labels = classification.get("labels", [])
+    print(f"[problem-suite] groups: {', '.join(labels) if labels else classification.get('top_group')}")
+    for line in auto.auto_summarize_metric_groups(metrics):
+        print(f"[problem-suite] measured {line}")
+    _step(4, 4, "ranking algorithms and explaining the choice")
+    defaults = auto.auto_load_defaults()
+    recommendations = auto.auto_recommend_algorithms(metrics, classification, defaults)
+    selected, reasons = auto.auto_pick_recommendation(recommendations, "")
+    print(f"[problem-suite] recommended: {selected.get('model')} (score {selected.get('score')})")
+    for reason in reasons + list(selected.get("reasons", [])):
+        print(f"[problem-suite] reason: {reason}")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        state = auto.AOState(tools_dir=tmp_dir)
+        decision = state.decide(
+            observations=observations,
+            result_names=case.result_names,
+            parameter_names=parameter_names,
+            minimize_flags=flags,
+            completed_jobs=count,
+            fixed_sobol_steps=min(10, max(2, count // 4)),
+            current_model="",
+        )
+        state.record(decision)
+        for line in decision.explanation:
+            print(f"[problem-suite] decision: {line}")
+        print(f"[problem-suite] wrote {os.path.join(tmp_dir, auto.AO_DECISION_FILENAME)}")
+    expected = [group for group in case.expected_groups if float(classification["groups"].get(group, 0.0)) >= 0.35]
+    if not expected:
+        groups = classification["groups"]
+        detail = ", ".join(f"{name}={groups.get(name, 0.0):.3f}" for name in case.expected_groups)
+        raise AssertionError(
+            f"{case.name}: expected one of {case.expected_groups} but measured {detail}. "
+            "Adjust the thresholds in .tools/auto_optimizer_defaults.json or the case definition."
+        )
+    print(f"[problem-suite] ok: found expected group(s): {', '.join(expected)}")
+
+
+def main(argv: Sequence[str] = sys.argv[1:]) -> int:
+    parser = argparse.ArgumentParser(description="Realistic AUTO problem classes")
+    parser.add_argument("--scale", choices=["quick", "hpc"], default="quick")
+    parser.add_argument("--case", action="append", default=[])
+    parser.add_argument("--list", action="store_true")
+    args = parser.parse_args(argv)
+    cases = build_cases()
+    if args.list:
+        for name, case in cases.items():
+            print(f"{name}: {case.family} hpc={case.hpc}")
+        return 0
+    selected = args.case or [name for name, case in cases.items() if (case.hpc == (args.scale == "hpc"))]
+    if not selected:
+        print(f"[problem-suite] No cases selected for scale {args.scale}.")
+        return 1
+    for name in selected:
+        if name not in cases:
+            print(f"[problem-suite] Unknown case {name}. Use --list to see all cases.")
+            return 2
+        analyze_case(cases[name], args.scale)
+    print("")
+    print(f"[problem-suite] all {len(selected)} case(s) passed on scale {args.scale}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[problem-suite] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[problem-suite] ERROR: {error}. Run with Python --traceback for details.")
+        raise

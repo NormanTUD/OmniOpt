@@ -815,6 +815,98 @@ tests:
     wanted_exit_code: 0
     tags: [suite:full, quick:no]
 
+  # ---- auto optimizer (new; existing tests are not modified) ---------------
+  - id: auto_optimizer_metrics
+    class: auto_optimizer_meta
+    name: "AUTO metric, grouping and ranking checks"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_metrics"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:false]
+
+  - id: auto_optimizer_runtime
+    class: auto_optimizer_runtime
+    name: "AUTO end to end decision log"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_runtime"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_llm
+    class: auto_optimizer_llm
+    name: "AUTO problem class: language model training"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale quick --case llm_surrogate"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_neural_network
+    class: auto_optimizer_neural_network
+    name: "AUTO problem class: small neural network"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale quick --case neural_network"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_image_recognition
+    class: auto_optimizer_image_recognition
+    name: "AUTO problem class: image recognition"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale quick --case image_recognition"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_3d_simulation
+    class: auto_optimizer_3d_simulation
+    name: "AUTO problem class: 3D simulation"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale quick --case simulation_3d"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_high_dimensional
+    class: auto_optimizer_high_dimensional
+    name: "AUTO problem class: sparse high dimensional"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale quick --case sparse_high_dim"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_multimodal
+    class: auto_optimizer_optimization
+    name: "AUTO problem class: multimodal landscape"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale quick --case multimodal"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_noisy
+    class: auto_optimizer_optimization
+    name: "AUTO problem class: noisy landscape"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale quick --case noisy"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_discrete
+    class: auto_optimizer_discrete
+    name: "AUTO problem class: discrete combinatorial"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale quick --case discrete_combinatorial"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_multi_objective
+    class: auto_optimizer_multi_objective
+    name: "AUTO problem class: multi objective"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale quick --case multi_objective"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
+  - id: auto_optimizer_hpc_3d
+    class: auto_optimizer_hpc
+    name: "AUTO problem class: expensive HPC 3D simulation"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale hpc --case expensive_hpc_3d"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:never, env:slurm, env:gpu]
+
+  - id: auto_optimizer_hpc_high_dimensional
+    class: auto_optimizer_hpc
+    name: "AUTO problem class: expensive high dimensional simulation"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale hpc --case high_dim_simulation"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:never, env:slurm, env:gpu]
+
 # -----------------------------------------------------------------------------
 # Smoke test suite - flat list of individual test scripts that smoke_tests
 # runs in sequence. Same as the original smoke_tests bash script.

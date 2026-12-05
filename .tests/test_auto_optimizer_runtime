@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""End to end check that --model AUTO writes decisions and explains them live."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import List
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+DEFAULTS = REPO_ROOT / ".tools" / "auto_optimizer_defaults.json"
+RUN_PROGRAM = base64.b64encode(b'echo "RESULT: %(x)%(y)"').decode("ascii")
+
+
+def _build_command(run_dir: str) -> List[str]:
+    return [
+        sys.executable,
+        str(REPO_ROOT / "omniopt"),
+        "--model", "AUTO",
+        "--experiment_name", "auto_optimizer_runtime_test",
+        "--run_dir", run_dir,
+        "--run_mode", "local",
+        "--max_eval", "6",
+        "--num_parallel_jobs", "2",
+        "--num_random_steps", "2",
+        "--mem_gb", "1",
+        "--time", "5",
+        "--worker_timeout", "30",
+        "--gpus", "0",
+        "--no_sleep",
+        "--result_names", "RESULT=min",
+        "--parameter", "x", "range", "0", "10", "float",
+        "--parameter", "y", "range", "0", "10", "float",
+        "--run_program", RUN_PROGRAM,
+        "--auto_optimizer_min_observations", "1",
+        "--follow",
+    ]
+
+
+def _read_decision_rows(path: Path) -> List[dict]:
+    import csv
+
+    with open(path, mode="r", encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def main() -> int:
+    print("[auto-runtime] step 1/3: checking the central defaults file")
+    if not DEFAULTS.exists():
+        print(f"[auto-runtime] FAILED: {DEFAULTS} is missing. Recreate it with the AUTO defaults.")
+        return 1
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        run_dir = os.path.join(tmp_dir, "runs")
+        tools_dir = os.path.join(tmp_dir, "tools")
+        os.makedirs(tools_dir, exist_ok=True)
+        env = os.environ.copy()
+        env["OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR"] = tools_dir
+        env["OMNIOPT_AUTO_OPTIMIZER_DEFAULTS"] = str(DEFAULTS)
+        env["DONT_SHOW_DONT_INSTALL_MESSAGE"] = "1"
+        command = _build_command(run_dir)
+        print("[auto-runtime] step 2/3: starting a small real AUTO optimization")
+        print("[auto-runtime] command: " + " ".join(command))
+        collected: List[str] = []
+        process = subprocess.Popen(
+            command,
+            cwd=str(REPO_ROOT),
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        assert process.stdout is not None
+        for line in process.stdout:
+            collected.append(line.rstrip("\n"))
+            print("[auto-runtime] " + line.rstrip("\n"))
+        return_code = process.wait(timeout=120)
+        if return_code != 0:
+            print(f"[auto-runtime] FAILED: OmniOpt exited with {return_code}. The full log is above.")
+            return 1
+        print("[auto-runtime] step 3/3: checking the decision and metric artifacts")
+        decision_csv = Path(tools_dir) / "decision.csv"
+        decision_jsonl = Path(tools_dir) / "decision.jsonl"
+        metrics_jsonl = Path(tools_dir) / "metrics.jsonl"
+        for path in (decision_csv, decision_jsonl, metrics_jsonl):
+            if not path.exists():
+                print(f"[auto-runtime] FAILED: {path} was not created.")
+                return 1
+        rows = _read_decision_rows(decision_csv)
+        if not rows:
+            print("[auto-runtime] FAILED: decision.csv has no decision rows.")
+            return 1
+        first = rows[0]
+        if not first.get("selected_model"):
+            print("[auto-runtime] FAILED: the first decision has no selected model.")
+            return 1
+        if not first.get("explanation"):
+            print("[auto-runtime] FAILED: the first decision has no explanation.")
+            return 1
+        with open(decision_jsonl, mode="r", encoding="utf-8") as handle:
+            json_rows = [json.loads(line) for line in handle if line.strip()]
+        if not json_rows or "metrics" not in json_rows[0]:
+            print("[auto-runtime] FAILED: decision.jsonl has no structured metrics.")
+            return 1
+        joined = "\n".join(collected)
+        if "Traceback (most recent call last)" in joined:
+            print("[auto-runtime] FAILED: AUTO leaked a raw Python traceback.")
+            return 1
+        if "AUTO optimizer decision" not in joined and "[auto]" not in joined:
+            print("[auto-runtime] FAILED: no live AUTO explanation appeared in the log.")
+            return 1
+        print(
+            f"[auto-runtime] ok: {len(rows)} decision(s), "
+            f"first model={first.get('selected_model')}, "
+            f"groups={first.get('labels')}"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as error:
+        print(f"[auto-runtime] ERROR: {error}. The test could not finish; inspect the log above.")
+        raise

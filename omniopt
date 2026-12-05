@@ -3374,6 +3374,46 @@ _DEFAULT_SPECIALS: Dict[str, Any] = {
     "learning_rate": "min",
 }
 
+def _load_auto_optimizer_cli_defaults() -> Dict[str, Any]:
+    """Read the central AUTO defaults so the CLI and GUI share one truth."""
+    fallback: Dict[str, Any] = {
+        "selection": {
+            "min_observations_for_dynamic": 4,
+            "performance_bonus": 0.25,
+            "exploration_jitter": 0.03,
+            "hysteresis_margin": 0.03,
+            "fallback_model": "BOTORCH_MODULAR",
+        },
+        "thresholds": {
+            "high_dimension_parameters": 20,
+            "low_dimension_parameters": 12,
+            "expensive_runtime_seconds": 120.0,
+            "very_expensive_runtime_seconds": 600.0,
+            "moderate_runtime_seconds": 30.0,
+            "near_zero_fraction": 0.25,
+            "discrete_unique_ratio": 0.35,
+            "multimodal_holes": 3.0,
+            "roughness_threshold": 0.5,
+            "noise_threshold": 0.4,
+            "plateau_length": 5,
+            "topology_resolution": 22,
+            "knn_neighbors": 6,
+            "max_analysis_rows": 400,
+        },
+        "default_group_score": 0.3,
+    }
+    path = os.path.join(script_dir, ".tools", "auto_optimizer_defaults.json")
+    try:
+        with open(path, mode="r", encoding="utf-8") as handle:
+            loaded = json.load(handle)
+        if isinstance(loaded, dict):
+            fallback.update(loaded)
+    except (OSError, ValueError) as error:
+        print_debug(f"[auto] Could not read CLI defaults from {path}: {error}. Using built-in values.")
+    return fallback
+
+AUTO_CLI_DEFAULTS: Dict[str, Any] = _load_auto_optimizer_cli_defaults()
+
 class ConfigLoader:
     install: bool
     runtime_debug: bool
@@ -3504,6 +3544,27 @@ class ConfigLoader:
     formula: Optional[str]
     formula_mode: str
     formula_python_path: str
+    auto_optimizer_defaults_file: Optional[str]
+    auto_optimizer_min_observations: int
+    auto_optimizer_performance_bonus: float
+    auto_optimizer_exploration_jitter: float
+    auto_optimizer_hysteresis_margin: float
+    auto_optimizer_fallback_model: str
+    auto_optimizer_default_group_score: float
+    auto_optimizer_high_dimension_parameters: int
+    auto_optimizer_low_dimension_parameters: int
+    auto_optimizer_expensive_runtime_seconds: float
+    auto_optimizer_very_expensive_runtime_seconds: float
+    auto_optimizer_moderate_runtime_seconds: float
+    auto_optimizer_near_zero_fraction: float
+    auto_optimizer_discrete_unique_ratio: float
+    auto_optimizer_multimodal_holes: float
+    auto_optimizer_roughness_threshold: float
+    auto_optimizer_noise_threshold: float
+    auto_optimizer_plateau_length: int
+    auto_optimizer_topology_resolution: int
+    auto_optimizer_knn_neighbors: int
+    auto_optimizer_max_analysis_rows: int
 
     def __init__(self: Any, _parsing_arguments_loader: Any) -> None:
         self.parser = argparse.ArgumentParser(
@@ -3530,6 +3591,29 @@ class ConfigLoader:
         slurm = self.parser.add_argument_group('SLURM', 'Parameters related to SLURM')
         installing = self.parser.add_argument_group('Installing', 'Parameters related to installing')
         debug = self.parser.add_argument_group('Debug', 'These options are mainly useful for debugging')
+        auto = self.parser.add_argument_group('Auto optimizer', 'Tunable settings for --model AUTO. Defaults come from .tools/auto_optimizer_defaults.json.')
+
+        auto.add_argument('--auto_optimizer_defaults_file', help='Path to an alternative AUTO defaults JSON. The GUI and Python use the same file by default.', type=str, default=None)
+        auto.add_argument('--auto_optimizer_min_observations', help='Minimum number of completed trials before AUTO may switch algorithms.', type=int, default=AUTO_CLI_DEFAULTS['selection']['min_observations_for_dynamic'])
+        auto.add_argument('--auto_optimizer_performance_bonus', help='Bonus for models that already performed well in this run (0..1).', type=float, default=AUTO_CLI_DEFAULTS['selection']['performance_bonus'])
+        auto.add_argument('--auto_optimizer_exploration_jitter', help='Tiny deterministic score jitter that breaks ties between models.', type=float, default=AUTO_CLI_DEFAULTS['selection']['exploration_jitter'])
+        auto.add_argument('--auto_optimizer_hysteresis_margin', help='Keep the current model if it is within this score margin of the best model.', type=float, default=AUTO_CLI_DEFAULTS['selection']['hysteresis_margin'])
+        auto.add_argument('--auto_optimizer_fallback_model', help='Model used when AUTO has no usable recommendation.', type=str, default=AUTO_CLI_DEFAULTS['selection']['fallback_model'])
+        auto.add_argument('--auto_optimizer_default_group_score', help='Default model score for a problem group without a specific mapping.', type=float, default=AUTO_CLI_DEFAULTS['default_group_score'])
+        auto.add_argument('--auto_optimizer_high_dimension_parameters', help='Parameter count where a problem starts to count as high dimensional.', type=int, default=AUTO_CLI_DEFAULTS['thresholds']['high_dimension_parameters'])
+        auto.add_argument('--auto_optimizer_low_dimension_parameters', help='Parameter count below which a problem counts as low dimensional.', type=int, default=AUTO_CLI_DEFAULTS['thresholds']['low_dimension_parameters'])
+        auto.add_argument('--auto_optimizer_expensive_runtime_seconds', help='Median runtime in seconds that marks a problem as expensive.', type=float, default=AUTO_CLI_DEFAULTS['thresholds']['expensive_runtime_seconds'])
+        auto.add_argument('--auto_optimizer_very_expensive_runtime_seconds', help='Median runtime in seconds that marks a problem as very expensive HPC work.', type=float, default=AUTO_CLI_DEFAULTS['thresholds']['very_expensive_runtime_seconds'])
+        auto.add_argument('--auto_optimizer_moderate_runtime_seconds', help='Median runtime in seconds that marks a problem as moderate cost.', type=float, default=AUTO_CLI_DEFAULTS['thresholds']['moderate_runtime_seconds'])
+        auto.add_argument('--auto_optimizer_near_zero_fraction', help='Fraction of near-zero values that marks near-zero-heavy data.', type=float, default=AUTO_CLI_DEFAULTS['thresholds']['near_zero_fraction'])
+        auto.add_argument('--auto_optimizer_discrete_unique_ratio', help='Unique-value ratio below which a parameter counts as discrete.', type=float, default=AUTO_CLI_DEFAULTS['thresholds']['discrete_unique_ratio'])
+        auto.add_argument('--auto_optimizer_multimodal_holes', help='Hole count that marks a loss surface as multimodal.', type=float, default=AUTO_CLI_DEFAULTS['thresholds']['multimodal_holes'])
+        auto.add_argument('--auto_optimizer_roughness_threshold', help='Normalized roughness that marks a surface as rugged.', type=float, default=AUTO_CLI_DEFAULTS['thresholds']['roughness_threshold'])
+        auto.add_argument('--auto_optimizer_noise_threshold', help='Noise ratio that marks a problem as noisy.', type=float, default=AUTO_CLI_DEFAULTS['thresholds']['noise_threshold'])
+        auto.add_argument('--auto_optimizer_plateau_length', help='Number of trials without improvement that marks a plateau.', type=int, default=AUTO_CLI_DEFAULTS['thresholds']['plateau_length'])
+        auto.add_argument('--auto_optimizer_topology_resolution', help='Grid resolution for the lightweight component and hole analysis.', type=int, default=AUTO_CLI_DEFAULTS['thresholds']['topology_resolution'])
+        auto.add_argument('--auto_optimizer_knn_neighbors', help='Neighbour count for smoothness, noise and spatial autocorrelation.', type=int, default=AUTO_CLI_DEFAULTS['thresholds']['knn_neighbors'])
+        auto.add_argument('--auto_optimizer_max_analysis_rows', help='Maximum rows used for the quadratic analysis of very large runs.', type=int, default=AUTO_CLI_DEFAULTS['thresholds']['max_analysis_rows'])
 
         required.add_argument('--num_random_steps', help='Number of random (SOBOL) steps to start with', type=int, default=20)
         required.add_argument('--max_eval', help='Maximum number of evaluations', type=int)
@@ -12864,13 +12948,40 @@ def auto_optimizer_is_selected() -> bool:
         print_debug(f"[auto] Could not check whether AUTO is active: {e}")
     return AUTO_OPTIMIZER_ENABLED
 
+def auto_optimizer_cli_overrides() -> Dict[str, Any]:
+    """Collect all AUTO tuning flags so they override the central JSON."""
+    return {
+        "min_observations_for_dynamic": args.auto_optimizer_min_observations,
+        "performance_bonus": args.auto_optimizer_performance_bonus,
+        "exploration_jitter": args.auto_optimizer_exploration_jitter,
+        "hysteresis_margin": args.auto_optimizer_hysteresis_margin,
+        "fallback_model": args.auto_optimizer_fallback_model,
+        "default_group_score": args.auto_optimizer_default_group_score,
+        "high_dimension_parameters": args.auto_optimizer_high_dimension_parameters,
+        "low_dimension_parameters": args.auto_optimizer_low_dimension_parameters,
+        "expensive_runtime_seconds": args.auto_optimizer_expensive_runtime_seconds,
+        "very_expensive_runtime_seconds": args.auto_optimizer_very_expensive_runtime_seconds,
+        "moderate_runtime_seconds": args.auto_optimizer_moderate_runtime_seconds,
+        "near_zero_fraction": args.auto_optimizer_near_zero_fraction,
+        "discrete_unique_ratio": args.auto_optimizer_discrete_unique_ratio,
+        "multimodal_holes": args.auto_optimizer_multimodal_holes,
+        "roughness_threshold": args.auto_optimizer_roughness_threshold,
+        "noise_threshold": args.auto_optimizer_noise_threshold,
+        "plateau_length": args.auto_optimizer_plateau_length,
+        "topology_resolution": args.auto_optimizer_topology_resolution,
+        "knn_neighbors": args.auto_optimizer_knn_neighbors,
+        "max_analysis_rows": args.auto_optimizer_max_analysis_rows,
+    }
+
 def auto_optimizer_init_state() -> None:
     """Create the decision state and the editable defaults file."""
     global AUTO_OPTIMIZER_STATE
     try:
+        defaults_file = getattr(args, "auto_optimizer_defaults_file", None)
         if AUTO_OPTIMIZER_STATE is None:
-            AUTO_OPTIMIZER_STATE = auto_optimizer.AOState()
-        defaults_path = auto_optimizer.auto_ensure_defaults_file()
+            AUTO_OPTIMIZER_STATE = auto_optimizer.AOState(defaults_path=defaults_file)
+        AUTO_OPTIMIZER_STATE.set_overrides(auto_optimizer_cli_overrides())
+        defaults_path = auto_optimizer.auto_ensure_defaults_file(defaults_file)
         tools_dir = auto_optimizer.auto_get_tools_dir()
         original_print(f"[auto] Decisions: {os.path.join(tools_dir, 'decision.csv')}")
         original_print(f"[auto] Metrics:   {os.path.join(tools_dir, 'metrics.jsonl')}")

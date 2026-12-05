@@ -3,6 +3,14 @@
 ?>
         <script>
 		var partition_data = <?php include("partition_data.json"); ?>;
+		var auto_optimizer_defaults = <?php
+			$ao_defaults_path = realpath(__DIR__ . "/../.tools/auto_optimizer_defaults.json");
+			if ($ao_defaults_path && file_exists($ao_defaults_path)) {
+				echo file_get_contents($ao_defaults_path);
+			} else {
+				echo "{}";
+			}
+		?>;
 	</script>
 <?php
         js("gui_data.js");

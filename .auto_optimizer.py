@@ -359,13 +359,14 @@ def auto_observations_from_records(
         return []
     param_names = list(parameter_names or [])
     if not param_names:
-        param_names = [
-            key
-            for key in records[0]
-            if key not in AO_SPECIAL_COLUMNS
-            and not key.startswith("OO_Info_")
-            and _ao_safe_float(records[0].get(key)) is not None
-        ]
+        for key in records[0]:
+            if key in AO_SPECIAL_COLUMNS:
+                continue
+            if key.startswith("OO_Info_"):
+                continue
+            if _ao_safe_float(records[0].get(key)) is None:
+                continue
+            param_names.append(key)
     res_names = list(result_names or []) or auto_read_result_names(records, param_names)
     observations: List[AOObservation] = []
     for record in records:
@@ -746,12 +747,15 @@ def _ao_label_components(mask: np.ndarray) -> Tuple[np.ndarray, int]:
 
 def _ao_touches_border(labels: np.ndarray, label: int) -> bool:
     """True if a label occurs on the outer border of the grid."""
-    return bool(
-        np.any(labels[0, :] == label)
-        or np.any(labels[-1, :] == label)
-        or np.any(labels[:, 0] == label)
-        or np.any(labels[:, -1] == label)
-    )
+    if np.any(labels[0, :] == label):
+        return True
+    if np.any(labels[-1, :] == label):
+        return True
+    if np.any(labels[:, 0] == label):
+        return True
+    if np.any(labels[:, -1] == label):
+        return True
+    return False
 
 
 def _ao_count_holes(mask: np.ndarray) -> int:

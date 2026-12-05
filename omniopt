@@ -13070,7 +13070,7 @@ def auto_optimizer_log_decision(decision: Any) -> None:
         print_debug(f"[auto] Rich rendering failed: {e}")
         original_print(auto_optimizer.auto_render_decision(decision))
 
-def auto_optimizer_rebuild_generation_strategy(model: str, remaining: int) -> None:
+def auto_optimizer_rebuild_generation_strategy(model: str, remaining: int) -> bool:
     """Replace the active generation strategy with one node for ``model``."""
     global global_gs, generation_strategy_names, generation_strategy_human_readable
     safe_remaining = max(1, int(remaining))
@@ -13082,6 +13082,7 @@ def auto_optimizer_rebuild_generation_strategy(model: str, remaining: int) -> No
         generation_strategy_names = [step_name]
         generation_strategy_human_readable = step_name
         print_debug(f"[auto] Rebuilt generation strategy with {step_name}")
+        return True
     except Exception as e:
         print_red(
             f"[auto] Could not build a generation strategy for {model}: {e}. "
@@ -13097,6 +13098,7 @@ def auto_optimizer_rebuild_generation_strategy(model: str, remaining: int) -> No
                     f"[auto] The SOBOL fallback also failed: {fallback_error}. "
                     "Please re-run with --model BOTORCH_MODULAR and report the log."
                 )
+        return False
 
 def auto_optimizer_write_manifest(decision: Any = None) -> None:
     """Write a GUI and share friendly manifest for the current AUTO run."""
@@ -13170,8 +13172,8 @@ def auto_optimizer_apply_before_generation() -> None:
         AUTO_OPTIMIZER_LAST_OBSERVATIONS = decision.n_observations
         if global_gs is None or decision.selected_model != AUTO_OPTIMIZER_CURRENT_MODEL:
             remaining = max_eval - count_done_jobs() + get_nr_of_imported_jobs()
-            auto_optimizer_rebuild_generation_strategy(decision.selected_model, remaining)
-            AUTO_OPTIMIZER_CURRENT_MODEL = decision.selected_model
+            if auto_optimizer_rebuild_generation_strategy(decision.selected_model, remaining):
+                AUTO_OPTIMIZER_CURRENT_MODEL = decision.selected_model
     except Exception as e:
         print_red(auto_optimizer.auto_format_error("choosing the next algorithm", e))
         print_yellow(

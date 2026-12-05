@@ -52,14 +52,14 @@ Planned pieces
 
 Status
 ------
-[ ] Plan file written
-[ ] Auto optimizer module
-[ ] Defaults JSON
-[ ] omniopt integration
-[ ] GUI AUTO entry
-[ ] New problem/test files
-[ ] New config entries
-[ ] Verification and cleanup
+[x] Plan file written
+[x] Auto optimizer module
+[x] Defaults JSON
+[x] omniopt integration (first pass)
+[x] GUI AUTO entry
+[x] New problem/test files
+[x] New config entries
+[~] Verification and cleanup (in progress)
 
 Additional requirements (latest)
 --------------------------------
@@ -81,3 +81,34 @@ Additional requirements (latest)
   visible.
 - Produce run artifacts that the GUI can display and that can be collected
   into OmniOpt-share meta-runs made of many individual runs.
+- Security hardening is part of the finish line for the new PHP page and GUI
+  code: validate paths, escape every output string, never trust query or file
+  input, reject path traversal and symlink tricks, avoid evaluating data as
+  code, limit file sizes and line lengths, and fail closed with a clear English
+  message. Add regression tests for each attack class (XSS, path traversal,
+  unsafe JSON handling, oversized input, symlink escape) once the main system
+  is stable.
+
+Security finish line (deliberately last)
+----------------------------------------
+[ ] Review .gui/auto_optimizer.php and GUI changes for XSS, path traversal,
+    symlink escape, unsafe JSON parsing, resource exhaustion and missing
+    validation.
+[ ] Add positive and negative GUI security tests (escaped output, rejected
+    paths, malformed JSON, oversized files) without changing existing tests.
+[ ] Re-run all existing security/lint checks and the full test suite.
+
+Current status update
+---------------------
+[~] Plan file written (kept live)
+[x] Auto optimizer module
+[x] Defaults JSON
+[x] omniopt integration (first pass)
+[x] GUI AUTO entry
+[x] New problem/test files
+[x] New config entries
+[~] Verification and cleanup: metrics test passes; problem suite passes on
+    quick and HPC scales; runtime integration test is written. Installing the
+    full test requirements into the managed venv is running in the background.
+[ ] Final .tests/main run and lint/mypy/ruff/typo fixes.
+[ ] GUI security review and security regression tests (do this at the end).

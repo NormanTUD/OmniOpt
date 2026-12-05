@@ -792,6 +792,32 @@ def _ao_fill_grid(grid_values: np.ndarray, valid: np.ndarray) -> np.ndarray:
     return filled
 
 
+def _ao_smooth_grid(values: np.ndarray) -> np.ndarray:
+    """A small box filter that keeps broad basins but removes single-cell spikes."""
+    padded = np.pad(values, 1, mode="edge")
+    total = np.zeros_like(values)
+    for shift_row in range(3):
+        for shift_col in range(3):
+            total += padded[shift_row:shift_row + values.shape[0], shift_col:shift_col + values.shape[1]]
+    return total / 9.0
+
+
+def _ao_count_grid_minima(values: np.ndarray) -> int:
+    if values.shape[0] < 3 or values.shape[1] < 3:
+        return 0
+    smoothed = _ao_smooth_grid(values)
+    center = smoothed[1:-1, 1:-1]
+    lower = np.ones_like(center, dtype=bool)
+    for shift_row in (-1, 0, 1):
+        for shift_col in (-1, 0, 1):
+            if shift_row == 0 and shift_col == 0:
+                continue
+            neighbour = smoothed[1 + shift_row:smoothed.shape[0] - 1 + shift_row,
+                                 1 + shift_col:smoothed.shape[1] - 1 + shift_col]
+            lower &= center < neighbour
+    return int(np.count_nonzero(lower))
+
+
 def _ao_topology_metrics(
     matrix: np.ndarray,
     values: Sequence[float],
@@ -826,6 +852,7 @@ def _ao_topology_metrics(
         "max_holes": int(max(holes_values, default=0)),
         "mean_holes": _ao_mean(holes_values),
         "mean_components": _ao_mean(components_values),
+        "grid_local_minima": _ao_count_grid_minima(filled),
     }
 
 
@@ -1135,6 +1162,7 @@ def _ao_score_shape(
     roughness = float(landscape.get("roughness", 0.0))
     moran = float(landscape.get("moran_i", 0.0))
     minima = float(landscape.get("local_minima_ratio", 0.0))
+    grid_minima = float(topology.get("grid_local_minima", 0.0))
     noise = float(landscape.get("noise_ratio", 0.0))
     holes = float(topology.get("mean_holes", 0.0))
     components = float(topology.get("max_components", 0.0))
@@ -1144,7 +1172,13 @@ def _ao_score_shape(
     hole_cut = max(0.1, float(thresholds.get("multimodal_holes", 3.0)))
     plateau_cut = max(1.0, float(thresholds.get("plateau_length", 5)))
     smooth = _ao_clamp((1.0 - min(1.0, roughness / rough_cut)) * max(0.0, moran) * 1.4)
-    multimodal = _ao_clamp(max(minima * 3.0, holes / hole_cut, roughness / rough_cut, components / (hole_cut * 4.0)))
+    multimodal = _ao_clamp(max(
+        minima * 3.0,
+        grid_minima * 0.15,
+        holes / hole_cut,
+        roughness / rough_cut,
+        components / (hole_cut * 4.0),
+    ))
     noisy = _ao_clamp(max(
         noise / noise_cut,
         (roughness / max(0.01, rough_cut * 1.5)),

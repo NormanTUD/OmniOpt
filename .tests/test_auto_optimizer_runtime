@@ -15,7 +15,7 @@ from typing import List
 THIS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THIS_DIR.parent
 DEFAULTS = REPO_ROOT / ".tools" / "auto_optimizer_defaults.json"
-RUN_PROGRAM = base64.b64encode(b'echo "RESULT: %(x)%(y)"').decode("ascii")
+RUN_PROGRAM = base64.b64encode(b'echo "RESULT: %(x)"').decode("ascii")
 
 
 def _build_command(run_dir: str) -> List[str]:

@@ -18,14 +18,18 @@ Done and tested locally:
 - GUI security helper, escaping, path checks and regression tests.
 - Inner benchmark worker `.tests/auto_optimizer_hpc_score` for the nested
   self-tuning run.
+- `.tests/test_auto_optimizer_hpc_metrics`, the user facing local and HPC
+  metrics wrapper and its self-check.
+- Live meta statistics while a meta run or the HPC self-tuning run is active.
+- A live JSON endpoint and an AUTO tab in the OmniOpt share viewer.
+- Share test and new manifest fields for the suspected data type and the
+  selection reason.
 
 In progress right now:
 
-- `.tests/test_auto_optimizer_hpc_metrics`, the user facing local and HPC
-  metrics wrapper. It will collect inner metrics and use a second OmniOpt run
-  to optimize the AUTO parameters that caused those metrics.
-- Self-check and CI coverage for that wrapper.
-- Final manual flag documentation for every new script.
+- Final documentation pass for every new script and every manual flag.
+- Final local lint and hidden-test pass; the real Ax and nested HPC tests are
+  waiting for the `glibc` CI or HPC host.
 
 Blocked in this sandbox:
 
@@ -72,6 +76,9 @@ Blocked in this sandbox:
 | `.tests/test_auto_optimizer_meta_ci` | Minimal CI test with two real OmniOpt instances. |
 | `.tests/auto_optimizer_hpc_score` | Inner worker that scores one nested OmniOpt run. |
 | `.tests/test_auto_optimizer_hpc_metrics` | Local and HPC metrics wrapper and self-tuning entry point. |
+| `.tests/test_auto_optimizer_hpc_metrics_ci` | Minimal nested CI test for the self-tuning flow. |
+| `.tests/test_auto_optimizer_share` | Checks that AUTO type and reason data travels in a share. |
+| `.gui/auto_optimizer_live.php` | Small JSON endpoint for live meta statistics. |
 
 ## Activate locally
 
@@ -262,6 +269,8 @@ Run the new fast tests locally:
 
 ```bash
 python3 .tests/main --only=auto_optimizer_meta_stats,auto_optimizer_meta_fake
+python3 .tests/main --only=auto_optimizer_hpc_metrics_self_check
+python3 .tests/main --only=auto_optimizer_share
 ```
 
 Run the minimal CI test with two real OmniOpt instances:
@@ -309,6 +318,25 @@ run with up to four parallel workers. Every default can be overridden:
 The wrapper writes a summary JSON, a parameter table and the collected sidecar
 metrics under the output folder. The score and every metric are also visible in
 the parameter table, so the result can be used to choose better AUTO defaults.
+
+## Live statistics and the share AUTO tab
+
+Meta runs now write a statistics snapshot after every individual run. The HPC
+self-tuning wrapper also writes snapshots while the outer OmniOpt job is still
+running. `.gui/auto_optimizer_live.php` returns the current statistics as JSON.
+The AUTO page polls it and reloads when the generated timestamp changes, so the
+same page shows the recursive optimization while it is still running.
+
+Every AUTO run manifest now stores:
+
+- `suspected_data_type`: the most likely problem group,
+- `why_selected`: the short reason for the model choice,
+- `labels`, `top_group`, `selected_model` and the full `explanation` steps.
+
+`omniopt_share` includes `auto_optimizer_meta.json` in the bundle. The share
+viewer has a new `AUTO` tab that shows the suspected data type, the selected
+model, the measurement site, every explanation step and the measured group
+scores. Use it to reconstruct why AUTO changed its strategy.
 
 ## Requirements and troubleshooting
 

@@ -158,15 +158,27 @@ Meta runs and HPC self tuning
 [x] .tests/auto_optimizer_hpc_score is the inner benchmark worker. It starts a
     real OmniOpt run from sampled AUTO parameters and prints one SCORE for the
     outer OmniOpt self-tuning run.
-[~] .tests/test_auto_optimizer_hpc_metrics is the user facing wrapper for real
+[x] .tests/test_auto_optimizer_hpc_metrics is the user facing wrapper for real
     local and HPC metrics. It uses Argparse for every parameter, auto-selects
     Slurm when sbatch exists, uses sane parallel defaults and writes a summary,
     parameter table and collected sidecar metrics.
-[ ] Self-check and CI coverage for the HPC self-tuning wrapper.
-[ ] Final documentation pass for the new wrapper commands and all manual flags.
-[~] Local verification: meta statistics and fake orchestration pass; the real
-    CI test is skipped outside CI. The nested HPC self-tuning test still needs
-    a host with Ax/torch and either a working local runtime or sbatch.
+[x] Self-check for the HPC self-tuning wrapper is wired into .tests/config.yaml.
+[x] .tests/test_auto_optimizer_hpc_metrics_ci is the minimal nested CI test.
+    It is skipped outside CI because it needs the real Ax runtime.
+[x] Live statistics: meta runs write a snapshot after every individual run and
+    the HPC self-tuning wrapper writes snapshots while the outer run is active.
+    .gui/auto_optimizer_live.php serves the live JSON and the page reloads when
+    the generated timestamp changes.
+[x] Share: each AUTO manifest stores suspected_data_type and why_selected.
+    auto_optimizer_meta.json is accepted by the share server, and the share
+    viewer has a new AUTO tab that explains the data type, model and reasons.
+[x] .tests/test_auto_optimizer_share checks that the manifest travels in the
+    share bundle.
+[~] Final documentation pass for the wrapper commands and all manual flags.
+[~] Local verification: meta statistics, fake orchestration, HPC wrapper
+    self-check, share data test and GUI security test pass. The real CI tests
+    are skipped outside CI. The nested HPC self-tuning test still needs a host
+    with Ax/torch and either a working local runtime or sbatch.
 
 Current blocker (repeated here on purpose)
 ------------------------------------------

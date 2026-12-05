@@ -266,17 +266,20 @@ def auto_meta_config_from_dict(
     """Merge a JSON config file with CLI overrides into a meta configuration."""
     name = str(getattr(args, "meta_run_name", None) or data.get("meta_run_name") or "auto_meta")
     meta_run_id = str(getattr(args, "meta_run_id", None) or data.get("meta_run_id") or auto_meta_create_id(name))
-    tools_dir = str(
-        getattr(args, "tools_dir", None)
-        or data.get("tools_dir")
-        or os.environ.get("OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR")
-        or os.path.join(os.path.dirname(os.path.realpath(__file__)), ".tools")
-    )
-    output_dir = str(
-        getattr(args, "output_dir", None)
-        or data.get("output_dir")
-        or os.path.join(tools_dir, "meta_runs", auto_meta_safe_name(meta_run_id))
-    )
+    tools_dir_value = getattr(args, "tools_dir", None)
+    if not tools_dir_value:
+        tools_dir_value = data.get("tools_dir")
+    if not tools_dir_value:
+        tools_dir_value = os.environ.get("OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR")
+    if not tools_dir_value:
+        tools_dir_value = os.path.join(os.path.dirname(os.path.realpath(__file__)), ".tools")
+    tools_dir = str(tools_dir_value)
+    output_dir_value = getattr(args, "output_dir", None)
+    if not output_dir_value:
+        output_dir_value = data.get("output_dir")
+    if not output_dir_value:
+        output_dir_value = os.path.join(tools_dir, "meta_runs", auto_meta_safe_name(meta_run_id))
+    output_dir = str(output_dir_value)
     seeds = auto_meta_parse_seeds(_meta_cli_or_data(args, "seeds", data, "seeds", None))
     max_eval = int(_meta_cli_or_data(args, "max_eval", data, "max_eval", 5))
     random_steps = int(_meta_cli_or_data(args, "num_random_steps", data, "num_random_steps", 2))
@@ -327,20 +330,23 @@ def auto_meta_config_from_dict(
         raise ValueError("The config did not contain a usable setting.")
     for setting in settings:
         setting.extra_args.extend(cli_extra)
-    baseline = str(
-        getattr(args, "baseline_setting", None)
-        or data.get("baseline_setting")
-        or settings[0].setting_id
-    )
+    baseline_value = getattr(args, "baseline_setting", None)
+    if not baseline_value:
+        baseline_value = data.get("baseline_setting")
+    if not baseline_value:
+        baseline_value = settings[0].setting_id
+    baseline = str(baseline_value)
     known_settings = {setting.setting_id for setting in settings}
     if baseline not in known_settings:
         raise ValueError(f"Baseline setting '{baseline}' is not one of: {', '.join(sorted(known_settings))}.")
-    omniopt_cmd = str(
-        getattr(args, "omniopt_cmd", None)
-        or data.get("omniopt_cmd")
-        or os.environ.get("OMNIOPT_CALL")
-        or os.path.join(os.path.dirname(os.path.realpath(__file__)), "omniopt")
-    )
+    omniopt_cmd_value = getattr(args, "omniopt_cmd", None)
+    if not omniopt_cmd_value:
+        omniopt_cmd_value = data.get("omniopt_cmd")
+    if not omniopt_cmd_value:
+        omniopt_cmd_value = os.environ.get("OMNIOPT_CALL")
+    if not omniopt_cmd_value:
+        omniopt_cmd_value = os.path.join(os.path.dirname(os.path.realpath(__file__)), "omniopt")
+    omniopt_cmd = str(omniopt_cmd_value)
     return MetaConfig(
         meta_run_name=name,
         meta_run_id=meta_run_id,

@@ -293,8 +293,7 @@ def _run_case(name: str, show_full: bool = False) -> bool:
 
         missing = [token for token in expected if token.lower() not in output.lower()]
         if block and not missing:
-            sys.stdout.flush()
-            green_text("  PASS")
+            print("  PASS", flush=True)
             return True
 
         if missing:

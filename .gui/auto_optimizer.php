@@ -17,12 +17,12 @@
 		The same index can be used to build a meta run from many individual runs.
 	</p>
 	<?php if ($defaults_file): ?>
-		<p>Central defaults: <code><?php echo ao_escape($defaults_file); ?></code></p>
+		<p>Central defaults: <code>.tools/auto_optimizer_defaults.json</code></p>
 	<?php else: ?>
 		<p>No AUTO defaults file was found. Create <code>.tools/auto_optimizer_defaults.json</code> to edit the defaults.</p>
 	<?php endif; ?>
 	<?php if ($decision_file): ?>
-		<p>Decision log: <code><?php echo ao_escape($decision_file); ?></code></p>
+		<p>Decision log: <code>.tools/decision.csv</code></p>
 	<?php endif; ?>
 	<h2>Meta-run statistics</h2>
 	<?php if (!is_array($stats) || !isset($stats["meta_runs"]) || !is_array($stats["meta_runs"]) || !count($stats["meta_runs"])): ?>

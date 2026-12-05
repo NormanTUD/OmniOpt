@@ -67,6 +67,8 @@ def _static_checks() -> None:
     _check("echo file_get_contents(" not in gui, "the AUTO defaults are injected as raw file content")
     _check("json_decode($ao_raw, true)" in gui, "the AUTO defaults are not validated before injection")
     _check("ao_read_json_file($stats_file)" in page, "the meta statistics JSON is not read defensively")
+    _check("ao_escape($defaults_file)" not in page, "the page leaks an absolute defaults path")
+    _check("ao_escape($decision_file)" not in page, "the page leaks an absolute decision path")
     stats_start = page.find("<h2>Meta-run statistics</h2>")
     stats_end = page.find("<?php if (!$meta_file): ?>")
     _check(stats_start != -1 and stats_end > stats_start, "the meta statistics table is missing")

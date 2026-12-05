@@ -201,6 +201,30 @@ def test_run_manifest_is_gui_friendly() -> None:
             json.loads(line)
 
 
+def test_omniopt_loader_registers_the_module() -> None:
+    content = (REPO_ROOT / "omniopt").read_text(encoding="utf-8")
+    registration = 'sys.modules["auto_optimizer"] = auto_optimizer'
+    execution = '_ao_module_spec.loader.exec_module(auto_optimizer)'
+    _check(registration in content, "OmniOpt does not register the AUTO module in sys.modules")
+    _check(execution in content, "OmniOpt no longer loads the AUTO module by file spec")
+    _check(content.index(registration) < content.index(execution),
+           "OmniOpt registers the AUTO module after executing it, so dataclasses can fail")
+
+
+def test_dataclass_module_loads_with_registration() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("auto_optimizer_loader_regression", str(AUTO_PATH))
+    _check(spec is not None and spec.loader is not None, "the AUTO module spec could not be created")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    try:
+        spec.loader.exec_module(module)
+        _check(hasattr(module, "AODecision"), "the AUTO dataclass was not loaded")
+    finally:
+        sys.modules.pop(spec.name, None)
+
+
 def test_defaults_file_is_valid() -> None:
     defaults = auto.auto_load_defaults()
     _check(defaults["version"] == 1, "defaults version is missing")
@@ -217,6 +241,8 @@ def main() -> int:
         test_multi_objective_filtering,
         test_decision_files,
         test_defaults_file_is_valid,
+        test_omniopt_loader_registers_the_module,
+        test_dataclass_module_loads_with_registration,
         test_run_manifest_is_gui_friendly,
     ]
     for test in tests:

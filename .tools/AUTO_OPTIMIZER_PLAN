@@ -91,12 +91,14 @@ Additional requirements (latest)
 
 Security finish line (deliberately last)
 ----------------------------------------
-[ ] Review .gui/auto_optimizer.php and GUI changes for XSS, path traversal,
+[x] Review .gui/auto_optimizer.php and GUI changes for XSS, path traversal,
     symlink escape, unsafe JSON parsing, resource exhaustion and missing
     validation.
-[ ] Add positive and negative GUI security tests (escaped output, rejected
+[x] Add positive and negative GUI security tests (escaped output, rejected
     paths, malformed JSON, oversized files) without changing existing tests.
-[ ] Re-run all existing security/lint checks and the full test suite.
+[~] Re-run all existing security/lint checks and the full test suite. The
+    non-Ax part passes locally; the full suite is blocked by the musl runtime
+    and must run on the glibc host.
 
 Current status update
 ---------------------
@@ -196,3 +198,64 @@ Outside sandbox handoff
     result files to send back.
 [~] Waiting for real host output for the Ax runtime, meta CI, nested HPC
     self-tuning and GUI/share verification.
+
+Real host update (2026-12-06)
+-----------------------------
+[x] Python 3.13.5, torch 2.14.1+cu130, ax 1.3.1, stdbuf, uuidgen, tput and php
+    are available on the real host.
+[!] sbatch is not available on that host yet, so only local runs can be made.
+[!] auto_optimizer_runtime exited with 7 during ML module loading. Exit 7 is
+    the broad AttributeError handler and the message "virtual environment is
+    outdated" hid the real error. The handler now prints the underlying error
+    and accepts OMNIOPT_IMPORT_TRACEBACK=1 for the full traceback.
+[ ] Re-run after the package reinstall with
+    OMNIOPT_IMPORT_TRACEBACK=1 CI=1 python3 .tests/main
+    --only=auto_optimizer_runtime and send the traceback.
+
+Portability update
+------------------
+[x] The HPC wrapper no longer assumes one HPC. Partition, GPUs, memory, time,
+    parallel workers, worker Python, inner Python and the OmniOpt path all have
+    environment overrides and explicit flags. The hardcoded partition fallback
+    was removed; when no partition is set the flag is omitted.
+[x] --outer-extra-arg and --inner-extra-arg carry account, reservation, qos
+    and constraint flags without code changes. The meta-run config can put the
+    same flags into base_args.
+[x] meta runner honors OMNIOPT_CALL and the HPC wrapper honors
+    OMNIOPT_META_WORKER_PYTHON, OMNIOPT_META_INNER_PYTHON and the OMNIOPT_HPC_*
+    variables.
+[x] Both AUTO_OPTIMIZER.md and AUTO_OPTIMIZER_OUTSIDE_SANDBOX.md state that
+    the example versions and flags are not requirements and show the portable
+    options.
+
+Fresh venv runtime failure (root cause found)
+---------------------------------------------
+[!] auto_optimizer_runtime still exited with 7 after a fresh 753.9s
+    requirements install. The underlying error was:
+    "'NoneType' object has no attribute '__dict__'".
+[x] Root cause: OmniOpt loads .auto_optimizer.py through
+    importlib.util.spec_from_file_location and exec_module without putting the
+    module into sys.modules first. The dataclass decorator needs that entry and
+    fails with the NoneType error. This is not an outdated venv and not a CI
+    problem. The root script already registers its module; OmniOpt did not.
+[x] Fix the OmniOpt loader: sys.modules["auto_optimizer"] is now set before
+    exec_module. The misleading None message is gone and the real exception is
+    printed.
+[x] Regression check in .tests/test_auto_optimizer_metrics verifies the
+    registration order and a dataclass load through importlib.
+[ ] Rerun auto_optimizer_runtime on the real host after the fix.
+
+Open work after the loader fix
+------------------------------
+[ ] Full suite: CI=1 python3 .tests/main --only=suite:auto_optimizer on the
+    glibc host. Inspect any real Ax version differences.
+[ ] Full suite: python3 .tests/main on the glibc host. The sandbox cannot run
+    the Ax tests at all.
+[ ] PHP is available on the real host, so run the dynamic GUI helper checks and
+    the share page checks there instead of only the static sandbox checks.
+[ ] Verify the live meta statistics page and the share AUTO tab visually with a
+    real run.
+[ ] Run the nested HPC self-tuning wrapper on a host with sbatch and a
+    site-specific partition/account/qos. Use the portable flags and env vars.
+[ ] Check whether the test runner should skip tests with tag env:ci when CI=1
+    is inherited unexpectedly; it currently treats CI=1 as CI on purpose.

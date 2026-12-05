@@ -154,6 +154,32 @@ A normal HPC AUTO run uses the same pattern:
 All individual meta runs are listed in `.tools/meta_runs.jsonl`, so the GUI
 page can show the complete comparison after the HPC job finished.
 
+## Other systems and HPC portability
+
+The versions and flags in this document are examples, not requirements. HPC
+systems often use different Python, CUDA and Ax versions, modules, containers,
+partitions and memory limits. OmniOpt uses the Python that starts it, so load
+your modules or activate your environment first.
+
+The HPC wrapper accepts environment overrides and explicit flags:
+
+| Purpose | Environment | Flag |
+| --- | --- | --- |
+| partition | `OMNIOPT_HPC_PARTITION` or `SLURM_PARTITION` | `--partition` |
+| parallel workers | `OMNIOPT_HPC_PARALLEL_JOBS` | `--num-parallel-jobs` |
+| GPUs | `OMNIOPT_HPC_GPUS` | `--gpus` |
+| memory | `OMNIOPT_HPC_MEM_GB` | `--mem-gb` |
+| wall time | `OMNIOPT_HPC_TIME` | `--time` |
+| worker timeout | `OMNIOPT_HPC_WORKER_TIMEOUT` | `--worker-timeout` |
+| worker Python | `OMNIOPT_META_WORKER_PYTHON` | `--worker-python` |
+| inner Python | `OMNIOPT_META_INNER_PYTHON` | `--inner-python` |
+| OmniOpt path | `OMNIOPT_CALL` | `--omniopt-cmd` |
+
+If a system needs an account, reservation, `qos` or constraint, pass it with
+`--outer-extra-arg` or `--inner-extra-arg`. A meta-run config can put the same
+flags into `base_args`. When `sbatch` is absent, use `--run-mode local`. When a
+container is required, start the whole command inside the container.
+
 ## Run a meta run
 
 The shortest local form uses command line arguments only. The next example runs

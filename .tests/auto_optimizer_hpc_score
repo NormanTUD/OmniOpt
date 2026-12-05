@@ -98,13 +98,13 @@ def _inner_seed(values: Dict[str, Any], fixed_seed: Optional[int]) -> int:
 
 def _build_inner_command(args: argparse.Namespace, values: Dict[str, Any], run_dir: str, experiment: str) -> List[str]:
     program = (
-        f"python3 {shlex.quote(str(OPTIMIZATION_EXAMPLE))} "
+        f"{shlex.quote(args.inner_python)} {shlex.quote(str(OPTIMIZATION_EXAMPLE))} "
         "--int_param=%(int_param) --float_param=%(float_param) "
         "--choice_param=%(choice_param) --int_param_two=%(int_param_two) --nr_results=1"
     )
     encoded_program = base64.b64encode(program.encode("utf-8")).decode("ascii")
     command = [
-        str(OMNIOPT),
+        str(args.omniopt_cmd),
         "--experiment_name", experiment,
         "--run_dir", run_dir,
         "--run_mode", "local",
@@ -125,6 +125,7 @@ def _build_inner_command(args: argparse.Namespace, values: Dict[str, Any], run_d
         "--parameter", "choice_param", "choice", "1,2,4,8,16",
         "--parameter", "int_param_two", "range", "-100", "100", "int",
     ]
+    command.extend(str(item) for item in (args.inner_extra_arg or []))
     return command
 
 
@@ -234,7 +235,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--performance-bonus", type=float, default=0.25)
     parser.add_argument("--hysteresis-margin", type=float, default=0.03)
     parser.add_argument("--exploration-jitter", type=float, default=0.03)
+    parser.add_argument("--inner-python", default=sys.executable)
+    parser.add_argument("--omniopt-cmd", default=os.environ.get("OMNIOPT_CALL", str(OMNIOPT)))
     parser.add_argument("--inner-model", default="AUTO")
+    parser.add_argument("--inner-extra-arg", action="append", default=None)
     parser.add_argument("--inner-max-eval", type=int, default=6)
     parser.add_argument("--inner-random-steps", type=int, default=2)
     parser.add_argument("--inner-parallel-jobs", type=int, default=1)

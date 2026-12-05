@@ -4214,6 +4214,7 @@ try:
         if _ao_module_spec is None or _ao_module_spec.loader is None:
             raise ImportError(f"Could not load .auto_optimizer.py from {_ao_module_path}")
         auto_optimizer = importlib.util.module_from_spec(_ao_module_spec)
+        sys.modules["auto_optimizer"] = auto_optimizer
         _ao_module_spec.loader.exec_module(auto_optimizer)
 
     with spinner("Loading executor backend..."):
@@ -4250,8 +4251,14 @@ except SignalCONT:
 except KeyboardInterrupt:
     print("\n\033[93m⚠ Interrupted while loading ML modules.\033[0m")
     my_exit(0)
-except AttributeError:
-    print(f"\033[91m⚠ Your virtual environment is outdated. Remove '{os.getenv('VENV_DIR')}' and re-install.\033[0m")
+except AttributeError as attribute_error:
+    if os.getenv("OMNIOPT_IMPORT_TRACEBACK") or getattr(args, "runtime_debug", False):
+        traceback.print_exc()
+    venv_dir = os.getenv("VENV_DIR") or "the managed virtual environment"
+    print(f"\033[91m⚠ Could not load the ML modules from {venv_dir}.\033[0m")
+    print(f"\033[91mUnderlying error: {attribute_error}\033[0m")
+    if not os.getenv("OMNIOPT_IMPORT_TRACEBACK"):
+        print("\033[93mSet OMNIOPT_IMPORT_TRACEBACK=1 to show the full traceback.\033[0m")
     my_exit(7)
 except FileNotFoundError as e:
     print(f"\033[91m⚠ Error: {e}. The disk may be full.\033[0m")

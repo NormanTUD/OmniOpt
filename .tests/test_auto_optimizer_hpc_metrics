@@ -49,6 +49,11 @@ def _check(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def _env_value(name: str, fallback: Any) -> Any:
+    value = os.environ.get(name)
+    return value if value not in (None, "") else fallback
+
+
 def _read_json(path: Path) -> Any:
     try:
         with open(path, mode="r", encoding="utf-8") as stream:
@@ -109,22 +114,22 @@ def _resolve_mode(args: argparse.Namespace) -> Tuple[str, Dict[str, Any]]:
     if mode == "slurm":
         defaults.update(
             {
-                "num_parallel_jobs": args.num_parallel_jobs or 4,
-                "partition": args.partition or os.environ.get("SLURM_PARTITION") or "alpha",
-                "gpus": args.gpus or "1",
-                "mem_gb": args.mem_gb or "16",
-                "time": args.time or "02:00:00",
-                "worker_timeout": args.worker_timeout or "7200",
+                "num_parallel_jobs": args.num_parallel_jobs or int(_env_value("OMNIOPT_HPC_PARALLEL_JOBS", 4)),
+                "partition": args.partition or _env_value("OMNIOPT_HPC_PARTITION", _env_value("SLURM_PARTITION", "")),
+                "gpus": args.gpus or _env_value("OMNIOPT_HPC_GPUS", "1"),
+                "mem_gb": args.mem_gb or _env_value("OMNIOPT_HPC_MEM_GB", "16"),
+                "time": args.time or _env_value("OMNIOPT_HPC_TIME", "02:00:00"),
+                "worker_timeout": args.worker_timeout or _env_value("OMNIOPT_HPC_WORKER_TIMEOUT", "7200"),
             }
         )
     else:
         defaults.update(
             {
-                "num_parallel_jobs": args.num_parallel_jobs or min(4, os.cpu_count() or 1),
-                "gpus": args.gpus or "0",
-                "mem_gb": args.mem_gb or "2",
-                "time": args.time or "00:10:00",
-                "worker_timeout": args.worker_timeout or "900",
+                "num_parallel_jobs": args.num_parallel_jobs or int(_env_value("OMNIOPT_LOCAL_PARALLEL_JOBS", min(4, os.cpu_count() or 1))),
+                "gpus": args.gpus or _env_value("OMNIOPT_LOCAL_GPUS", "0"),
+                "mem_gb": args.mem_gb or _env_value("OMNIOPT_LOCAL_MEM_GB", "2"),
+                "time": args.time or _env_value("OMNIOPT_LOCAL_TIME", "00:10:00"),
+                "worker_timeout": args.worker_timeout or _env_value("OMNIOPT_LOCAL_WORKER_TIMEOUT", "900"),
             }
         )
     return mode, defaults
@@ -134,7 +139,7 @@ def _worker_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> str:
     metrics_dir = os.path.abspath(os.path.join(args.output_dir, "metrics"))
     inner_root = os.path.abspath(os.path.join(args.output_dir, "inner_runs"))
     parts = [
-        sys.executable,
+        args.worker_python,
         str(WORKER),
         "--min-observations", "%(min_observations)",
         "--performance-bonus", "%(performance_bonus)",
@@ -145,9 +150,13 @@ def _worker_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> str:
         "--inner-random-steps", str(args.inner_random_steps),
         "--inner-parallel-jobs", str(args.inner_parallel_jobs),
         "--inner-timeout", str(args.inner_timeout),
+        "--inner-python", args.inner_python,
+        "--omniopt-cmd", args.omniopt_cmd,
         "--metrics-dir", metrics_dir,
         "--inner-run-root", inner_root,
     ]
+    for extra in (args.inner_extra_arg or []):
+        parts.extend(["--inner-extra-arg", str(extra)])
     if args.keep_inner_runs:
         parts.append("--keep-inner-runs")
     return " ".join(shlex.quote(part) for part in parts)
@@ -172,7 +181,8 @@ def _outer_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> List[s
     if not args.sleep:
         command.append("--no_sleep")
     if resolved["run_mode"] == "slurm":
-        command.extend(["--partition", str(resolved["partition"])])
+        if str(resolved.get("partition", "")) != "":
+            command.extend(["--partition", str(resolved["partition"])])
         command.extend(["--gpus", str(resolved["gpus"])])
         command.extend(["--mem_gb", str(resolved["mem_gb"])])
         command.extend(["--time", str(resolved["time"])])
@@ -186,6 +196,7 @@ def _outer_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> List[s
     for parameter in _parameter_specs(args):
         command.append("--parameter")
         command.extend(parameter)
+    command.extend(str(item) for item in (args.outer_extra_arg or []))
     return command
 
 
@@ -410,23 +421,43 @@ def _write_outputs(args: argparse.Namespace, summary: Dict[str, Any]) -> Tuple[s
 def _self_check() -> int:
     parser = build_parser()
     args = parser.parse_args([
-        "--output-dir", tempfile.mkdtemp(prefix="hpc_metrics_self_check_"),
-        "--tools-dir", tempfile.mkdtemp(prefix="hpc_metrics_self_check_tools_"),
         "--max-eval", "2",
         "--inner-max-eval", "2",
         "--run-mode", "local",
     ])
     resolved = {"run_mode": "local", "num_parallel_jobs": 1, "gpus": "0", "mem_gb": "2",
-                "time": "00:10:00", "worker_timeout": "900", "partition": "alpha"}
-    command = _outer_command(args, resolved)
-    _check(command[0].endswith("omniopt"), "the outer command does not use omniopt")
-    _check("--result_names" in command and "SCORE=min" in command, "the result name is missing")
-    _check(command.count("--parameter") == 4, "the default parameter set is incomplete")
-    specs = _parameter_specs(args)
-    _check([row[0] for row in specs] == ["min_observations", "performance_bonus", "hysteresis_margin", "exploration_jitter"],
-           "the default parameter names changed")
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        run_folder = os.path.join(tmp_dir, "auto_hpc_metrics", "0")
+                "time": "00:10:00", "worker_timeout": "900", "partition": ""}
+    old_partition = os.environ.get("OMNIOPT_HPC_PARTITION")
+    os.environ["OMNIOPT_HPC_PARTITION"] = "portable_partition"
+    try:
+        args.run_mode = "slurm"
+        _mode, env_resolved = _resolve_mode(args)
+        _check(env_resolved["partition"] == "portable_partition", "the HPC partition environment override was ignored")
+    finally:
+        if old_partition is None:
+            os.environ.pop("OMNIOPT_HPC_PARTITION", None)
+        else:
+            os.environ["OMNIOPT_HPC_PARTITION"] = old_partition
+        args.run_mode = "local"
+    with tempfile.TemporaryDirectory() as tmp_root:
+        args.output_dir = os.path.join(tmp_root, "out")
+        args.tools_dir = os.path.join(tmp_root, "tools")
+        os.makedirs(args.output_dir, exist_ok=True)
+        command = _outer_command(args, resolved)
+        _check(command[0].endswith("omniopt"), "the outer command does not use omniopt")
+        _check("--result_names" in command and "SCORE=min" in command, "the result name is missing")
+        _check(command.count("--parameter") == 4, "the default parameter set is incomplete")
+        args.outer_extra_arg = ["--account", "test_account"]
+        args.inner_extra_arg = ["--constraint", "test_constraint"]
+        extra_command = _outer_command(args, resolved)
+        _check(extra_command[-2:] == ["--account", "test_account"], "the outer extra flags were not forwarded")
+        _check("--inner-extra-arg" in _worker_command(args, resolved), "the inner extra flags were not forwarded")
+        args.outer_extra_arg = None
+        args.inner_extra_arg = None
+        specs = _parameter_specs(args)
+        _check([row[0] for row in specs] == ["min_observations", "performance_bonus", "hysteresis_margin", "exploration_jitter"],
+               "the default parameter names changed")
+        run_folder = os.path.join(args.output_dir, "auto_hpc_metrics", "0")
         os.makedirs(run_folder)
         fields = [
             "trial_index", "trial_status", "exit_code", "SCORE",
@@ -441,13 +472,12 @@ def _self_check() -> int:
             writer = csv.DictWriter(stream, fieldnames=fields)
             writer.writeheader()
             writer.writerow(row)
-        os.makedirs(os.path.join(tmp_dir, "metrics"))
+        os.makedirs(os.path.join(args.output_dir, "metrics"))
         values = {"min_observations": 4, "performance_bonus": 0.25,
                   "hysteresis_margin": 0.03, "exploration_jitter": 0.03}
         sidecar = {"signature": _signature(values), "inner_best_result": -10.0,
                    "inner_median_runtime": 1.0, "decision_count": 1, "successful_decisions": 1}
-        _write_json(Path(tmp_dir) / "metrics" / "trial.json", sidecar)
-        args.output_dir = tmp_dir
+        _write_json(Path(args.output_dir) / "metrics" / "trial.json", sidecar)
         summary = _build_summary(args, resolved, run_folder, command, 0, 1.0)
         _check(summary["counts"]["trials"] == 1, "the self check trial was not read")
         _check(summary["best_score"] == 3.5, "the self check score was not read")
@@ -458,9 +488,7 @@ def _self_check() -> int:
         live_path = Path(args.tools_dir) / "meta_run_stats.json"
         _check(live_path.exists(), "the live meta statistics were not written")
         print("[hpc-metrics] self check passed")
-        shutil.rmtree(tmp_dir, ignore_errors=True)
     return 0
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -487,10 +515,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--sleep", action="store_true", help="Keep the normal short sleep between workers.")
     parser.add_argument("--parameter", action="append", nargs="+", default=None,
                         help="Override all tuned parameter definitions with one or more OmniOpt rows.")
+    parser.add_argument("--outer-extra-arg", action="append", default=None,
+                        help="Extra flag forwarded to the outer OmniOpt command, for example an account or qos.")
+    parser.add_argument("--inner-extra-arg", action="append", default=None,
+                        help="Extra flag forwarded to every inner OmniOpt command.")
     parser.add_argument("--min-observations-range", nargs=2, type=int, default=(1, 8))
     parser.add_argument("--performance-bonus-range", nargs=2, type=float, default=(0.0, 1.0))
     parser.add_argument("--hysteresis-margin-range", nargs=2, type=float, default=(0.0, 0.2))
     parser.add_argument("--exploration-jitter-range", nargs=2, type=float, default=(0.0, 0.2))
+    parser.add_argument("--worker-python", default=_env_value("OMNIOPT_META_WORKER_PYTHON", sys.executable))
+    parser.add_argument("--inner-python", default=_env_value("OMNIOPT_META_INNER_PYTHON", sys.executable))
+    parser.add_argument("--omniopt-cmd", default=_env_value("OMNIOPT_CALL", str(OMNIOPT)))
     parser.add_argument("--inner-model", default="AUTO")
     parser.add_argument("--inner-max-eval", type=int, default=6)
     parser.add_argument("--inner-random-steps", type=int, default=2)
@@ -505,6 +540,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     if args.self_check:
         return _self_check()
+    if args.run_mode == "slurm" and shutil.which("sbatch") is None:
+        print("[hpc-metrics] Slurm was requested but sbatch is not in PATH.")
+        print("[hpc-metrics] Load the Slurm module, use --run-mode local, or let --run-mode auto decide.")
+        return 2
     mode, resolved = _resolve_mode(args)
     command = _outer_command(args, resolved)
     print(f"[hpc-metrics] mode: {mode}, parallel workers: {resolved['num_parallel_jobs']}")

@@ -338,6 +338,7 @@ def auto_meta_config_from_dict(
     omniopt_cmd = str(
         getattr(args, "omniopt_cmd", None)
         or data.get("omniopt_cmd")
+        or os.environ.get("OMNIOPT_CALL")
         or os.path.join(os.path.dirname(os.path.realpath(__file__)), "omniopt")
     )
     return MetaConfig(

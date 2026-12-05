@@ -31,8 +31,50 @@ If `torch` or `ax` is missing, run the normal OmniOpt bootstrap or install the
 requirements first:
 
 ```bash
-python3 .tests/main --only=install_requirements
+python3 -m pip install -r requirements.txt
 ```
+
+## Other systems
+
+The details below are one example host, not a requirement. On a different HPC
+system load the required modules or activate the required environment first.
+Use `--partition`, `--gpus`, `--mem-gb`, `--time` and `--num-parallel-jobs` for
+the local policy. Use `--worker-python`, `--inner-python` and `--omniopt-cmd`
+when the worker or inner environment differs from the shell. Use
+`--outer-extra-arg` and `--inner-extra-arg` for account, reservation, `qos` or
+constraint flags. If the system requires a container, start the command inside
+the container.
+
+Environment overrides are also accepted:
+
+```bash
+export OMNIOPT_HPC_PARTITION=your_partition
+export OMNIOPT_HPC_GPUS=1
+export OMNIOPT_HPC_MEM_GB=16
+export OMNIOPT_HPC_TIME=02:00:00
+export OMNIOPT_HPC_PARALLEL_JOBS=4
+export OMNIOPT_META_WORKER_PYTHON=python3
+export OMNIOPT_META_INNER_PYTHON=python3
+export OMNIOPT_CALL=./omniopt
+```
+
+## First host result
+
+The first run on one example host used Python 3.13.5, `torch` 2.14.1+cu130
+and `ax` 1.3.1. These are not required versions. `stdbuf`, `uuidgen`, `tput` and `php` were present. `sbatch` was not
+present, so that host can only run the local part until Slurm is available.
+
+The runtime test ended with exit code 7. In OmniOpt exit code 7 means an
+`AttributeError` was caught while loading the ML modules. The message "virtual
+environment is outdated" is only a hint; the real error was hidden. After the
+reinstall, run this to show the real traceback:
+
+```bash
+OMNIOPT_IMPORT_TRACEBACK=1 CI=1 python3 .tests/main --only=auto_optimizer_runtime
+```
+
+Send the last part of that output. The traceback identifies whether the cause
+is Ax, torch or an OmniOpt import.
 
 ## Local `glibc` checks
 
@@ -176,7 +218,14 @@ Remove user names, host names and passwords from files before sending.
 
 - Pure Python statistics, meta orchestration, fake optimizer, share data and
   GUI security checks pass in the sandbox.
-- The real Ax runtime, real meta CI and nested HPC self-tuning checks are
-  written but skipped in the sandbox because of the missing runtime.
-- The final open item is the real run on your host and any fixes that the real
-  output requires.
+- The real host proved that torch and Ax import correctly. The runtime failure
+  was an OmniOpt loader bug: `.auto_optimizer.py` was executed through
+  importlib without first being registered in `sys.modules`, so the dataclass
+  decorator raised `"'NoneType' object has no attribute '__dict__'"`. The fix is
+  in OmniOpt; the virtual environment was not outdated and `CI=1` was not the
+  cause.
+- The loader fix is in OmniOpt and a regression check is in
+  `.tests/test_auto_optimizer_metrics`. Rerun `auto_optimizer_runtime` and then
+  the full AUTO group.
+- Still open: full host test suite, dynamic PHP checks, visual live/share
+  checks, and a real `sbatch` run with the site partition and account.

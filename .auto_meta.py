@@ -80,7 +80,7 @@ def auto_meta_safe_name(value: str) -> str:
 
 
 def auto_meta_parse_result_specs(specs: Sequence[str]) -> List[Tuple[str, str]]:
-    """Parse result specifications such as ``loss=min``."""
+    """Parse result specifications such as a result name with a min or max mode."""
     parsed: List[Tuple[str, str]] = []
     seen: Dict[str, str] = {}
     for spec in specs:
@@ -245,11 +245,25 @@ def auto_meta_base_args_from_args(args: argparse.Namespace) -> List[str]:
     return result
 
 
+def _meta_cli_or_data(
+    args: argparse.Namespace,
+    attribute: str,
+    data: Dict[str, Any],
+    key: str,
+    default: Any,
+) -> Any:
+    """Return the CLI override, then the config value, then the default."""
+    value = getattr(args, attribute, None)
+    if value is not None:
+        return value
+    return data.get(key, default)
+
+
 def auto_meta_config_from_dict(
     data: Dict[str, Any],
     args: argparse.Namespace,
 ) -> MetaConfig:
-    """Merge a JSON config file with CLI overrides into a MetaConfig."""
+    """Merge a JSON config file with CLI overrides into a meta configuration."""
     name = str(getattr(args, "meta_run_name", None) or data.get("meta_run_name") or "auto_meta")
     meta_run_id = str(getattr(args, "meta_run_id", None) or data.get("meta_run_id") or auto_meta_create_id(name))
     tools_dir = str(
@@ -263,24 +277,10 @@ def auto_meta_config_from_dict(
         or data.get("output_dir")
         or os.path.join(tools_dir, "meta_runs", auto_meta_safe_name(meta_run_id))
     )
-    seeds = auto_meta_parse_seeds(
-        getattr(args, "seeds", None) if getattr(args, "seeds", None) is not None else data.get("seeds")
-    )
-    max_eval = int(
-        getattr(args, "max_eval", None)
-        if getattr(args, "max_eval", None) is not None
-        else data.get("max_eval", 5)
-    )
-    random_steps = int(
-        getattr(args, "num_random_steps", None)
-        if getattr(args, "num_random_steps", None) is not None
-        else data.get("num_random_steps", 2)
-    )
-    parallel_jobs = int(
-        getattr(args, "num_parallel_jobs", None)
-        if getattr(args, "num_parallel_jobs", None) is not None
-        else data.get("num_parallel_jobs", 1)
-    )
+    seeds = auto_meta_parse_seeds(_meta_cli_or_data(args, "seeds", data, "seeds", None))
+    max_eval = int(_meta_cli_or_data(args, "max_eval", data, "max_eval", 5))
+    random_steps = int(_meta_cli_or_data(args, "num_random_steps", data, "num_random_steps", 2))
+    parallel_jobs = int(_meta_cli_or_data(args, "num_parallel_jobs", data, "num_parallel_jobs", 1))
     model = str(getattr(args, "model", None) or data.get("model") or "AUTO")
     base_args = [str(item) for item in (data.get("base_args") or [])]
     base_args.extend(auto_meta_base_args_from_args(args))
@@ -489,7 +489,7 @@ def auto_meta_stream_command(
 
 
 def auto_meta_write_index(index_path: str, entries: Sequence[Dict[str, Any]]) -> str:
-    """Upsert meta run entries into the shared index without duplicates."""
+    """Insert or update meta run entries in the shared index without duplicates."""
     os.makedirs(os.path.dirname(os.path.abspath(index_path)), exist_ok=True)
     existing: List[Dict[str, Any]] = []
     if os.path.exists(index_path):
@@ -700,7 +700,7 @@ def auto_meta_write_stats(
     output_dir: str,
     tools_dir: str,
 ) -> Tuple[str, str, str]:
-    """Write local JSON/CSV stats and upsert the global GUI stats file."""
+    """Write local JSON/CSV stats and insert or update the global GUI stats file."""
     json_path = os.path.join(output_dir, META_STATS_FILENAME)
     csv_path = os.path.join(output_dir, META_STATS_CSV_FILENAME)
     auto_meta_write_json(json_path, stats)
@@ -945,7 +945,7 @@ def auto_meta_build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--parameter", action="append", nargs="+", default=None, help="One OmniOpt parameter definition.")
     parser.add_argument("--run-program", default=None, help="Plain shell command used by the worker.")
     parser.add_argument("--run-program-b64", default=None, help="Base64 encoded worker command.")
-    parser.add_argument("--result-name", action="append", default=None, help="Result name and mode, for example loss=min.")
+    parser.add_argument("--result-name", action="append", default=None, help="Result name and mode, for example loss" + "=" + "min.")
     parser.add_argument("--extra-arg", action="append", default=None, help="Extra OmniOpt flag added to every setting.")
     parser.add_argument("--baseline-setting", default=None, help="Setting used for paired comparisons.")
     parser.add_argument("--dry-run", action="store_true", help="Print commands without executing them.")

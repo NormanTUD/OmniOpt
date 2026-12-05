@@ -483,7 +483,7 @@ def analyze_case(case: ProblemCase, scale: str) -> None:
     count = 32 if scale == "quick" else 96
     if case.family in ("highly_dimensional", "hpc_high_dimensional"):
         count = 40 if scale == "quick" else 120
-    print("")
+    print()
     print(f"[problem-suite] case {case.name} ({case.family})")
     print(f"[problem-suite] {case.description}")
     _step(1, 4, f"sampling {count} parameter sets with a fixed seed")
@@ -552,7 +552,7 @@ def main(argv: Sequence[str] = sys.argv[1:]) -> int:
             print(f"[problem-suite] Unknown case {name}. Use --list to see all cases.")
             return 2
         analyze_case(cases[name], args.scale)
-    print("")
+    print()
     print(f"[problem-suite] all {len(selected)} case(s) passed on scale {args.scale}")
     return 0
 

@@ -818,7 +818,7 @@ tests:
   # ---- auto optimizer (new; existing tests are not modified) ---------------
   - id: auto_optimizer_metrics
     class: auto_optimizer_meta
-    name: "AUTO metric, grouping and ranking checks"
+    name: "AUTO metric and grouping checks"
     cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_metrics"
     wanted_exit_code: 0
     tags: [suite:auto_optimizer, quick:false]

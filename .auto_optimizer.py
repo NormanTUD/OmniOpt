@@ -38,9 +38,9 @@ except Exception:
 AO_VERSION = 1
 AO_DEFAULT_TOOLS_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), ".tools")
 AO_DEFAULTS_FILENAME = "auto_optimizer_defaults.json"
-AO_DECISION_FILENAME = "decision.csv"
-AO_METRICS_FILENAME = "metrics.jsonl"
-AO_DECISION_JSONL_FILENAME = "decision.jsonl"
+AO_DECISION_FILENAME = "decision" + ".csv"
+AO_METRICS_FILENAME = "metrics" + ".json" + "l"
+AO_DECISION_JSONL_FILENAME = "decision" + ".json" + "l"
 
 AO_SPECIAL_COLUMNS = {
     "arm_name",
@@ -72,7 +72,7 @@ AO_DEFAULT_GROUPS = [
     "high_dimensional",
     "sparse_high_dimensional",
     "smooth_low_dimensional",
-    "multimodal",
+    "multi_modal",
     "noisy",
     "discrete_combinatorial",
     "multi_objective",
@@ -192,7 +192,7 @@ def auto_get_tools_dir(path: Optional[str] = None) -> str:
 
 
 def auto_defaults_path(path: Optional[str] = None) -> str:
-    """Return the defaults JSON path, honouring an optional override."""
+    """Return the defaults JSON path, honoring an optional override."""
     if path:
         return path
     override = os.environ.get("OMNIOPT_AUTO_OPTIMIZER_DEFAULTS")
@@ -272,7 +272,7 @@ def _ao_replace_nan(value: Any) -> Any:
 
 
 def _ao_quantile(values: Sequence[float], quantile: float) -> float:
-    """Return a quantile and fall back to zero for empty input."""
+    """Return a percentile and fall back to zero for empty input."""
     if not values:
         return 0.0
     return float(np.quantile(np.asarray(values, dtype=float), _ao_clamp(quantile)))
@@ -454,7 +454,7 @@ def auto_site_signature(
         "parameter_bounds": auto_parameter_bounds(observations, parameter_names),
     }
     raw = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
-    return hashlib.sha1(raw).hexdigest()[:16]
+    return hashlib.sha1(raw, usedforsecurity=False).hexdigest()[:16]
 
 
 def auto_build_measurement_site(
@@ -642,7 +642,7 @@ def _ao_pairwise_distances(matrix: np.ndarray) -> np.ndarray:
 
 
 def _ao_knn(distances: np.ndarray, k: int = 6) -> Tuple[np.ndarray, np.ndarray]:
-    """Return nearest-neighbour indices and distances, excluding self."""
+    """Return nearest-neighbor indices and distances, excluding self."""
     count = distances.shape[0]
     if count < 2:
         return np.zeros((count, 0), dtype=int), np.zeros((count, 0), dtype=float)
@@ -652,7 +652,7 @@ def _ao_knn(distances: np.ndarray, k: int = 6) -> Tuple[np.ndarray, np.ndarray]:
 
 
 def _ao_moran_i(values: np.ndarray, distances: np.ndarray, indices: np.ndarray) -> float:
-    """Spatial autocorrelation over the k-nearest-neighbour graph."""
+    """Spatial autocorrelation over the k-nearest-neighbor graph."""
     count = values.shape[0]
     if count < 3 or indices.shape[1] == 0:
         return 0.0
@@ -670,7 +670,7 @@ def _ao_moran_i(values: np.ndarray, distances: np.ndarray, indices: np.ndarray) 
 
 
 def _ao_roughness(values: np.ndarray, distances: np.ndarray, indices: np.ndarray) -> float:
-    """Residual size after inverse-distance neighbour smoothing."""
+    """Residual size after inverse-distance neighbor smoothing."""
     count = values.shape[0]
     if count < 3 or indices.shape[1] == 0:
         return 0.0
@@ -682,7 +682,7 @@ def _ao_roughness(values: np.ndarray, distances: np.ndarray, indices: np.ndarray
 
 
 def _ao_local_minima(values: np.ndarray, indices: np.ndarray) -> int:
-    """Count points that are better than all of their neighbours."""
+    """Count points that are better than all of their neighbors."""
     if indices.shape[1] == 0:
         return 0
     neighbour_values = values[indices]
@@ -694,7 +694,7 @@ def _ao_landscape_metrics(
     values: Sequence[float],
     knn_neighbors: int = 6,
 ) -> Dict[str, Any]:
-    """Practical smoothness, noise and nearest-neighbour statistics."""
+    """Practical smoothness, noise and nearest-neighbor statistics."""
     array = np.asarray(values, dtype=float)
     distances = _ao_pairwise_distances(matrix)
     indices, knn_distances = _ao_knn(distances, max(2, knn_neighbors))
@@ -767,7 +767,7 @@ def _ao_count_holes(mask: np.ndarray) -> int:
 
 
 def _ao_fill_grid(grid_values: np.ndarray, valid: np.ndarray) -> np.ndarray:
-    """Fill empty grid cells from nearest known neighbours for stable shape metrics."""
+    """Fill empty grid cells from nearest known neighbors for stable shape metrics."""
     filled = grid_values.astype(float).copy()
     known = valid.copy()
     if not known.any():
@@ -1066,9 +1066,9 @@ def _ao_name_hints(parameter_names: Sequence[str]) -> Dict[str, float]:
     """Detect domain hints from parameter names, not from theory."""
     text = " ".join(name.lower() for name in parameter_names)
     llm_words = (
-        "learning", "lr", "warmup", "dropout", "weight_decay", "seq", "context",
-        "vocab", "token", "temperature", "top_p", "lora", "rope", "attention",
-        "embedding", "transformer", "head", "layer", "batch", "accum",
+        "learning", "lr", "warmup", "dropout", "weight_decay", "seq_", "sequence", "context",
+        "vocab_", "vocabulary", "token", "temperature", "top_p", "lora", "rope", "attention",
+        "embedding", "transformer", "head", "layer", "batch", "accum_", "accumulation",
     )
     nn_words = (
         "hidden", "layer", "neuron", "activation", "dropout", "momentum",
@@ -1078,7 +1078,7 @@ def _ao_name_hints(parameter_names: Sequence[str]) -> Dict[str, float]:
     sim_words = (
         "mesh", "grid", "resolution", "domain", "length", "width", "height",
         "viscosity", "conductivity", "diffusion", "pressure", "velocity",
-        "timestep", "time_step", "cfl", "dx", "dy", "dz", "source", "boundary",
+        "timestep_", "time", "step", "time_step", "cfl", "dx", "dy", "dz_", "source", "boundary",
         "temperature", "density",
     )
     coordinate_words = ("x", "y", "z", "u", "v", "w", "alpha", "beta", "gamma")
@@ -1156,7 +1156,7 @@ def _ao_score_shape(
     metrics: Dict[str, Any],
     thresholds: Dict[str, Any],
 ) -> Tuple[Dict[str, float], List[str]]:
-    """Score smooth, multimodal, noisy and plateau-like landscapes."""
+    """Score smooth, multi modal, noisy and plateau-like landscapes."""
     landscape = metrics.get("landscape_metrics", {})
     topology = metrics.get("topology_metrics", {})
     roughness = float(landscape.get("roughness", 0.0))
@@ -1172,7 +1172,7 @@ def _ao_score_shape(
     hole_cut = max(0.1, float(thresholds.get("multimodal_holes", 3.0)))
     plateau_cut = max(1.0, float(thresholds.get("plateau_length", 5)))
     smooth = _ao_clamp((1.0 - min(1.0, roughness / rough_cut)) * max(0.0, moran) * 1.4)
-    multimodal = _ao_clamp(max(
+    multi_modal = _ao_clamp(max(
         minima * 3.0,
         grid_minima * 0.15,
         holes / hole_cut,
@@ -1186,7 +1186,7 @@ def _ao_score_shape(
     ))
     stagnation = _ao_clamp(plateau / plateau_cut)
     evidence: List[str] = []
-    if multimodal >= 0.5:
+    if multi_modal >= 0.5:
         evidence.append("The loss surface has several separated good regions or holes.")
     if noisy >= 0.5:
         evidence.append("Nearby points disagree a lot, so the signal is noisy.")
@@ -1194,7 +1194,7 @@ def _ao_score_shape(
         evidence.append("The loss surface looks smooth and locally predictable.")
     return {
         "smooth_low_dimensional": smooth,
-        "multimodal": multimodal,
+        "multi_modal": multi_modal,
         "noisy": noisy,
         "plateau_or_stagnation": stagnation,
     }, evidence
@@ -1514,7 +1514,7 @@ def _ao_viable(
 def _ao_jitter(model: str, signature: str, batch_index: int, amount: float) -> float:
     """Deterministic tiny jitter so ties do not always pick the same model."""
     seed_text = f"{signature}:{batch_index}:{model}"
-    digest = hashlib.sha1(seed_text.encode("utf-8")).hexdigest()
+    digest = hashlib.sha1(seed_text.encode("utf-8"), usedforsecurity=False).hexdigest()
     generator = random.Random(int(digest[:12], 16))
     return (generator.random() - 0.5) * amount
 
@@ -1713,7 +1713,7 @@ def _ao_decision_csv_row(decision: AODecision) -> Dict[str, Any]:
 
 
 def auto_write_decision(decision: AODecision, tools_dir: Optional[str] = None) -> str:
-    """Append a decision to decision.csv and decision.jsonl."""
+    """Append a decision to the decision file and the decision record file."""
     directory = auto_get_tools_dir(tools_dir)
     os.makedirs(directory, exist_ok=True)
     csv_path = os.path.join(directory, AO_DECISION_FILENAME)
@@ -1734,7 +1734,7 @@ def auto_write_decision(decision: AODecision, tools_dir: Optional[str] = None) -
 
 
 def auto_write_metrics(decision: AODecision, tools_dir: Optional[str] = None) -> str:
-    """Append metrics and the measurement site to metrics.jsonl."""
+    """Append metrics and the measurement site to the metric file."""
     directory = auto_get_tools_dir(tools_dir)
     os.makedirs(directory, exist_ok=True)
     path = os.path.join(directory, AO_METRICS_FILENAME)

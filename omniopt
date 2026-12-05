@@ -12979,7 +12979,7 @@ def auto_optimizer_init_state() -> None:
     """Create the decision state and the editable defaults file."""
     global AUTO_OPTIMIZER_STATE
     try:
-        defaults_file = getattr(args, "auto_optimizer_defaults_file", None)
+        defaults_file = args.auto_optimizer_defaults_file
         if AUTO_OPTIMIZER_STATE is None:
             AUTO_OPTIMIZER_STATE = auto_optimizer.AOState(defaults_path=defaults_file)
         AUTO_OPTIMIZER_STATE.set_overrides(auto_optimizer_cli_overrides())

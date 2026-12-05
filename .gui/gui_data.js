@@ -1066,7 +1066,7 @@ var hiddenTableData = [
 		value: ao_thresholds.expensive_runtime_seconds !== undefined ? ao_thresholds.expensive_runtime_seconds : 120,
 		min: 1,
 		info: "Median runtime in seconds that marks a problem as expensive.",
-		help: "Expensive problems favour sample efficient models."
+		help: "Expensive problems favor sample efficient models."
 	},
 	{
 		label: "AUTO very expensive runtime seconds",
@@ -1102,15 +1102,15 @@ var hiddenTableData = [
 		value: ao_thresholds.discrete_unique_ratio !== undefined ? ao_thresholds.discrete_unique_ratio : 0.35,
 		min: 0,
 		info: "Unique-value ratio below which a parameter counts as discrete.",
-		help: "Discrete problems favour TPE, BO_MIXED, grid or factorial search."
+		help: "Discrete problems favor TPE, BO_MIXED, grid or factorial search."
 	},
 	{
-		label: "AUTO multimodal holes",
+		label: "AUTO multiple basin holes",
 		id: "auto_optimizer_multimodal_holes",
 		type: "number",
 		value: ao_thresholds.multimodal_holes !== undefined ? ao_thresholds.multimodal_holes : 3,
 		min: 0,
-		info: "Hole count in the loss surface that marks a problem as multimodal.",
+		info: "Hole count in the loss surface that marks a problem with multiple basins.",
 		help: "Measured with the lightweight component and hole analysis."
 	},
 	{
@@ -1120,7 +1120,7 @@ var hiddenTableData = [
 		value: ao_thresholds.roughness_threshold !== undefined ? ao_thresholds.roughness_threshold : 0.5,
 		min: 0,
 		info: "Normalized roughness that marks a surface as rugged.",
-		help: "Rugged or noisy surfaces favour TPE, random forest or random search."
+		help: "Rugged or noisy surfaces favor TPE, random forest or random search."
 	},
 	{
 		label: "AUTO noise threshold",
@@ -1150,12 +1150,12 @@ var hiddenTableData = [
 		help: "Higher values see finer structures but cost more time."
 	},
 	{
-		label: "AUTO nearest neighbours",
+		label: "AUTO nearest neighbors",
 		id: "auto_optimizer_knn_neighbors",
 		type: "number",
 		value: ao_thresholds.knn_neighbors !== undefined ? ao_thresholds.knn_neighbors : 6,
 		min: 2,
-		info: "Neighbour count for smoothness, noise and spatial autocorrelation.",
+		info: "Neighbor count for smoothness, noise and spatial autocorrelation.",
 		help: "Small values see local structure; larger values smooth noise."
 	},
 	{

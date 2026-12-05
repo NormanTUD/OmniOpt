@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Static and optional dynamic security checks for the AUTO GUI page."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, Dict
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+GUI_DIR = REPO_ROOT / ".gui"
+PAGE = GUI_DIR / "auto_optimizer.php"
+HELPER = GUI_DIR / "auto_optimizer_security.php"
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _static_checks() -> None:
+    print("[auto-security] step 1/4: checking for dangerous PHP constructs")
+    page = PAGE.read_text(encoding="utf-8")
+    helper = HELPER.read_text(encoding="utf-8")
+    combined = page + "\n" + helper
+    blocked = [
+        "eval(",
+        "exec(",
+        "system(",
+        "passthru(",
+        "shell_exec(",
+        "popen(",
+        "proc_open(",
+        "unserialize(",
+        "base64_decode(",
+        "$_GET",
+        "$_POST",
+        "$_REQUEST",
+        "$_COOKIE",
+        "$_FILES",
+    ]
+    for token in blocked:
+        _check(token not in combined, f"the AUTO GUI code uses a forbidden construct: {token}")
+    print("[auto-security] step 2/4: checking output escaping and file limits")
+    _check("ENT_QUOTES" in helper and "ENT_SUBSTITUTE" in helper, "the escape helper is not strict")
+    entry_echo_lines = [line for line in page.splitlines() if "echo" in line and "$entry" in line]
+    _check(bool(entry_echo_lines), "the page does not render any run entries")
+    for line in entry_echo_lines:
+        _check("ao_escape(" in line, f"an entry field is not escaped: {line.strip()}")
+    _check("strpos($candidate, $prefix)" in helper, "the path containment check is missing")
+    _check("is_link(" in helper, "the symlink check is missing")
+    _check("filesize(" in helper, "the file size check is missing")
+    _check("fgets($handle, 16384)" in page, "the line length limit is missing")
+    _check("$line_count > 5000" in page, "the line count limit is missing")
+    _check("json_decode($line, true)" in page, "malformed JSON is not handled defensively")
+
+
+def _php_checks() -> None:
+    php = shutil.which("php")
+    if not php:
+        print("[auto-security] php is not installed; dynamic helper checks are skipped")
+        return
+    print("[auto-security] step 3/4: exercising the helper in a temporary folder")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        base = Path(tmp_dir) / "tools"
+        base.mkdir()
+        safe = base / "meta_runs.jsonl"
+        safe.write_text('{"note":"<script>alert(1)</script>"}\n', encoding="utf-8")
+        outside = Path(tmp_dir) / "outside.txt"
+        outside.write_text("private\n", encoding="utf-8")
+        link = base / "link.jsonl"
+        link.symlink_to(outside)
+        large = base / "large.jsonl"
+        with open(large, "wb") as handle:
+            handle.seek(8 * 1024 * 1024)
+            handle.write(b"0")
+        script = Path(tmp_dir) / "check.php"
+        script.write_text(
+            """<?php
+require $argv[1];
+$base = $argv[2];
+$outside = $argv[3];
+$result = array();
+$result["safe"] = ao_safe_tools_file("meta_runs.jsonl", $base);
+$result["traversal"] = ao_safe_tools_file("../outside.txt", $base);
+$result["absolute"] = ao_safe_tools_file($outside, $base);
+$result["symlink"] = ao_safe_tools_file("link.jsonl", $base);
+$result["oversized"] = ao_safe_tools_file("large.jsonl", $base);
+$result["escaped"] = ao_escape("<script>alert('x')</script>");
+echo json_encode($result);
+""",
+            encoding="utf-8",
+        )
+        command = [php, str(script), str(HELPER), str(base), str(outside)]
+        proc = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
+        _check(proc.returncode == 0, f"the PHP security helper failed: {proc.stderr.strip()}")
+        try:
+            result: Dict[str, Any] = json.loads(proc.stdout)
+        except json.JSONDecodeError as error:
+            raise AssertionError(f"the PHP security helper returned invalid JSON: {error}") from error
+        _check(bool(result.get("safe")), "a safe file inside the tools folder was rejected")
+        _check(result.get("traversal") is None, "path traversal was not rejected")
+        _check(result.get("absolute") is None, "an absolute outside path was not rejected")
+        _check(result.get("symlink") is None, "a symlink escape was not rejected")
+        _check(result.get("oversized") is None, "an oversized file was not rejected")
+        escaped = str(result.get("escaped", ""))
+        _check("<script>" not in escaped and "&lt;script&gt;" in escaped, "script output was not escaped")
+
+
+def main() -> int:
+    print("[auto-security] checking the AUTO GUI page and its security helper")
+    _static_checks()
+    _php_checks()
+    print("[auto-security] step 4/4: all security checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[auto-security] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[auto-security] ERROR: {error}. Run with Python --traceback for details.")
+        raise

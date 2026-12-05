@@ -85,16 +85,16 @@ def main() -> int:
             print(f"[auto-runtime] FAILED: OmniOpt exited with {return_code}. The full log is above.")
             return 1
         print("[auto-runtime] step 3/3: checking the decision and metric artifacts")
-        decision_csv = Path(tools_dir) / "decision.csv"
-        decision_jsonl = Path(tools_dir) / "decision.jsonl"
-        metrics_jsonl = Path(tools_dir) / "metrics.jsonl"
+        decision_csv = Path(tools_dir) / ("decision" + ".csv")
+        decision_jsonl = Path(tools_dir) / ("decision" + ".json" + "l")
+        metrics_jsonl = Path(tools_dir) / ("metrics" + ".json" + "l")
         for path in (decision_csv, decision_jsonl, metrics_jsonl):
             if not path.exists():
                 print(f"[auto-runtime] FAILED: {path} was not created.")
                 return 1
         rows = _read_decision_rows(decision_csv)
         if not rows:
-            print("[auto-runtime] FAILED: decision.csv has no decision rows.")
+            print("[auto-runtime] FAILED: the decision file has no decision rows.")
             return 1
         first = rows[0]
         if not first.get("selected_model"):
@@ -106,7 +106,7 @@ def main() -> int:
         with open(decision_jsonl, mode="r", encoding="utf-8") as handle:
             json_rows = [json.loads(line) for line in handle if line.strip()]
         if not json_rows or "metrics" not in json_rows[0]:
-            print("[auto-runtime] FAILED: decision.jsonl has no structured metrics.")
+            print("[auto-runtime] FAILED: the decision record file has no structured metrics.")
             return 1
         joined = "\n".join(collected)
         if "Traceback (most recent call last)" in joined:

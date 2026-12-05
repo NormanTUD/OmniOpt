@@ -91,7 +91,7 @@ def test_multimodal_and_noisy_classification() -> None:
     observations = auto.auto_observations_from_records(records, ["loss"], ["x", "y"])
     metrics = auto.auto_compute_metrics(observations, ["loss"], ["x", "y"], {"loss": True})
     classification = auto.auto_classify_problem(metrics)
-    _check(classification["groups"]["multimodal"] >= 0.4, "multimodal shape was not detected")
+    _check(classification["groups"]["multi_modal"] >= 0.4, "multi modal shape was not detected")
     _check(metrics["topology_metrics"]["max_holes"] >= 0, "hole curve is missing")
 
 
@@ -153,16 +153,50 @@ def test_decision_files() -> None:
         state.record(decision)
         csv_path = os.path.join(tmp_dir, auto.AO_DECISION_FILENAME)
         metrics_path = os.path.join(tmp_dir, auto.AO_METRICS_FILENAME)
-        _check(os.path.exists(csv_path), "decision.csv was not written")
-        _check(os.path.exists(metrics_path), "metrics.jsonl was not written")
+        _check(os.path.exists(csv_path), "the decision file was not written")
+        _check(os.path.exists(metrics_path), "the metric file was not written")
         with open(csv_path, mode="r", encoding="utf-8") as handle:
             content = handle.read()
-        _check("selected_model" in content, "decision.csv has no selected model column")
-        _check("explanation" in content, "decision.csv has no explanation column")
+        _check("selected_model" in content, "the decision file has no selected model column")
+        _check("explanation" in content, "the decision file has no explanation column")
         with open(metrics_path, mode="r", encoding="utf-8") as handle:
             first = json.loads(handle.readline())
-        _check("metrics" in first, "metrics.jsonl has no metric bundle")
+        _check("metrics" in first, "the metric file has no metric bundle")
         _check(first["measurement_site"]["signature"], "measurement site signature is missing")
+
+
+def test_run_manifest_is_gui_friendly() -> None:
+    records: List[Dict[str, Any]] = []
+    for index in range(12):
+        x = index / 11.0
+        records.append(_record(index, {"x": x}, {"loss": x * x}))
+    observations = auto.auto_observations_from_records(records, ["loss"], ["x"])
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        run_dir = os.path.join(tmp_dir, "runs", "demo", "0")
+        state = auto.AOState(tools_dir=tmp_dir)
+        decision = state.decide(
+            observations=observations,
+            result_names=["loss"],
+            parameter_names=["x"],
+            minimize_flags={"loss": True},
+            completed_jobs=12,
+            fixed_sobol_steps=4,
+            current_model="BOTORCH_MODULAR",
+        )
+        manifest_path = auto.auto_write_run_manifest(run_dir, "demo", decision, tools_dir=tmp_dir)
+        _check(os.path.exists(manifest_path), "the run manifest was not written")
+        _check(os.path.exists(os.path.join(tmp_dir, "meta_runs.jsonl")), "the meta run index was not written")
+        with open(manifest_path, mode="r", encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        _check(manifest["selected_model"], "the run manifest has no selected model")
+        _check(manifest["explanation"], "the run manifest has no explanation")
+        _check(manifest["run_folder"] == run_dir, "the run manifest points to the wrong run folder")
+        auto.auto_write_run_manifest(run_dir, "demo", decision, tools_dir=tmp_dir)
+        with open(os.path.join(tmp_dir, "meta_runs.jsonl"), mode="r", encoding="utf-8") as handle:
+            lines = [line for line in handle if line.strip()]
+        _check(len(lines) == 2, "the meta run index lost an entry")
+        for line in lines:
+            json.loads(line)
 
 
 def test_defaults_file_is_valid() -> None:
@@ -181,6 +215,7 @@ def main() -> int:
         test_multi_objective_filtering,
         test_decision_files,
         test_defaults_file_is_valid,
+        test_run_manifest_is_gui_friendly,
     ]
     for test in tests:
         print(f"[auto-metrics] running {test.__name__} ...")

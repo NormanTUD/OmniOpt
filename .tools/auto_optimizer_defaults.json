@@ -154,7 +154,7 @@
       "SOBOL": 0.5,
       "TPE": 0.1
     },
-    "multimodal": {
+    "multi_modal": {
       "BOTORCH_MODULAR": 0.6,
       "BO_MIXED": 0.5,
       "FACTORIAL": 0.4,

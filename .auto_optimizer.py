@@ -130,6 +130,7 @@ class AOState:
     batch_index: int = 0
     last_decision: Optional[AODecision] = None
     history: List[Dict[str, Any]] = field(default_factory=list)
+    overrides: Dict[str, Any] = field(default_factory=dict)
     _defaults: Optional[Dict[str, Any]] = field(default=None, repr=False)
 
     def decide(
@@ -164,8 +165,13 @@ class AOState:
     def get_defaults(self) -> Dict[str, Any]:
         """Load the editable defaults once per state object."""
         if self._defaults is None:
-            self._defaults = auto_load_defaults(self.defaults_path)
+            self._defaults = auto_apply_overrides(auto_load_defaults(self.defaults_path), self.overrides)
         return self._defaults
+
+    def set_overrides(self, overrides: Dict[str, Any]) -> None:
+        """Replace the per-run overrides and force a fresh defaults load."""
+        self.overrides = dict(overrides)
+        self._defaults = auto_apply_overrides(auto_load_defaults(self.defaults_path), self.overrides)
 
     def record(self, decision: AODecision) -> None:
         """Persist a decision and its metrics under the tools directory."""
@@ -686,11 +692,12 @@ def _ao_local_minima(values: np.ndarray, indices: np.ndarray) -> int:
 def _ao_landscape_metrics(
     matrix: np.ndarray,
     values: Sequence[float],
+    knn_neighbors: int = 6,
 ) -> Dict[str, Any]:
     """Practical smoothness, noise and nearest-neighbour statistics."""
     array = np.asarray(values, dtype=float)
     distances = _ao_pairwise_distances(matrix)
-    indices, knn_distances = _ao_knn(distances)
+    indices, knn_distances = _ao_knn(distances, max(2, knn_neighbors))
     neighbour_values = array[indices] if indices.size else np.zeros((array.size, 0))
     gaps = np.abs(array[:, None] - neighbour_values) if neighbour_values.size else np.zeros((array.size, 0))
     duplicate_mask = knn_distances <= 1e-12
@@ -941,8 +948,10 @@ def auto_compute_metrics(
     result_names: Sequence[str],
     parameter_names: Sequence[str],
     minimize_flags: Optional[Dict[str, bool]] = None,
+    defaults: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Compute the complete, JSON friendly metric bundle for a batch."""
+    thresholds = _ao_thresholds(defaults)
     flags = dict(minimize_flags or {})
     names = list(result_names)
     if not names and observations:
@@ -964,11 +973,12 @@ def auto_compute_metrics(
 
     matrix, used_names = _ao_design_matrix(observations, parameter_names)
     objective = _ao_objective_values(observations, names[0], flags.get(names[0], True))
-    matrix, objective, capped = _ao_cap_rows(matrix, objective, observations) if matrix.size else (matrix, objective, list(observations))
+    row_cap = max(20, int(thresholds.get("max_analysis_rows", 400)))
+    matrix, objective, capped = _ao_cap_rows(matrix, objective, observations, row_cap) if matrix.size else (matrix, objective, list(observations))
     runtime = _ao_runtime_metrics(observations)
     parameter_metrics = _ao_parameter_metrics(observations, parameter_names)
-    landscape = _ao_landscape_metrics(matrix, objective) if matrix.size else {}
-    topology = _ao_topology_metrics(matrix, objective) if matrix.size else {}
+    landscape = _ao_landscape_metrics(matrix, objective, int(thresholds.get("knn_neighbors", 6))) if matrix.size else {}
+    topology = _ao_topology_metrics(matrix, objective, int(thresholds.get("topology_resolution", 22))) if matrix.size else {}
     effective = _ao_effective_dimension(matrix)
     base.update(
         {
@@ -1033,22 +1043,28 @@ def _ao_name_hints(parameter_names: Sequence[str]) -> Dict[str, float]:
     }
 
 
-def _ao_score_cost(metrics: Dict[str, Any]) -> Tuple[Dict[str, float], List[str]]:
+def _ao_score_cost(
+    metrics: Dict[str, Any],
+    thresholds: Dict[str, Any],
+) -> Tuple[Dict[str, float], List[str]]:
     """Score cheap local versus expensive HPC work."""
     runtime = metrics.get("runtime_metrics", {})
     median = float(runtime.get("median_run_time", 0.0))
     queue = float(runtime.get("mean_queue_time", 0.0))
+    very_expensive = float(thresholds.get("very_expensive_runtime_seconds", 600.0))
+    expensive = float(thresholds.get("expensive_runtime_seconds", 120.0))
+    moderate = float(thresholds.get("moderate_runtime_seconds", 30.0))
     if median <= 0.0 and queue <= 0.0:
         return {"cheap_local": 0.5, "expensive_hpc": 0.2}, ["No runtimes are known yet."]
-    if median >= 600.0 or queue >= 300.0:
+    if median >= very_expensive or queue >= very_expensive / 2.0:
         return {"cheap_local": 0.05, "expensive_hpc": 1.0}, [
             "Median runtime or queue time is high, so this looks like HPC work."
         ]
-    if median >= 120.0:
+    if median >= expensive:
         return {"cheap_local": 0.2, "expensive_hpc": 0.7}, [
-            "Median runtime is above two minutes, so trials are costly."
+            "Median runtime is above the expensive threshold, so trials are costly."
         ]
-    if median >= 30.0:
+    if median >= moderate:
         return {"cheap_local": 0.5, "expensive_hpc": 0.3}, [
             "Median runtime is moderate, so both local and HPC use are possible."
         ]
@@ -1060,14 +1076,17 @@ def _ao_score_cost(metrics: Dict[str, Any]) -> Tuple[Dict[str, float], List[str]
 def _ao_score_dimensions(
     metrics: Dict[str, Any],
     hints: Dict[str, float],
+    thresholds: Dict[str, Any],
 ) -> Tuple[Dict[str, float], List[str]]:
     """Score plain high-dimensional, sparse and smooth low-dimensional."""
     count = int(metrics.get("n_parameters", 0))
     ratio = float(metrics.get("effective_dimension_ratio", 0.0))
-    raw = _ao_clamp(count / 50.0)
+    high_start = max(1.0, float(thresholds.get("high_dimension_parameters", 20)))
+    low_end = max(1.0, float(thresholds.get("low_dimension_parameters", 12)))
+    raw = _ao_clamp(count / (high_start * 2.5))
     high = max(raw, _ao_clamp(ratio * 2.0))
     sparse = _ao_clamp(high * (1.0 - ratio) * 1.6)
-    low = _ao_clamp((1.0 - _ao_clamp(count / 12.0)) * (1.0 - sparse * 0.5))
+    low = _ao_clamp((1.0 - _ao_clamp(count / low_end)) * (1.0 - sparse * 0.5))
     evidence = [f"The problem has {count} parameters."]
     if sparse >= 0.5:
         evidence.append("Only a small part of the parameter space seems to matter.")
@@ -1078,7 +1097,10 @@ def _ao_score_dimensions(
     }, evidence
 
 
-def _ao_score_shape(metrics: Dict[str, Any]) -> Tuple[Dict[str, float], List[str]]:
+def _ao_score_shape(
+    metrics: Dict[str, Any],
+    thresholds: Dict[str, Any],
+) -> Tuple[Dict[str, float], List[str]]:
     """Score smooth, multimodal, noisy and plateau-like landscapes."""
     landscape = metrics.get("landscape_metrics", {})
     topology = metrics.get("topology_metrics", {})
@@ -1088,10 +1110,14 @@ def _ao_score_shape(metrics: Dict[str, Any]) -> Tuple[Dict[str, float], List[str
     noise = float(landscape.get("noise_ratio", 0.0))
     holes = float(topology.get("mean_holes", 0.0))
     plateau = float(metrics.get("progress_metrics", {}).get("plateau_length", 0.0))
-    smooth = _ao_clamp((1.0 - roughness) * max(0.0, moran) * 1.4)
-    multimodal = _ao_clamp(max(minima * 3.0, holes / 4.0, roughness * 1.2))
-    noisy = _ao_clamp(max(noise * 1.5, float(landscape.get("duplicate_loss_gap", 0.0)) * 4.0))
-    stagnation = _ao_clamp(plateau / 8.0)
+    rough_cut = max(0.01, float(thresholds.get("roughness_threshold", 0.5)))
+    noise_cut = max(0.01, float(thresholds.get("noise_threshold", 0.4)))
+    hole_cut = max(0.1, float(thresholds.get("multimodal_holes", 3.0)))
+    plateau_cut = max(1.0, float(thresholds.get("plateau_length", 5)))
+    smooth = _ao_clamp((1.0 - min(1.0, roughness / rough_cut)) * max(0.0, moran) * 1.4)
+    multimodal = _ao_clamp(max(minima * 3.0, holes / hole_cut, roughness / rough_cut))
+    noisy = _ao_clamp(max(noise / noise_cut, float(landscape.get("duplicate_loss_gap", 0.0)) * 4.0))
+    stagnation = _ao_clamp(plateau / plateau_cut)
     evidence: List[str] = []
     if multimodal >= 0.5:
         evidence.append("The loss surface has several separated good regions or holes.")
@@ -1107,7 +1133,10 @@ def _ao_score_shape(metrics: Dict[str, Any]) -> Tuple[Dict[str, float], List[str
     }, evidence
 
 
-def _ao_score_data(metrics: Dict[str, Any]) -> Tuple[Dict[str, float], List[str]]:
+def _ao_score_data(
+    metrics: Dict[str, Any],
+    thresholds: Dict[str, Any],
+) -> Tuple[Dict[str, float], List[str]]:
     """Score discrete data, multiple objectives and near-zero mass."""
     params = metrics.get("parameter_metrics", {})
     objective = metrics.get("objective_metrics", {})
@@ -1117,8 +1146,10 @@ def _ao_score_data(metrics: Dict[str, Any]) -> Tuple[Dict[str, float], List[str]
     near_zero = float(objective.get("near_zero_fraction", 0.0))
     near_zero_param = float(params.get("near_zero_fraction", 0.0))
     objectives = int(metrics.get("n_objectives", 1))
-    discrete = _ao_clamp(max(choice, integer * 0.7, (1.0 - unique) * 1.2))
-    near_zero_score = _ao_clamp(max(near_zero, near_zero_param) * 2.0)
+    unique_cut = max(0.01, float(thresholds.get("discrete_unique_ratio", 0.35)))
+    zero_cut = max(1e-9, float(thresholds.get("near_zero_fraction", 0.25)))
+    discrete = _ao_clamp(max(choice, integer * 0.7, (1.0 - min(1.0, unique / unique_cut)) * 1.2))
+    near_zero_score = _ao_clamp(max(near_zero, near_zero_param) / zero_cut)
     evidence = []
     if near_zero_score >= 0.5:
         evidence.append("Many values are close to zero.")
@@ -1135,13 +1166,16 @@ def _ao_score_data(metrics: Dict[str, Any]) -> Tuple[Dict[str, float], List[str]
 def _ao_score_domains(
     metrics: Dict[str, Any],
     hints: Dict[str, float],
+    thresholds: Dict[str, Any],
 ) -> Tuple[Dict[str, float], List[str]]:
     """Score practical domain groups from parameter-name hints."""
+    high_start = max(1.0, float(thresholds.get("high_dimension_parameters", 20)))
     high = max(
-        float(metrics.get("n_parameters", 0)) / 40.0,
+        float(metrics.get("n_parameters", 0)) / (high_start * 2.0),
         float(metrics.get("effective_dimension_ratio", 0.0)),
     )
-    expensive = 1.0 if float(metrics.get("runtime_metrics", {}).get("median_run_time", 0.0)) >= 120.0 else 0.4
+    expensive_cut = max(1.0, float(thresholds.get("expensive_runtime_seconds", 120.0)))
+    expensive = 1.0 if float(metrics.get("runtime_metrics", {}).get("median_run_time", 0.0)) >= expensive_cut else 0.4
     simulation = hints.get("simulation", 0.0)
     coordinates = hints.get("coordinates", 0.0)
     evidence: List[str] = []
@@ -1159,18 +1193,22 @@ def _ao_score_domains(
     }, evidence
 
 
-def auto_classify_problem(metrics: Dict[str, Any]) -> Dict[str, Any]:
+def auto_classify_problem(
+    metrics: Dict[str, Any],
+    defaults: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """Classify metrics into practical groups with short evidence lines."""
+    thresholds = _ao_thresholds(defaults)
     names = metrics.get("parameter_metrics", {}).get("kinds", {})
     hints = _ao_name_hints(list(names.keys()))
     groups: Dict[str, float] = {group: 0.0 for group in AO_DEFAULT_GROUPS}
     evidence: List[str] = []
     scorers = (
-        _ao_score_cost(metrics),
-        _ao_score_dimensions(metrics, hints),
-        _ao_score_shape(metrics),
-        _ao_score_data(metrics),
-        _ao_score_domains(metrics, hints),
+        _ao_score_cost(metrics, thresholds),
+        _ao_score_dimensions(metrics, hints, thresholds),
+        _ao_score_shape(metrics, thresholds),
+        _ao_score_data(metrics, thresholds),
+        _ao_score_domains(metrics, hints, thresholds),
     )
     for scores, notes in scorers:
         for group, score in scores.items():
@@ -1225,6 +1263,22 @@ def _ao_builtin_defaults() -> Dict[str, Any]:
             "hysteresis_margin": 0.03,
             "fallback_model": "BOTORCH_MODULAR",
         },
+        "thresholds": {
+            "high_dimension_parameters": 20,
+            "low_dimension_parameters": 12,
+            "expensive_runtime_seconds": 120.0,
+            "very_expensive_runtime_seconds": 600.0,
+            "moderate_runtime_seconds": 30.0,
+            "near_zero_fraction": 0.25,
+            "discrete_unique_ratio": 0.35,
+            "multimodal_holes": 3.0,
+            "roughness_threshold": 0.5,
+            "noise_threshold": 0.4,
+            "plateau_length": 5,
+            "topology_resolution": 22,
+            "knn_neighbors": 6,
+            "max_analysis_rows": 400,
+        },
     }
 
 
@@ -1255,9 +1309,56 @@ def auto_load_defaults(path: Optional[str] = None) -> Dict[str, Any]:
             selection = dict(default["selection"])
             selection.update(value)
             merged["selection"] = selection
+        elif key == "thresholds" and isinstance(value, dict):
+            thresholds = dict(default["thresholds"])
+            thresholds.update(value)
+            merged["thresholds"] = thresholds
         else:
             merged[key] = value
     return merged
+
+
+def _ao_thresholds(defaults: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Return classification thresholds merged with built-in fallbacks."""
+    base = dict(_ao_builtin_defaults()["thresholds"])
+    config = defaults or {}
+    configured = config.get("thresholds", {})
+    if isinstance(configured, dict):
+        base.update(configured)
+    return base
+
+
+def auto_apply_overrides(
+    defaults: Dict[str, Any],
+    overrides: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Apply per-run CLI overrides to the central defaults dictionary."""
+    if not overrides:
+        return defaults
+    selection = defaults.setdefault("selection", {})
+    thresholds = defaults.setdefault("thresholds", {})
+    for key, value in overrides.items():
+        if value is None:
+            continue
+        if key in selection:
+            if isinstance(selection[key], bool):
+                selection[key] = bool(value)
+            elif isinstance(selection[key], int):
+                selection[key] = int(value)
+            elif isinstance(selection[key], float):
+                selection[key] = float(value)
+            else:
+                selection[key] = value
+        elif key in thresholds:
+            if isinstance(thresholds[key], int):
+                thresholds[key] = int(value)
+            elif isinstance(thresholds[key], float):
+                thresholds[key] = float(value)
+            else:
+                thresholds[key] = value
+        elif key == "default_group_score":
+            defaults[key] = float(value)
+    return defaults
 
 
 def auto_ensure_defaults_file(path: Optional[str] = None) -> str:
@@ -1437,8 +1538,8 @@ def auto_build_decision(
 ) -> AODecision:
     """Build the full decision record from the current measurements."""
     config = defaults or _ao_builtin_defaults()
-    metrics = auto_compute_metrics(observations, result_names, parameter_names, minimize_flags)
-    classification = auto_classify_problem(metrics)
+    metrics = auto_compute_metrics(observations, result_names, parameter_names, minimize_flags, config)
+    classification = auto_classify_problem(metrics, config)
     signature = site_signature or auto_site_signature(observations, result_names, parameter_names)
     recommendations = auto_recommend_algorithms(
         metrics,

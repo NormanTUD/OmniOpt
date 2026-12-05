@@ -60,3 +60,24 @@ Status
 [ ] New problem/test files
 [ ] New config entries
 [ ] Verification and cleanup
+
+Additional requirements (latest)
+--------------------------------
+- Every scalar default from .tools/auto_optimizer_defaults.json must be
+  overridable with argparse flags and mirrored in .gui/gui_data.js (mostly in
+  the advanced options area) so the existing parity tests keep passing.
+- The GUI must read the scalar defaults from the central JSON instead of
+  duplicating a second truth. Python must read the same file for its defaults.
+- The big meta-run must be able to optimize the AUTO settings on HPC across
+  all problem structures, so every knob needs a documented flag.
+- Tests must print a clear step-by-step live explanation of measuring,
+  grouping and choosing, locally and in the test scripts.
+- Every AUTO failure path must be caught and explained in English with an
+  actionable next step; the user must never see a raw traceback because of
+  AUTO.
+- Add realistic problem classes: LLM, small neural network, image
+  recognition, several simulation families, tiny local up to expensive A100
+  HPC cases (about 20-30 minutes of training), so the structure space is
+  visible.
+- Produce run artifacts that the GUI can display and that can be collected
+  into OmniOpt-share meta-runs made of many individual runs.

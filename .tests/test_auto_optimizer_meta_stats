@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Unit checks for meta-run configuration, command building and statistics."""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Dict, List
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+META_PATH = REPO_ROOT / ".auto_meta.py"
+
+
+def _load_module() -> Any:
+    loader = SourceFileLoader("auto_meta_stats_test", str(META_PATH))
+    module = loader.load_module()
+    sys.modules[loader.name] = module
+    return module
+
+
+auto = _load_module()
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _entry(setting: str, seed: int, value: float) -> Dict[str, Any]:
+    return {
+        "version": auto.META_VERSION,
+        "kind": "omniopt_auto_optimizer_meta_run_instance",
+        "meta_run_id": "unit_meta",
+        "meta_run_name": "unit",
+        "case_id": "case",
+        "setting_id": setting,
+        "seed": seed,
+        "run_index": seed,
+        "run_folder": f"/tmp/unit/{setting}/{seed}",
+        "success": True,
+        "best_values": {"RESULT": value},
+        "result_names": ["RESULT"],
+        "selected_model": "AUTO",
+        "n_observations": 2,
+    }
+
+
+def _make_config(tmp_dir: str) -> Any:
+    parser = auto.auto_meta_build_parser()
+    args = parser.parse_args([
+        "--meta-run-id", "unit_meta",
+        "--output-dir", os.path.join(tmp_dir, "out"),
+        "--tools-dir", os.path.join(tmp_dir, "tools"),
+        "--seeds", "1,2",
+        "--max-eval", "2",
+        "--num-random-steps", "1",
+        "--num-parallel-jobs", "1",
+        "--run-mode", "local",
+        "--parameter", "x", "range", "0", "1", "float",
+        "--run-program", "echo RESULT: %(x)",
+        "--result-name", "RESULT=min",
+    ])
+    data = {
+        "settings": [
+            {"id": "default", "description": "baseline", "extra_args": []},
+            {"id": "fast", "description": "faster switch", "extra_args": ["--auto_optimizer_min_observations", "1"]},
+        ]
+    }
+    return auto.auto_meta_config_from_dict(data, args)
+
+
+def test_config_and_command() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        config = _make_config(tmp_dir)
+        _check(config.meta_run_id == "unit_meta", "the meta run id was not kept")
+        _check(config.seeds == [1, 2], "the seeds were not parsed")
+        _check(len(config.cases) == 1, "the CLI case was not created")
+        _check(len(config.settings) == 2, "the settings were not loaded")
+        case = config.cases[0]
+        command = auto.auto_meta_build_command(config, case, config.settings[1], 2, "unit_exp")
+        _check(command.count("--result_names") == 1, "result names must be one argument group")
+        _check(command.count("--parameter") == 1, "the parameter was not added")
+        _check("--run_mode" in command and "local" in command, "the run mode was not forwarded")
+        _check("--auto_optimizer_min_observations" in command, "the setting argument was not forwarded")
+        _check(command[command.index("--seed") + 1] == "2", "the seed was not forwarded")
+
+
+def test_result_reading() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        path = os.path.join(tmp_dir, "results.csv")
+        with open(path, mode="w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=["trial_status", "exit_code", "RESULT"])
+            writer.writeheader()
+            writer.writerow({"trial_status": "COMPLETED", "exit_code": "0", "RESULT": "4.5"})
+            writer.writerow({"trial_status": "COMPLETED", "exit_code": "0", "RESULT": "2.5"})
+            writer.writerow({"trial_status": "FAILED", "exit_code": "1", "RESULT": "1.0"})
+        best = auto.auto_meta_read_best_values(path, [("RESULT", "min")])
+        _check(best == {"RESULT": 2.5}, "the best completed value was not selected")
+
+
+def test_statistics_and_files() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        config = _make_config(tmp_dir)
+        entries = [
+            _entry("default", 1, 10.0),
+            _entry("default", 2, 12.0),
+            _entry("fast", 1, 8.0),
+            _entry("fast", 2, 9.0),
+        ]
+        stats = auto.auto_meta_compute_stats(entries, config)
+        _check(stats["counts"]["individual_runs"] == 4, "the run count is wrong")
+        _check(stats["counts"]["successful_runs"] == 4, "the success count is wrong")
+        groups = {(group["case_id"], group["setting_id"]): group for group in stats["groups"]}
+        default = groups[("case", "default")]["results"]["RESULT"]
+        fast = groups[("case", "fast")]["results"]["RESULT"]
+        _check(abs(default["mean"] - 11.0) < 1e-9, "the baseline mean is wrong")
+        _check(abs(fast["improvement"] - 2.5) < 1e-9, "the paired improvement is wrong")
+        _check(abs(fast["relative_improvement_pct"] - (2.5 / 11.0 * 100.0)) < 1e-9, "relative improvement is wrong")
+        _check(stats["best_by_case"]["RESULT"]["setting_id"] == "fast", "the best setting was not found")
+        json_path, csv_path, global_path = auto.auto_meta_write_stats(stats, config.output_dir, config.tools_dir)
+        _check(os.path.exists(json_path), "the local stats JSON was not written")
+        _check(os.path.exists(csv_path), "the local stats CSV was not written")
+        _check(os.path.exists(global_path), "the global GUI stats JSON was not written")
+        with open(csv_path, mode="r", encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        _check(len(rows) == 2, "the statistics CSV does not contain both settings")
+        with open(global_path, mode="r", encoding="utf-8") as stream:
+            gui_stats = json.load(stream)
+        _check(len(gui_stats["meta_runs"]) == 1, "the GUI stats file does not contain the meta run")
+        _check(gui_stats["meta_runs"][0]["meta_run_id"] == "unit_meta", "the GUI stats run id is wrong")
+
+
+def test_index_keeps_normal_runs() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        index_path = os.path.join(tmp_dir, "meta_runs.jsonl")
+        with open(index_path, mode="w", encoding="utf-8") as stream:
+            stream.write(json.dumps({"kind": "normal_auto_run", "run_folder": "/tmp/normal"}) + "\n")
+        entries = [_entry("default", 1, 10.0), _entry("fast", 1, 8.0)]
+        auto.auto_meta_write_index(index_path, entries)
+        auto.auto_meta_write_index(index_path, entries)
+        with open(index_path, mode="r", encoding="utf-8") as stream:
+            rows: List[Dict[str, Any]] = [json.loads(line) for line in stream if line.strip()]
+        _check(len(rows) == 3, "the index lost the normal run or duplicated a meta entry")
+        _check(any(row.get("kind") == "normal_auto_run" for row in rows), "the normal run entry vanished")
+
+
+def main() -> int:
+    tests = [
+        test_config_and_command,
+        test_result_reading,
+        test_statistics_and_files,
+        test_index_keeps_normal_runs,
+    ]
+    for test in tests:
+        print(f"[auto-meta-stats] running {test.__name__} ...")
+        test()
+        print(f"[auto-meta-stats] ok {test.__name__}")
+    print("[auto-meta-stats] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[auto-meta-stats] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[auto-meta-stats] ERROR: {error}. Run with Python --traceback for details.")
+        raise

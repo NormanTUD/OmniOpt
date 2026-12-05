@@ -3407,7 +3407,12 @@ def _load_auto_optimizer_cli_defaults() -> Dict[str, Any]:
         with open(path, mode="r", encoding="utf-8") as handle:
             loaded = json.load(handle)
         if isinstance(loaded, dict):
-            fallback.update(loaded)
+            for section in ("selection", "thresholds"):
+                values = loaded.get(section)
+                if isinstance(values, dict):
+                    fallback[section].update(values)
+            if "default_group_score" in loaded:
+                fallback["default_group_score"] = loaded["default_group_score"]
     except (OSError, ValueError) as error:
         print_debug(f"[auto] Could not read CLI defaults from {path}: {error}. Using built-in values.")
     return fallback

@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Minimal CI integration test: two AUTO runs inside one meta run.
+
+The worker only prints a deterministic pseudo random value.  Each run uses one
+fixed SOBOL step and one AUTO driven step, so the test stays small while still
+exercising the real OmniOpt executable, the AUTO decision path and the meta-run
+statistics.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Dict, List
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+HELPER_PATH = THIS_DIR / "auto_meta_random_program"
+META_RUNNER = REPO_ROOT / "omniopt_auto_meta"
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _load_helper() -> Any:
+    loader = SourceFileLoader("auto_meta_random_helper", str(HELPER_PATH))
+    module = loader.load_module()
+    sys.modules[loader.name] = module
+    return module
+
+
+def _expected_best(results_path: str, helper: Any) -> float:
+    values: List[float] = []
+    with open(results_path, mode="r", encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            if str(row.get("trial_status", "")).upper() != "COMPLETED":
+                continue
+            x_value = float(row["x"])
+            values.append(float(helper.random_for_x(x_value)))
+    _check(bool(values), f"no completed values in {results_path}")
+    return min(values)
+
+
+def main() -> int:
+    helper = _load_helper()
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        output_dir = os.path.join(tmp_dir, "meta_out")
+        tools_dir = os.path.join(tmp_dir, "meta_tools")
+        worker = f"{sys.executable} {HELPER_PATH} --x %(x)"
+        command = [
+            sys.executable, str(META_RUNNER),
+            "--meta-run-id", "ci_auto_meta",
+            "--meta-run-name", "ci auto meta",
+            "--output-dir", output_dir,
+            "--tools-dir", tools_dir,
+            "--seeds", "101,202",
+            "--max-eval", "2",
+            "--num-random-steps", "1",
+            "--num-parallel-jobs", "1",
+            "--model", "AUTO",
+            "--run-mode", "local",
+            "--mem-gb", "1",
+            "--time", "5",
+            "--worker-timeout", "120",
+            "--gpus", "0",
+            "--extra-arg", "--no_sleep",
+            "--parameter", "x", "range", "0", "1", "float",
+            "--run-program", worker,
+            "--result-name", "RESULT=min",
+        ]
+        print("[auto-meta-ci] step 1/4: starting two real OmniOpt runs")
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=720)
+        if completed.returncode != 0:
+            print(completed.stdout[-4000:])
+            print(completed.stderr[-4000:])
+        _check(completed.returncode == 0, f"the meta runner exited with {completed.returncode}")
+
+        print("[auto-meta-ci] step 2/4: reading the shared meta index")
+        index_path = os.path.join(tools_dir, "meta_runs.jsonl")
+        _check(os.path.exists(index_path), "the shared meta index was not written")
+        with open(index_path, mode="r", encoding="utf-8") as stream:
+            entries: List[Dict[str, Any]] = [json.loads(line) for line in stream if line.strip()]
+        _check(len(entries) == 2, "the meta run did not create two individual runs")
+        _check(all(entry.get("success") for entry in entries), "an individual run failed")
+        _check({entry.get("seed") for entry in entries} == {101, 202}, "the seeds were not kept")
+
+        print("[auto-meta-ci] step 3/4: comparing recorded values with the worker")
+        for entry in entries:
+            results_path = os.path.join(entry["run_folder"], "results.csv")
+            expected = _expected_best(results_path, helper)
+            recorded = float(entry["best_values"]["RESULT"])
+            _check(abs(recorded - expected) < 1e-12, "the recorded best value is not the expected value")
+            _check(0.0 <= recorded <= 1.0, "the pseudo random value left its expected range")
+
+        print("[auto-meta-ci] step 4/4: checking publication statistics and GUI data")
+        stats_path = os.path.join(output_dir, "meta_run_stats.json")
+        with open(stats_path, mode="r", encoding="utf-8") as stream:
+            stats = json.load(stream)
+        _check(stats["counts"]["individual_runs"] == 2, "the statistics lost a run")
+        _check(stats["counts"]["successful_runs"] == 2, "the statistics lost a success")
+        groups = stats.get("groups") or []
+        _check(len(groups) == 1, "the statistics do not contain one case and setting")
+        result_stats = groups[0]["results"]["RESULT"]
+        _check(result_stats["count"] == 2, "the per result count is wrong")
+        _check(result_stats["mean"] is not None, "the per result mean is missing")
+        _check(stats["baseline_setting"] == "default", "the baseline setting was not recorded")
+        gui_path = os.path.join(tools_dir, "meta_run_stats.json")
+        with open(gui_path, mode="r", encoding="utf-8") as stream:
+            gui_stats = json.load(stream)
+        _check(len(gui_stats.get("meta_runs", [])) == 1, "the GUI statistics were not written")
+        print("[auto-meta-ci] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[auto-meta-ci] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[auto-meta-ci] ERROR: {error}")
+        raise

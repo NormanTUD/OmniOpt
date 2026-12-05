@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""End to end meta-run check with a small fake optimizer."""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+META_PATH = REPO_ROOT / ".auto_meta.py"
+
+FAKE_OMNIOPT = r'''#!/usr/bin/env python3
+import argparse
+import csv
+import json
+import os
+import sys
+
+parser = argparse.ArgumentParser(add_help=False)
+parser.add_argument("--experiment_name", required=True)
+parser.add_argument("--run_dir", required=True)
+parser.add_argument("--seed", default="1")
+parser.add_argument("--auto_optimizer_min_observations", default="4")
+args, _unknown = parser.parse_known_args()
+run_folder = os.path.join(os.path.abspath(args.run_dir), args.experiment_name, "0")
+os.makedirs(run_folder, exist_ok=True)
+seed = int(args.seed)
+offset = int(args.auto_optimizer_min_observations)
+value = seed * 10.0 + float(offset)
+with open(os.path.join(run_folder, "results.csv"), "w", encoding="utf-8", newline="") as stream:
+    writer = csv.DictWriter(stream, fieldnames=["trial_status", "exit_code", "RESULT"])
+    writer.writeheader()
+    writer.writerow({"trial_status": "COMPLETED", "exit_code": "0", "RESULT": str(value)})
+with open(os.path.join(run_folder, "auto_optimizer_meta.json"), "w", encoding="utf-8") as stream:
+    json.dump({"selected_model": "FAKE", "labels": ["fake"], "n_observations": 2, "explanation": ["fake run"]}, stream)
+print("fake omniopt finished", args.experiment_name)
+'''
+
+
+def _load_module() -> Any:
+    loader = SourceFileLoader("auto_meta_fake_test", str(META_PATH))
+    module = loader.load_module()
+    sys.modules[loader.name] = module
+    return module
+
+
+auto = _load_module()
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _write_fake(path: Path) -> None:
+    path.write_text(FAKE_OMNIOPT, encoding="utf-8")
+    path.chmod(0o755)
+
+
+def _make_config(tmp_dir: str, fake: Path) -> Any:
+    parser = auto.auto_meta_build_parser()
+    args = parser.parse_args([
+        "--meta-run-id", "fake_meta",
+        "--output-dir", os.path.join(tmp_dir, "out"),
+        "--tools-dir", os.path.join(tmp_dir, "tools"),
+        "--omniopt-cmd", str(fake),
+        "--seeds", "1,2",
+        "--max-eval", "2",
+        "--num-random-steps", "1",
+        "--num-parallel-jobs", "1",
+        "--run-mode", "local",
+        "--parameter", "x", "range", "0", "1", "float",
+        "--run-program", "echo RESULT: %(x)",
+        "--result-name", "RESULT=min",
+    ])
+    data = {
+        "cases": [
+            {
+                "id": "case",
+                "parameters": [["x", "range", "0", "1", "float"]],
+                "run_program": "echo RESULT: %(x)",
+                "result_names": ["RESULT=min"],
+            }
+        ],
+        "settings": [
+            {"id": "default", "extra_args": []},
+            {"id": "fast", "extra_args": ["--auto_optimizer_min_observations", "1"]},
+        ],
+    }
+    return auto.auto_meta_config_from_dict(data, args)
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        fake = Path(tmp_dir) / "fake_omniopt"
+        _write_fake(fake)
+        config = _make_config(tmp_dir, fake)
+        print("[auto-meta-fake] step 1/3: running two settings across two seeds")
+        manifest = auto.auto_meta_run(config, printer=lambda line: None)
+        entries = manifest["entries"]
+        _check(len(entries) == 4, "the meta run did not execute four individual runs")
+        _check(all(entry["success"] for entry in entries), "an individual run failed")
+        _check(len({entry["setting_id"] for entry in entries}) == 2, "the settings are missing")
+        _check(len({entry["seed"] for entry in entries}) == 2, "the seeds are missing")
+        print("[auto-meta-fake] step 2/3: checking statistics and GUI files")
+        stats_path = os.path.join(config.output_dir, "meta_run_stats.json")
+        with open(stats_path, mode="r", encoding="utf-8") as stream:
+            stats = json.load(stream)
+        _check(stats["counts"]["individual_runs"] == 4, "the stats run count is wrong")
+        _check(stats["counts"]["successful_runs"] == 4, "the stats success count is wrong")
+        groups = {(group["case_id"], group["setting_id"]): group for group in stats["groups"]}
+        default = groups[("case", "default")]["results"]["RESULT"]
+        fast = groups[("case", "fast")]["results"]["RESULT"]
+        _check(default["mean"] > fast["mean"], "the better setting is not better in the statistics")
+        _check(fast["improvement"] > 0.0, "the improvement against the baseline is missing")
+        global_stats = os.path.join(config.tools_dir, auto.META_STATS_FILENAME)
+        with open(global_stats, mode="r", encoding="utf-8") as stream:
+            gui_stats = json.load(stream)
+        _check(len(gui_stats["meta_runs"]) == 1, "the GUI statistics were not written")
+        index_path = os.path.join(config.tools_dir, auto.META_INDEX_FILENAME)
+        with open(index_path, mode="r", encoding="utf-8") as stream:
+            index_rows = [json.loads(line) for line in stream if line.strip()]
+        _check(len(index_rows) == 4, "the shared index does not contain every run")
+        print("[auto-meta-fake] step 3/3: all meta run checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[auto-meta-fake] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[auto-meta-fake] ERROR: {error}. Run with Python --traceback for details.")
+        raise

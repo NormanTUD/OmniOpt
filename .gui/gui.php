@@ -4,12 +4,27 @@
         <script>
 		var partition_data = <?php include("partition_data.json"); ?>;
 		var auto_optimizer_defaults = <?php
-			$ao_defaults_path = realpath(__DIR__ . "/../.tools/auto_optimizer_defaults.json");
-			if ($ao_defaults_path && file_exists($ao_defaults_path)) {
-				echo file_get_contents($ao_defaults_path);
-			} else {
-				echo "{}";
+			$ao_tools_base = realpath(__DIR__ . "/../.tools");
+			$ao_defaults_path = $ao_tools_base ? realpath($ao_tools_base . "/auto_optimizer_defaults.json") : false;
+			$ao_defaults_text = "{}";
+			if ($ao_defaults_path && is_file($ao_defaults_path) && !is_link($ao_tools_base . "/auto_optimizer_defaults.json") && strpos($ao_defaults_path, rtrim($ao_tools_base, "/") . "/") === 0) {
+				$ao_size = filesize($ao_defaults_path);
+				if ($ao_size !== false && $ao_size <= 1024 * 1024) {
+					$ao_raw = file_get_contents($ao_defaults_path);
+					if (is_string($ao_raw)) {
+						$ao_decoded = json_decode($ao_raw, true);
+					} else {
+						$ao_decoded = null;
+					}
+					if (is_array($ao_decoded)) {
+						$ao_encoded = json_encode($ao_decoded, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+						if (is_string($ao_encoded)) {
+							$ao_defaults_text = $ao_encoded;
+						}
+					}
+				}
 			}
+			echo $ao_defaults_text;
 		?>;
 	</script>
 <?php

@@ -4,8 +4,10 @@
 
 	$tools_dir = __DIR__ . "/../.tools";
 	$meta_file = ao_safe_tools_file("meta_runs.jsonl", $tools_dir);
+	$stats_file = ao_safe_tools_file("meta_run_stats.json", $tools_dir);
 	$defaults_file = ao_safe_tools_file("auto_optimizer_defaults.json", $tools_dir);
 	$decision_file = ao_safe_tools_file("decision.csv", $tools_dir);
+	$stats = ao_read_json_file($stats_file);
 ?>
 <div class="content_box">
 	<h1>AUTO optimizer runs</h1>
@@ -22,12 +24,81 @@
 	<?php if ($decision_file): ?>
 		<p>Decision log: <code><?php echo ao_escape($decision_file); ?></code></p>
 	<?php endif; ?>
+	<h2>Meta-run statistics</h2>
+	<?php if (!is_array($stats) || !isset($stats["meta_runs"]) || !is_array($stats["meta_runs"]) || !count($stats["meta_runs"])): ?>
+		<p>No meta-run statistics exist yet. Start one with <code>./omniopt_auto_meta</code>.</p>
+	<?php else: ?>
+		<p>The table compares AUTO settings across seeds. Positive improvement is better than the baseline setting.</p>
+		<table class="display">
+			<thead>
+				<tr>
+					<th>Meta run</th>
+					<th>Case</th>
+					<th>Setting</th>
+					<th>Result</th>
+					<th>Runs</th>
+					<th>Success</th>
+					<th>Mean</th>
+					<th>Std</th>
+					<th>95% CI</th>
+					<th>Best</th>
+					<th>Improvement</th>
+					<th>Relative %</th>
+				</tr>
+			</thead>
+			<tbody>
+			<?php
+				$meta_runs = array_slice($stats["meta_runs"], -20);
+				$stats_rows = 0;
+				foreach ($meta_runs as $meta) {
+					if (!is_array($meta) || !isset($meta["groups"]) || !is_array($meta["groups"])) {
+						continue;
+					}
+					$meta_label = isset($meta["meta_run_name"]) ? $meta["meta_run_name"] : "";
+					$baseline_label = isset($meta["baseline_setting"]) ? $meta["baseline_setting"] : "";
+					foreach ($meta["groups"] as $group) {
+						if (!is_array($group) || !isset($group["results"]) || !is_array($group["results"])) {
+							continue;
+						}
+						foreach ($group["results"] as $result_name => $result_stats) {
+							if ($stats_rows >= 500) {
+								break 3;
+							}
+							$stats_rows += 1;
+							$total = isset($group["total"]) ? (int)$group["total"] : 0;
+							$success_count = isset($group["success_count"]) ? (int)$group["success_count"] : 0;
+							$success_rate = isset($group["success_rate"]) ? (float)$group["success_rate"] * 100.0 : 0.0;
+							echo "<tr>";
+							echo "<td>" . ao_escape($meta_label) . "<br><small>" . ao_escape($baseline_label !== "" ? ("baseline " . $baseline_label) : "") . "</small></td>";
+							echo "<td>" . ao_escape(isset($group["case_id"]) ? $group["case_id"] : "") . "</td>";
+							echo "<td>" . ao_escape(isset($group["setting_id"]) ? $group["setting_id"] : "") . "</td>";
+							echo "<td>" . ao_escape((string)$result_name) . " (" . ao_escape(isset($result_stats["mode"]) ? $result_stats["mode"] : "") . ")</td>";
+							echo "<td>" . ao_escape($success_count . "/" . $total) . "</td>";
+							echo "<td>" . ao_number($success_rate, 1) . "%</td>";
+							echo "<td>" . ao_number(isset($result_stats["mean"]) ? $result_stats["mean"] : null) . "</td>";
+							echo "<td>" . ao_number(isset($result_stats["std"]) ? $result_stats["std"] : null) . "</td>";
+							echo "<td>" . ao_number(isset($result_stats["ci95"]) ? $result_stats["ci95"] : null) . "</td>";
+							echo "<td>" . ao_number(isset($result_stats["best"]) ? $result_stats["best"] : null) . "</td>";
+							echo "<td>" . ao_number(isset($result_stats["improvement"]) ? $result_stats["improvement"] : null) . "</td>";
+							echo "<td>" . ao_number(isset($result_stats["relative_improvement_pct"]) ? $result_stats["relative_improvement_pct"] : null, 2) . "%</td>";
+							echo "</tr>";
+						}
+					}
+				}
+			?>
+			</tbody>
+		</table>
+	<?php endif; ?>
 	<?php if (!$meta_file): ?>
 		<p>No AUTO meta run index exists yet. Start a run with <code>--model AUTO</code>.</p>
 	<?php else: ?>
 		<table class="display">
 			<thead>
 				<tr>
+					<th>Meta run</th>
+					<th>Case</th>
+					<th>Setting</th>
+					<th>Seed</th>
 					<th>Experiment</th>
 					<th>Run folder</th>
 					<th>Model</th>
@@ -66,6 +137,10 @@
 					$run_folder = isset($entry["run_folder"]) && is_string($entry["run_folder"]) ? $entry["run_folder"] : "";
 					$labels = isset($entry["labels"]) && is_array($entry["labels"]) ? implode(", ", $entry["labels"]) : "";
 					echo "<tr>";
+					echo "<td>" . ao_escape(isset($entry["meta_run_name"]) ? $entry["meta_run_name"] : "") . "</td>";
+					echo "<td>" . ao_escape(isset($entry["case_id"]) ? $entry["case_id"] : "") . "</td>";
+					echo "<td>" . ao_escape(isset($entry["setting_id"]) ? $entry["setting_id"] : "") . "</td>";
+					echo "<td>" . ao_escape(isset($entry["seed"]) ? (string)$entry["seed"] : "") . "</td>";
 					echo "<td>" . ao_escape(isset($entry["experiment_name"]) ? $entry["experiment_name"] : "") . "</td>";
 					echo "<td><code>" . ao_escape($run_folder) . "</code></td>";
 					echo "<td>" . ao_escape(isset($entry["selected_model"]) ? $entry["selected_model"] : "") . "</td>";

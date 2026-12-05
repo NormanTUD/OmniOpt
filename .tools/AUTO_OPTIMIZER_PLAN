@@ -59,7 +59,7 @@ Status
 [x] GUI AUTO entry
 [x] New problem/test files
 [x] New config entries
-[~] Verification and cleanup (in progress)
+[~] Verification and cleanup (non-Ax checks pass; full Ax suite needs glibc)
 
 Additional requirements (latest)
 --------------------------------
@@ -110,5 +110,24 @@ Current status update
 [~] Verification and cleanup: metrics test passes; problem suite passes on
     quick and HPC scales; runtime integration test is written. Installing the
     full test requirements into the managed venv is running in the background.
-[ ] Final .tests/main run and lint/mypy/ruff/typo fixes.
-[ ] GUI security review and security regression tests (do this at the end).
+[~] Final .tests/main run and lint/mypy/ruff/typo fixes (all non-Ax checks
+    pass; full Ax run needs a glibc host with a torch wheel).
+[x] GUI security review and security regression tests.
+
+Verification update
+-------------------
+[x] New metric/classifier/file-output checks pass.
+[x] All nine quick problem classes pass, and both HPC-scale classes pass.
+[x] Runtime integration test is committed and wired into .tests/config.yaml.
+[x] GUI security helper, static checks and optional PHP helper checks pass
+    (the dynamic PHP part is skipped when php is not installed). The GUI now
+    validates the defaults file, rejects symlink/outside paths, limits its
+    size, and re-encodes the JSON with script-safe hex flags before injection.
+[x] mypy, ruff, flake8, bandit, hidden .py typo checks, PHP/JS typo checks for
+    the touched files, and the new CLI-argument checks pass locally.
+[!] Full .tests/main cannot complete in this Alpine/musl sandbox: PyPI has no
+    musl torch wheel, so ax-platform/botorch resolve to an empty fallback and
+    the Ax-based runtime tests cannot start. This sandbox is also missing the
+    system utilities stdbuf, uuidgen and tput. requirements.txt remains the
+    single automatic install path; on a glibc HPC/CI host with those utilities
+    the same command installs normally. This must be re-run there before release.

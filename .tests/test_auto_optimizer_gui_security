@@ -58,6 +58,18 @@ def _static_checks() -> None:
     _check("fgets($handle, 16384)" in page, "the line length limit is missing")
     _check("$line_count > 5000" in page, "the line count limit is missing")
     _check("json_decode($line, true)" in page, "malformed JSON is not handled defensively")
+    gui = (GUI_DIR / "gui.php").read_text(encoding="utf-8")
+    _check("JSON_HEX_TAG" in gui, "the injected AUTO defaults are not script safe")
+    _check("echo file_get_contents(" not in gui, "the AUTO defaults are injected as raw file content")
+    _check("json_decode($ao_raw, true)" in gui, "the AUTO defaults are not validated before injection")
+    _check("ao_read_json_file($stats_file)" in page, "the meta statistics JSON is not read defensively")
+    stats_start = page.find("<h2>Meta-run statistics</h2>")
+    stats_end = page.find("<?php if (!$meta_file): ?>")
+    _check(stats_start != -1 and stats_end > stats_start, "the meta statistics table is missing")
+    stats_page = page[stats_start:stats_end]
+    _check("ao_escape($meta_label)" in stats_page, "the meta run name is not escaped")
+    _check("ao_escape((string)$result_name)" in stats_page, "the result name is not escaped")
+    _check("ao_number(" in stats_page, "the numeric meta values are not rendered safely")
 
 
 def _php_checks() -> None:
@@ -71,6 +83,10 @@ def _php_checks() -> None:
         base.mkdir()
         safe = base / "meta_runs.jsonl"
         safe.write_text('{"note":"<script>alert(1)</script>"}\n', encoding="utf-8")
+        stats_file = base / "meta_run_stats.json"
+        stats_file.write_text('{"meta_runs":[{"meta_run_name":"<script>x</script>"}],"ok":true}\n', encoding="utf-8")
+        bad_stats = base / "bad_stats.json"
+        bad_stats.write_text("{not json", encoding="utf-8")
         outside = Path(tmp_dir) / "outside.txt"
         outside.write_text("private\n", encoding="utf-8")
         link = base / "link.jsonl"
@@ -92,6 +108,9 @@ $result["absolute"] = ao_safe_tools_file($outside, $base);
 $result["symlink"] = ao_safe_tools_file("link.jsonl", $base);
 $result["oversized"] = ao_safe_tools_file("large.jsonl", $base);
 $result["escaped"] = ao_escape("<script>alert('x')</script>");
+$result["stats"] = ao_read_json_file($base . "/meta_run_stats.json");
+$result["bad_stats"] = ao_read_json_file($base . "/bad_stats.json");
+$result["number"] = ao_number(1.23456, 2);
 echo json_encode($result);
 """,
             encoding="utf-8",
@@ -110,6 +129,10 @@ echo json_encode($result);
         _check(result.get("oversized") is None, "an oversized file was not rejected")
         escaped = str(result.get("escaped", ""))
         _check("<script>" not in escaped and "&lt;script&gt;" in escaped, "script output was not escaped")
+        stats = result.get("stats")
+        _check(isinstance(stats, dict) and stats.get("ok") is True, "valid meta statistics were rejected")
+        _check(result.get("bad_stats") is None, "malformed meta statistics were accepted")
+        _check(str(result.get("number")) == "1.23", "the numeric helper did not format safely")
 
 
 def main() -> int:

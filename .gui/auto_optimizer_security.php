@@ -28,4 +28,30 @@
 		}
 		return $candidate;
 	}
+
+	function ao_read_json_file(?string $path, int $max_bytes = 8388608): ?array {
+		if ($path === null || !is_file($path)) {
+			return null;
+		}
+		$size = filesize($path);
+		if ($size === false || $size > $max_bytes) {
+			return null;
+		}
+		$raw = file_get_contents($path);
+		if (!is_string($raw)) {
+			return null;
+		}
+		$decoded = json_decode($raw, true);
+		return is_array($decoded) ? $decoded : null;
+	}
+
+	function ao_number($value, int $decimals = 3): string {
+		if (!is_int($value) && !is_float($value)) {
+			return "";
+		}
+		if (!is_finite((float)$value)) {
+			return "";
+		}
+		return ao_escape(number_format((float)$value, $decimals));
+	}
 ?>

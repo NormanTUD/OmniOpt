@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Run several OmniOpt AUTO configurations and write meta-run statistics."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+from pathlib import Path
+
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+MODULE_PATH = SCRIPT_DIR / ".auto_meta.py"
+
+
+def _load_meta_module():
+    spec = importlib.util.spec_from_file_location("omniopt_auto_meta_module", MODULE_PATH)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not load {MODULE_PATH}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def main(argv=None) -> int:
+    try:
+        module = _load_meta_module()
+    except Exception as error:
+        print(f"[auto-meta] Could not load the meta runner: {error}")
+        print("[auto-meta] Check that .auto_meta.py exists next to this script.")
+        return 4
+    return int(module.auto_meta_main(argv if argv is not None else sys.argv[1:]))
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("[auto-meta] Interrupted by user.")
+        sys.exit(130)

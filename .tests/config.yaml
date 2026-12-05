@@ -906,6 +906,24 @@ tests:
     cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_problem_suite --scale hpc --case high_dim_simulation"
     wanted_exit_code: 0
     tags: [suite:auto_optimizer, quick:never, env:slurm, env:gpu]
+  - id: auto_optimizer_meta_stats
+    class: auto_optimizer_meta
+    name: "AUTO meta-run statistics and index"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_meta_stats"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+  - id: auto_optimizer_meta_fake
+    class: auto_optimizer_meta
+    name: "AUTO meta-run orchestration with fake optimizer"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_meta_fake"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+  - id: auto_optimizer_meta_ci
+    class: auto_optimizer_meta
+    name: "AUTO meta-run with two real OmniOpt instances"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_meta_ci"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:never, env:ci]
   - id: auto_optimizer_gui_security
     class: auto_optimizer_security
     name: "AUTO GUI security checks"

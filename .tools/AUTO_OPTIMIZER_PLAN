@@ -1,0 +1,62 @@
+AUTO OPTIMIZER - LIVING PLAN AND STATUS
+=======================================
+
+Goal
+----
+OmniOpt keeps working exactly as before. With --model AUTO the optimizer
+first spends a fixed number of SOBOL jobs, then measures the search space and
+the loss landscape from all completed trials, classifies the problem, chooses
+the next algorithm for the next batch, explains every decision in the log,
+and records the measurements/decisions under .tools/.
+
+Hard constraints
+----------------
+- Do not modify or weaken any existing test.
+- Only append new tests to .tests/config.yaml.
+- Keep all existing models, flags, state files and GUI behavior working.
+- English, clear error messages.
+- Type safe (mypy --disallow-untyped-defs), ruff, flake8, no deep functions.
+
+Planned pieces
+--------------
+1. .auto_optimizer.py
+   - Read observations from result records / CSV.
+   - Measure distribution, near-zero mass, sparsity, effective dimension,
+     correlations, coverage, noise, roughness, spatial autocorrelation,
+     local minima, 2D projection, cluster count, hole/component curves.
+   - Classify problem into practical groups (cheap local, expensive HPC,
+     high dimensional, sparse high dimensional, smooth low dimensional,
+     multimodal, noisy, discrete, multi objective, LLM-like, neural-network,
+     3D simulation, high-dimensional simulation, near-zero-heavy).
+   - Rank all existing OmniOpt algorithms against the groups.
+   - Learn from this run: per-model observed performance gets a bonus.
+   - Write .tools/decision.csv and .tools/metrics.jsonl.
+   - Render a human-readable explanation for rich logs.
+2. .tools/auto_optimizer_defaults.json
+   - Editable sane defaults: model strengths, group mapping, thresholds.
+3. omniopt integration
+   - Add AUTO to SUPPORTED_MODELS.
+   - Keep fixed SOBOL phase, then rebuild the generation strategy per batch
+     only when the recommendation changes.
+   - Print explanation tables/panels and log the exact reasons.
+4. GUI
+   - Add AUTO to the model dropdown and model help text. Do not add an id:
+     entry that would break the old GUI/CLI parity test.
+5. New tests and realistic problem classes
+   - Metric/classifier unit checks.
+   - Runtime integration check with --model AUTO.
+   - Problem suite: LLM surrogate, small neural net training, 3D heat
+     simulation, high-dimensional sparse simulation, multimodal, noisy,
+     discrete, multi-objective.
+   - Local cases run quick; large/HPC cases are opt-in tags only.
+
+Status
+------
+[ ] Plan file written
+[ ] Auto optimizer module
+[ ] Defaults JSON
+[ ] omniopt integration
+[ ] GUI AUTO entry
+[ ] New problem/test files
+[ ] New config entries
+[ ] Verification and cleanup

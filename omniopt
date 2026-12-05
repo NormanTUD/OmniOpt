@@ -9410,6 +9410,8 @@ def end_program(_force: Optional[bool] = False, exit_code: Optional[int] = None)
 
     print_exit_summary()
 
+    auto_optimizer_write_manifest()
+
     force_live_share()
 
     my_exit(_exit)
@@ -13096,6 +13098,32 @@ def auto_optimizer_rebuild_generation_strategy(model: str, remaining: int) -> No
                     "Please re-run with --model BOTORCH_MODULAR and report the log."
                 )
 
+def auto_optimizer_write_manifest(decision: Any = None) -> None:
+    """Write a GUI and share friendly manifest for the current AUTO run."""
+    if not auto_optimizer_is_selected():
+        return
+    try:
+        state = AUTO_OPTIMIZER_STATE
+        chosen = decision
+        if chosen is None and state is not None:
+            chosen = state.last_decision
+        experiment_name = ""
+        try:
+            experiment_name = str(global_vars.get("experiment_name", ""))
+        except Exception:
+            experiment_name = ""
+        auto_optimizer.auto_write_run_manifest(
+            get_current_run_folder(),
+            experiment_name,
+            chosen,
+        )
+    except Exception as e:
+        print_red(
+            f"[auto] Could not write the run manifest: {e}. "
+            "The optimization itself is not affected; check that the run folder is writable."
+        )
+        print_debug(f"[auto] manifest failure: {e}\n{traceback.format_exc()}")
+
 def auto_optimizer_apply_before_generation() -> None:
     """Measure the current data and switch the model for the next batch."""
     global AUTO_OPTIMIZER_STATE, AUTO_OPTIMIZER_CURRENT_MODEL, AUTO_OPTIMIZER_LAST_OBSERVATIONS
@@ -13137,6 +13165,7 @@ def auto_optimizer_apply_before_generation() -> None:
                 f"Keeping {keep_model}; the next batch will be measured again."
             )
         state.record(decision)
+        auto_optimizer_write_manifest(decision)
         auto_optimizer_log_decision(decision)
         AUTO_OPTIMIZER_LAST_OBSERVATIONS = decision.n_observations
         if global_gs is None or decision.selected_model != AUTO_OPTIMIZER_CURRENT_MODEL:

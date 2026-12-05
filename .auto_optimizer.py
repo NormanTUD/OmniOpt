@@ -351,13 +351,13 @@ def auto_parse_observation_record(
 
 def auto_observations_from_records(
     records: Sequence[Dict[str, Any]],
-    result_names: Sequence[str] = (),
-    parameter_names: Sequence[str] = (),
+    result_names: Optional[Sequence[str]] = None,
+    parameter_names: Optional[Sequence[str]] = None,
 ) -> List[AOObservation]:
     """Parse a list of records, inferring missing column names if needed."""
     if not records:
         return []
-    param_names = list(parameter_names)
+    param_names = list(parameter_names or [])
     if not param_names:
         param_names = [
             key
@@ -366,7 +366,7 @@ def auto_observations_from_records(
             and not key.startswith("OO_Info_")
             and _ao_safe_float(records[0].get(key)) is not None
         ]
-    res_names = list(result_names) or auto_read_result_names(records, param_names)
+    res_names = list(result_names or []) or auto_read_result_names(records, param_names)
     observations: List[AOObservation] = []
     for record in records:
         parsed = auto_parse_observation_record(record, res_names, param_names)
@@ -377,8 +377,8 @@ def auto_observations_from_records(
 
 def auto_observations_from_csv(
     csv_path: str,
-    result_names: Sequence[str] = (),
-    parameter_names: Sequence[str] = (),
+    result_names: Optional[Sequence[str]] = None,
+    parameter_names: Optional[Sequence[str]] = None,
 ) -> List[AOObservation]:
     """Read observations from a results CSV file."""
     if not csv_path or not os.path.exists(csv_path):
@@ -766,6 +766,32 @@ def _ao_count_holes(mask: np.ndarray) -> int:
     return holes
 
 
+def _ao_fill_grid(grid_values: np.ndarray, valid: np.ndarray) -> np.ndarray:
+    """Fill empty grid cells from nearest known neighbours for stable shape metrics."""
+    filled = grid_values.astype(float).copy()
+    known = valid.copy()
+    if not known.any():
+        return np.zeros_like(filled)
+    fallback = float(np.max(filled[known]))
+    for _ in range(max(grid_values.shape)):
+        if known.all():
+            break
+        neighbour_sum = np.zeros_like(filled)
+        neighbour_count = np.zeros_like(filled)
+        for shift_row, shift_col in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            rolled_known = np.roll(known, (shift_row, shift_col), axis=(0, 1)).astype(float)
+            rolled_values = np.roll(filled, (shift_row, shift_col), axis=(0, 1))
+            neighbour_sum += rolled_values * rolled_known
+            neighbour_count += rolled_known
+        update = (~known) & (neighbour_count > 0)
+        if not update.any():
+            break
+        filled[update] = neighbour_sum[update] / neighbour_count[update]
+        known[update] = True
+    filled[~known] = fallback
+    return filled
+
+
 def _ao_topology_metrics(
     matrix: np.ndarray,
     values: Sequence[float],
@@ -778,10 +804,11 @@ def _ao_topology_metrics(
     array = np.asarray(values, dtype=float)
     projection = _ao_project_2d(matrix)
     grid_values, valid = _ao_grid_projection(projection, array, resolution)
+    filled = _ao_fill_grid(grid_values, valid)
     thresholds = [float(np.quantile(array, quantile)) for quantile in (0.1, 0.25, 0.5, 0.75, 0.9)]
     curve: List[Dict[str, float]] = []
     for threshold in thresholds:
-        mask = valid & (grid_values <= threshold)
+        mask = filled <= threshold
         _, components = _ao_label_components(mask)
         holes = _ao_count_holes(mask)
         curve.append(
@@ -1083,8 +1110,9 @@ def _ao_score_dimensions(
     ratio = float(metrics.get("effective_dimension_ratio", 0.0))
     high_start = max(1.0, float(thresholds.get("high_dimension_parameters", 20)))
     low_end = max(1.0, float(thresholds.get("low_dimension_parameters", 12)))
-    raw = _ao_clamp(count / (high_start * 2.5))
-    high = max(raw, _ao_clamp(ratio * 2.0))
+    count_score = _ao_clamp(count / (high_start * 2.5))
+    ratio_score = _ao_clamp((ratio - 0.5) * 2.0) * _ao_clamp(count / low_end)
+    high = max(count_score, ratio_score)
     sparse = _ao_clamp(high * (1.0 - ratio) * 1.6)
     low = _ao_clamp((1.0 - _ao_clamp(count / low_end)) * (1.0 - sparse * 0.5))
     evidence = [f"The problem has {count} parameters."]
@@ -1109,14 +1137,19 @@ def _ao_score_shape(
     minima = float(landscape.get("local_minima_ratio", 0.0))
     noise = float(landscape.get("noise_ratio", 0.0))
     holes = float(topology.get("mean_holes", 0.0))
+    components = float(topology.get("max_components", 0.0))
     plateau = float(metrics.get("progress_metrics", {}).get("plateau_length", 0.0))
     rough_cut = max(0.01, float(thresholds.get("roughness_threshold", 0.5)))
     noise_cut = max(0.01, float(thresholds.get("noise_threshold", 0.4)))
     hole_cut = max(0.1, float(thresholds.get("multimodal_holes", 3.0)))
     plateau_cut = max(1.0, float(thresholds.get("plateau_length", 5)))
     smooth = _ao_clamp((1.0 - min(1.0, roughness / rough_cut)) * max(0.0, moran) * 1.4)
-    multimodal = _ao_clamp(max(minima * 3.0, holes / hole_cut, roughness / rough_cut))
-    noisy = _ao_clamp(max(noise / noise_cut, float(landscape.get("duplicate_loss_gap", 0.0)) * 4.0))
+    multimodal = _ao_clamp(max(minima * 3.0, holes / hole_cut, roughness / rough_cut, components / (hole_cut * 4.0)))
+    noisy = _ao_clamp(max(
+        noise / noise_cut,
+        (roughness / max(0.01, rough_cut * 1.5)),
+        float(landscape.get("duplicate_loss_gap", 0.0)) * 4.0,
+    ))
     stagnation = _ao_clamp(plateau / plateau_cut)
     evidence: List[str] = []
     if multimodal >= 0.5:
@@ -1686,6 +1719,73 @@ def auto_write_metrics(decision: AODecision, tools_dir: Optional[str] = None) ->
     except OSError as error:
         raise RuntimeError(f"Could not write auto optimizer metrics file: {error}") from error
     return path
+
+
+def auto_build_run_manifest(
+    decision: Optional[AODecision],
+    run_folder: str,
+    experiment_name: str,
+) -> Dict[str, Any]:
+    """Build a GUI and share friendly manifest for one AUTO run."""
+    manifest: Dict[str, Any] = {
+        "version": AO_VERSION,
+        "kind": "omniopt_auto_optimizer_run",
+        "experiment_name": experiment_name,
+        "run_folder": run_folder,
+        "decision_file": os.path.join(auto_get_tools_dir(), AO_DECISION_FILENAME),
+        "metrics_file": os.path.join(auto_get_tools_dir(), AO_METRICS_FILENAME),
+        "selected_model": "",
+        "top_group": "",
+        "labels": [],
+        "n_observations": 0,
+        "site_signature": "",
+        "explanation": ["AUTO has not recorded a decision for this run yet."],
+    }
+    if decision is None:
+        return manifest
+    manifest.update(
+        {
+            "selected_model": decision.selected_model,
+            "previous_model": decision.previous_model,
+            "top_group": decision.top_group,
+            "labels": decision.labels,
+            "n_observations": decision.n_observations,
+            "site_signature": decision.site_signature,
+            "measurement_site": decision.measurement_site,
+            "groups": decision.groups,
+            "recommendations": decision.recommendations[:5],
+            "explanation": decision.explanation,
+            "batch_index": decision.batch_index,
+            "timestamp": decision.timestamp,
+        }
+    )
+    return manifest
+
+
+def auto_write_run_manifest(
+    run_folder: str,
+    experiment_name: str,
+    decision: Optional[AODecision],
+    tools_dir: Optional[str] = None,
+) -> str:
+    """Write the per-run manifest and append it to the meta-run index."""
+    if not run_folder:
+        return ""
+    try:
+        os.makedirs(run_folder, exist_ok=True)
+        manifest = auto_build_run_manifest(decision, run_folder, experiment_name)
+        run_path = os.path.join(run_folder, "auto_optimizer_meta.json")
+        with open(run_path, mode="w", encoding="utf-8") as handle:
+            json.dump(_ao_replace_nan(manifest), handle, indent=2, sort_keys=True)
+            handle.write("\n")
+        directory = auto_get_tools_dir(tools_dir)
+        os.makedirs(directory, exist_ok=True)
+        index_path = os.path.join(directory, "meta_runs.jsonl")
+        with open(index_path, mode="a", encoding="utf-8") as handle:
+            handle.write(json.dumps(_ao_replace_nan(manifest), sort_keys=True) + "\n")
+        return run_path
+    except OSError as error:
+        raise RuntimeError(f"Could not write the AUTO run manifest: {error}") from error
 
 
 def auto_summarize_metric_groups(metrics: Dict[str, Any]) -> List[str]:

@@ -54,6 +54,16 @@
       "time": "01:00:00",
       "worker_timeout": 3600
     },
+    "large": {
+      "max_eval": 48,
+      "num_random_steps": 5,
+      "inner_max_eval": 30,
+      "inner_random_steps": 5,
+      "num_parallel_jobs": 4,
+      "mem_gb": 24,
+      "time": "01:30:00",
+      "worker_timeout": 5400
+    },
     "hpc": {
       "max_eval": 64,
       "num_random_steps": 6,
@@ -1181,6 +1191,94 @@
           "title": "Compressed model summary",
           "kind": "model_summary",
           "text": "Precision: fp16/bf16/fp32/fp64\nPruning: 0..0.95\nDistillation: 0..1\nLayers: 1..64"
+        }
+      ]
+    },
+    "yolo_detection": {
+      "title": "YOLO object detection",
+      "family": "yolo_detection",
+      "auto_groups": [
+        "neural_network_training",
+        "expensive_hpc"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family yolo_detection --size %(size) --learning_rate %(learning_rate) --epochs %(epochs) --batch_size %(batch_size) --imgsz %(imgsz) --weight_decay %(weight_decay) --mosaic %(mosaic)",
+      "parameters": [
+        [
+          "learning_rate",
+          "range",
+          "0.00001",
+          "0.1",
+          "float",
+          "true"
+        ],
+        [
+          "epochs",
+          "range",
+          "1",
+          "50",
+          "int"
+        ],
+        [
+          "batch_size",
+          "range",
+          "1",
+          "32",
+          "int"
+        ],
+        [
+          "imgsz",
+          "range",
+          "64",
+          "640",
+          "int"
+        ],
+        [
+          "weight_decay",
+          "range",
+          "0",
+          "0.01",
+          "float"
+        ],
+        [
+          "mosaic",
+          "range",
+          "0",
+          "1",
+          "float"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_yolo_shapes",
+        "downloaded": false
+      },
+      "real_datasets": [
+        "synthetic license-free shapes (default)",
+        "optional Ultralytics YOLO on the same synthetic dataset"
+      ],
+      "formula": "\\begin{aligned}\\min_{\\eta,E,B,S,\\lambda,M}\\;&\\mathcal{L}_{\\mathrm{YOLO}}(\\eta,E,B,S,\\lambda,M)\\\\\\text{data: }&\\text{license-free synthetic 320x320 images with YOLO boxes}\\\\\\text{model: }&\\text{YOLO detector with CSP backbone, PAN neck and detect head}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Training sample with YOLO boxes",
+          "kind": "image",
+          "url": "imgs/meta_example_yolo_detection.svg"
+        },
+        {
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "License-free synthetic shapes generated locally. No external image download is required. Larger sizes can train a real Ultralytics YOLO detector when the optional package and a GPU are available."
+        },
+        {
+          "title": "Model summary",
+          "kind": "model_summary",
+          "text": "YOLO detector\nInput: 320x320 RGB\nBackbone: CSPDarknet\nNeck: PAN-FPN\nHead: anchor-free detect\nClasses: circle / square / triangle\nLearning rate: configurable\nEpochs: configurable\nBatch size: configurable\nImage size: configurable\nWeight decay: configurable\nMosaic: configurable"
         }
       ]
     }

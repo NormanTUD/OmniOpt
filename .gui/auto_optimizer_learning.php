@@ -30,11 +30,21 @@
 			if (isset($catalog_group["parameters"]) && is_array($catalog_group["parameters"])) {
 				$parameter_count = count($catalog_group["parameters"]);
 			}
+			$catalog_parameters = isset($catalog_group["parameters"]) ? ao_l_parameters_from_catalog($catalog_group["parameters"]) : array();
 			if ($parameter_count !== null && (!isset($case_to_enrich["parameter_features"]["n_parameters"]))) {
 				if (!isset($case_to_enrich["parameter_features"]) || !is_array($case_to_enrich["parameter_features"])) {
 					$case_to_enrich["parameter_features"] = array();
 				}
 				$case_to_enrich["parameter_features"]["n_parameters"] = $parameter_count;
+			}
+			if (count($catalog_parameters) && (!isset($case_to_enrich["parameter_features"]["parameters"]) || !is_array($case_to_enrich["parameter_features"]["parameters"]) || !count($case_to_enrich["parameter_features"]["parameters"]))) {
+				$case_to_enrich["parameter_features"]["parameters"] = $catalog_parameters;
+				$kinds = array();
+				foreach ($catalog_parameters as $catalog_parameter) {
+					$kind = isset($catalog_parameter["kind"]) ? (string)$catalog_parameter["kind"] : "unknown";
+					$kinds[$kind] = isset($kinds[$kind]) ? $kinds[$kind] + 1 : 1;
+				}
+				$case_to_enrich["parameter_features"]["kinds"] = $kinds;
 			}
 			if ($parameter_count !== null && (!isset($case_to_enrich["difficulty"]) || trim((string)$case_to_enrich["difficulty"]) === "")) {
 				if ($parameter_count <= 3) {
@@ -252,6 +262,284 @@
 			echo "</figure>";
 		}
 	}
+
+	function ao_l_parameters_from_catalog($rows): array {
+		$parameters = array();
+		if (!is_array($rows)) {
+			return $parameters;
+		}
+		foreach ($rows as $tokens) {
+			if (!is_array($tokens) || !count($tokens)) {
+				continue;
+			}
+			$name = (string)$tokens[0];
+			$kind = isset($tokens[1]) ? strtolower((string)$tokens[1]) : "unknown";
+			$parameter = array("name" => $name, "kind" => $kind);
+			if ($kind === "range" && count($tokens) >= 4) {
+				$parameter["lower"] = (float)$tokens[2];
+				$parameter["upper"] = (float)$tokens[3];
+				$parameter["value_type"] = isset($tokens[4]) ? strtolower((string)$tokens[4]) : "float";
+				if (isset($tokens[5])) {
+					$parameter["log_scale"] = strtolower((string)$tokens[5]) === "true";
+				}
+			} elseif ($kind === "choice") {
+				$parameter["values"] = array_map("strval", array_slice($tokens, 2));
+				$parameter["value_count"] = count($parameter["values"]);
+			}
+			$parameters[] = $parameter;
+		}
+		return $parameters;
+	}
+
+	function ao_l_param_number($value): string {
+		if (!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric($value))) {
+			return "—";
+		}
+		$number = (float)$value;
+		if (!is_finite($number)) {
+			return "—";
+		}
+		$absolute = abs($number);
+		if (($absolute > 0.0 && $absolute < 0.001) || $absolute >= 10000.0) {
+			return sprintf("%.3g", $number);
+		}
+		$text = number_format($number, 5, ".", "");
+		$text = rtrim(rtrim($text, "0"), ".");
+		return $text === "" || $text === "-0" ? "0" : $text;
+	}
+
+	function ao_l_param_bounds_text(array $param): string {
+		$kind = isset($param["kind"]) ? strtolower((string)$param["kind"]) : "unknown";
+		if ($kind === "range") {
+			$left = isset($param["lower"]) ? ao_l_param_number($param["lower"]) : "?";
+			$right = isset($param["upper"]) ? ao_l_param_number($param["upper"]) : "?";
+			$type = isset($param["value_type"]) ? (string)$param["value_type"] : "float";
+			return $left . " … " . $right . " (" . $type . ")";
+		}
+		if ($kind === "choice") {
+			$values = isset($param["values"]) && is_array($param["values"]) ? $param["values"] : array();
+			if (count($values)) {
+				return implode(" | ", array_map("strval", $values));
+			}
+			return (isset($param["value_count"]) ? (string)$param["value_count"] : "?") . " choices";
+		}
+		return isset($param["kind"]) ? (string)$param["kind"] : "unknown";
+	}
+
+	function ao_l_param_value_text($value): string {
+		if (is_int($value) || is_float($value) || (is_string($value) && is_numeric($value))) {
+			return ao_l_param_number($value);
+		}
+		return ao_l_escape((string)$value);
+	}
+
+	function ao_l_model_best_parameters(array $case, string $model): array {
+		$models = isset($case["models"]) && is_array($case["models"]) ? $case["models"] : array();
+		if (!isset($models[$model]) || !is_array($models[$model])) {
+			return array();
+		}
+		$model_data = $models[$model];
+		$runs = isset($model_data["runs"]) && is_array($model_data["runs"]) ? $model_data["runs"] : array();
+		$final = isset($model_data["final"]) && is_array($model_data["final"]) ? $model_data["final"] : array();
+		$modes = isset($case["result_behavior"]["modes"]) && is_array($case["result_behavior"]["modes"]) ? $case["result_behavior"]["modes"] : array("min");
+		$mode = isset($modes[0]) ? (string)$modes[0] : "min";
+		$best_index = -1;
+		$best_value = null;
+		foreach ($runs as $index => $run) {
+			$values = isset($final[$index]) && is_array($final[$index]) ? $final[$index] : array();
+			$value = isset($values[0]) && is_numeric($values[0]) ? (float)$values[0] : null;
+			if ($value === null) {
+				continue;
+			}
+			if ($best_value === null || ($mode === "max" ? $value > $best_value : $value < $best_value)) {
+				$best_value = $value;
+				$best_index = (int)$index;
+			}
+		}
+		if ($best_index < 0 && count($runs)) {
+			$best_index = 0;
+		}
+		if ($best_index < 0 || !isset($runs[$best_index]["best_parameters"]) || !is_array($runs[$best_index]["best_parameters"])) {
+			return array();
+		}
+		$best_parameters = $runs[$best_index]["best_parameters"];
+		if (isset($best_parameters[0]) && is_array($best_parameters[0])) {
+			return $best_parameters[0];
+		}
+		return is_array($best_parameters) ? $best_parameters : array();
+	}
+
+	function ao_l_model_layers(array $case): array {
+		$summary = "";
+		if (isset($case["examples"]) && is_array($case["examples"])) {
+			foreach ($case["examples"] as $example) {
+				if (is_array($example) && isset($example["kind"], $example["text"]) && (string)$example["kind"] === "model_summary" && trim((string)$example["text"]) !== "") {
+					$summary = (string)$example["text"];
+					break;
+				}
+			}
+		}
+		$parameters = isset($case["parameter_features"]["parameters"]) && is_array($case["parameter_features"]["parameters"]) ? $case["parameter_features"]["parameters"] : array();
+		$parameter_lookup = array();
+		foreach ($parameters as $parameter) {
+			if (is_array($parameter) && isset($parameter["name"])) {
+				$parameter_lookup[strtolower((string)$parameter["name"])] = $parameter;
+			}
+		}
+		$aliases = array(
+			"sequence length" => "seq_len",
+			"learning rate" => "learning_rate",
+			"batch size" => "batch_size",
+			"weight decay" => "weight_decay",
+			"top p" => "top_p",
+			"latent dimension" => "latent_dim",
+			"vocab size" => "vocab_size",
+			"number of layers" => "layers",
+			"hidden size" => "hidden",
+			"dropout rate" => "dropout",
+			"regularization" => "regularization"
+		);
+		$layers = array();
+		$add_layer = function (string $label, string $value) use (&$layers, $parameter_lookup, $aliases): void {
+			$haystack = strtolower($label . " " . $value);
+			$matched = array();
+			foreach ($parameter_lookup as $name => $parameter) {
+				if ($name !== "" && strpos($haystack, $name) !== false) {
+					$matched[$name] = $parameter;
+				}
+			}
+			foreach ($aliases as $alias => $name) {
+				if (strpos($haystack, $alias) !== false && isset($parameter_lookup[$name]) && !isset($matched[$name])) {
+					$matched[$name] = $parameter_lookup[$name];
+				}
+			}
+			if (!count($matched) && preg_match('/(configurable|tunable|range|choice|\.\.)/i', $value)) {
+				foreach ($parameter_lookup as $name => $parameter) {
+					if (strpos(strtolower($label), $name) !== false) {
+						$matched[$name] = $parameter;
+					}
+				}
+			}
+			$layers[] = array("label" => $label, "value" => $value, "params" => array_values($matched));
+		};
+		if ($summary !== "") {
+			foreach (preg_split('/\r?\n/', trim($summary)) as $line) {
+				$line = trim($line);
+				if ($line === "") {
+					continue;
+				}
+				if (strpos($line, "->") !== false) {
+					$prefix = "";
+					if (strpos($line, ":") !== false) {
+						list($prefix, $line) = explode(":", $line, 2);
+						$prefix = trim($prefix);
+					}
+					$parts = array_values(array_filter(array_map("trim", explode("->", $line)), function ($part) {
+						return $part !== "";
+					}));
+					$part_count = count($parts);
+					foreach ($parts as $index => $part) {
+						if (strpos($part, ":") !== false) {
+							list($label, $value) = explode(":", $part, 2);
+							$add_layer(trim($label), trim($value));
+						} else {
+							$label = $index === 0 ? "Input" : ($index === $part_count - 1 ? "Output" : "Layer " . $index);
+							$add_layer($label, $part);
+						}
+					}
+					if ($prefix !== "") {
+						array_unshift($layers, array("label" => "Model", "value" => $prefix, "params" => array()));
+					}
+				} elseif (strpos($line, ":") !== false) {
+					list($label, $value) = explode(":", $line, 2);
+					$add_layer(trim($label), trim($value));
+				} else {
+					$add_layer("Model", $line);
+				}
+			}
+		}
+		if (!count($layers)) {
+			$count = isset($case["parameter_features"]["n_parameters"]) ? (int)$case["parameter_features"]["n_parameters"] : count($parameters);
+			$layers[] = array("label" => "Input", "value" => $count . " tunable dimensions", "params" => array());
+			$layers[] = array("label" => "Model / objective", "value" => isset($case["description"]) ? (string)$case["description"] : "black-box model", "params" => array_values($parameter_lookup));
+			$layers[] = array("label" => "Output", "value" => (isset($case["result_behavior"]["n_objectives"]) ? (int)$case["result_behavior"]["n_objectives"] : 1) . " objective(s)", "params" => array());
+		}
+		return $layers;
+	}
+
+	function ao_l_render_model_structure(array $case): void {
+		$layers = ao_l_model_layers($case);
+		echo "<div class='ao_l_anatomy'>";
+		echo "<h4>Model structure</h4>";
+		echo "<div class='ao_l_layers'>";
+		foreach ($layers as $index => $layer) {
+			$has_params = isset($layer["params"]) && is_array($layer["params"]) && count($layer["params"]);
+			echo "<div class='ao_l_layer" . ($has_params ? " param" : "") . "'>";
+			echo "<span class='ao_l_layer_label'>" . ao_l_escape(isset($layer["label"]) ? $layer["label"] : "Layer") . "</span>";
+			echo "<strong class='ao_l_layer_value'>" . ao_l_escape(isset($layer["value"]) ? $layer["value"] : "") . "</strong>";
+			if ($has_params) {
+				echo "<div class='ao_l_layer_tags'>";
+				foreach ($layer["params"] as $parameter) {
+					echo "<span class='ao_l_layer_tag'>" . ao_l_escape((string)$parameter["name"]) . ": " . ao_l_escape(ao_l_param_bounds_text($parameter)) . "</span>";
+				}
+				echo "</div>";
+			}
+			echo "</div>";
+			if ($index < count($layers) - 1) {
+				echo "<span class='ao_l_layer_arrow'>→</span>";
+			}
+		}
+		echo "</div>";
+		echo "</div>";
+	}
+
+	function ao_l_render_parameter_space(array $case, array $top_models): void {
+		$parameters = isset($case["parameter_features"]["parameters"]) && is_array($case["parameter_features"]["parameters"]) ? $case["parameter_features"]["parameters"] : array();
+		if (!count($parameters)) {
+			return;
+		}
+		$models = array_slice($top_models, 0, 4);
+		echo "<div class='ao_l_anatomy'>";
+		echo "<h4>Parameter space and best observed values</h4>";
+		echo "<div class='ao_l_param_table_wrap'><table class='ao_l_table ao_l_param_table'>";
+		echo "<thead><tr><th>Parameter</th><th>Bounds / choices</th>";
+		foreach ($models as $model_row) {
+			$model = isset($model_row["model"]) ? (string)$model_row["model"] : "";
+			echo "<th>" . ao_l_escape($model) . "</th>";
+		}
+		echo "</tr></thead><tbody>";
+		foreach ($parameters as $parameter) {
+			if (!is_array($parameter)) {
+				continue;
+			}
+			$name = isset($parameter["name"]) ? (string)$parameter["name"] : "?";
+			$kind = isset($parameter["kind"]) ? strtolower((string)$parameter["kind"]) : "unknown";
+			echo "<tr><td><code>" . ao_l_escape($name) . "</code><span class='ao_l_param_kind'>" . ao_l_escape($kind) . "</span></td>";
+			echo "<td class='ao_l_param_bounds'>" . ao_l_escape(ao_l_param_bounds_text($parameter)) . "</td>";
+			foreach ($models as $model_row) {
+				$model = isset($model_row["model"]) ? (string)$model_row["model"] : "";
+				$best_parameters = ao_l_model_best_parameters($case, $model);
+				$value = array_key_exists($name, $best_parameters) ? $best_parameters[$name] : null;
+				echo "<td class='ao_l_param_cell'>";
+				if ($value === null) {
+					echo "<span class='ao_l_muted'>—</span>";
+				} elseif ($kind === "range" && is_numeric($value) && isset($parameter["lower"], $parameter["upper"]) && is_numeric($parameter["lower"]) && is_numeric($parameter["upper"])) {
+					$lower = (float)$parameter["lower"];
+					$upper = (float)$parameter["upper"];
+					$percent = $upper > $lower ? ((float)$value - $lower) / ($upper - $lower) * 100.0 : 50.0;
+					$percent = max(0.0, min(100.0, $percent));
+					echo "<span class='ao_l_param_value'>" . ao_l_param_value_text($value) . "</span>";
+					echo "<span class='ao_l_meter'><i style='left:" . number_format($percent, 2, ".", "") . "%'></i></span>";
+				} else {
+					echo "<span class='ao_l_param_value'>" . ao_l_param_value_text($value) . "</span>";
+				}
+				echo "</td>";
+			}
+			echo "</tr>";
+		}
+		echo "</tbody></table></div>";
+		echo "</div>";
+	}
 ?>
 <style>
 	.ao_l_page { max-width: 1500px; }
@@ -283,11 +571,32 @@
 	.ao_l_curve_row { display: grid; grid-template-columns: minmax(100px, 1fr) 240px; gap: 10px; align-items: center; font-size: 11px; }
 	.ao_l_spark { width: 240px; height: 50px; border-radius: 8px; background: #0f172a; padding: 3px; box-sizing: border-box; }
 	.ao_l_examples { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-	.ao_l_example { margin: 0; width: 190px; padding: 9px; border-radius: 12px; background: #f1f5f9; border: 1px solid #e2e8f0; }
-	.ao_l_example img { width: 100%; height: 108px; object-fit: cover; border-radius: 9px; background: #0f172a; }
-	.ao_l_example pre { margin: 0; max-height: 108px; overflow: auto; white-space: pre-wrap; font-size: 10px; color: #334155; }
-	.ao_l_example figcaption { margin-top: 7px; font-size: 10px; color: #64748b; }
-	.ao_l_example figcaption strong { display: block; color: #0f172a; font-size: 11px; }
+	.ao_l_example { margin: 0; width: 228px; padding: 9px; border-radius: 12px; background: #ffffff !important; border: 1px solid #cbd5e1; color: #0f172a !important; }
+	.ao_l_example img { display: block; width: 100%; height: 132px; object-fit: contain; border-radius: 9px; background: #ffffff !important; border: 1px solid #e2e8f0; box-sizing: border-box; }
+	.ao_l_example pre { margin: 0; max-height: 132px; overflow: auto; white-space: pre-wrap; font-size: 10px; line-height: 1.45; color: #0f172a !important; background: #f8fafc !important; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px; box-sizing: border-box; }
+	.ao_l_example figcaption { margin-top: 7px; font-size: 10px; color: #475569 !important; }
+	.ao_l_example figcaption strong { display: block; color: #0f172a !important; font-size: 11px; }
+	.ao_l_case_anatomy { margin-top: 16px; padding-top: 12px; border-top: 1px dashed #cbd5e1; }
+	.ao_l_case_anatomy > h3 { margin: 0 0 2px; color: #0f172a; font-size: 14px; }
+	.ao_l_anatomy { margin-top: 12px; padding: 12px; border-radius: 14px; background: #ffffff; border: 1px solid #e2e8f0; }
+	.ao_l_anatomy h4 { margin: 0 0 9px; color: #475569; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+	.ao_l_layers { display: flex; flex-wrap: wrap; gap: 7px; align-items: stretch; }
+	.ao_l_layer { flex: 1 1 125px; min-width: 115px; padding: 9px 10px; border-radius: 12px; background: #f1f5f9; border: 1px solid #cbd5e1; color: #0f172a; }
+	.ao_l_layer.param { background: #ecfeff; border-color: #67e8f9; box-shadow: inset 0 0 0 1px rgba(14, 165, 233, .08); }
+	.ao_l_layer_label { display: block; color: #64748b; font-size: 9px; letter-spacing: .09em; text-transform: uppercase; }
+	.ao_l_layer_value { display: block; margin-top: 3px; color: #0f172a; font-size: 12px; line-height: 1.35; }
+	.ao_l_layer_tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+	.ao_l_layer_tag { padding: 3px 6px; border-radius: 999px; background: #ffffff; border: 1px solid #bae6fd; color: #075985; font-size: 9px; font-weight: 700; }
+	.ao_l_layer_arrow { align-self: center; color: #64748b; font-size: 17px; }
+	.ao_l_param_table_wrap { overflow-x: auto; }
+	.ao_l_param_table { margin-top: 0; min-width: 520px; }
+	.ao_l_param_table th, .ao_l_param_table td { padding: 7px 8px; vertical-align: middle; }
+	.ao_l_param_kind { display: block; margin-top: 2px; color: #64748b; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
+	.ao_l_param_bounds { color: #475569; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; white-space: nowrap; }
+	.ao_l_param_cell { min-width: 92px; }
+	.ao_l_param_value { display: block; color: #0f172a; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 700; }
+	.ao_l_meter { position: relative; display: block; height: 7px; margin-top: 4px; border-radius: 999px; background: linear-gradient(90deg, #e2e8f0, #cbd5e1); }
+	.ao_l_meter i { position: absolute; top: -2px; width: 3px; height: 11px; border-radius: 2px; background: #0ea5e9; box-shadow: 0 0 0 1px #ffffff; transform: translateX(-50%); }
 	.ao_l_table { width: 100%; border-collapse: collapse; margin-top: 10px; }
 	.ao_l_table th { text-align: left; color: #64748b; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; border-bottom: 1px solid #cbd5e1; padding: 8px; }
 	.ao_l_table td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; color: #1e293b; font-size: 12px; }
@@ -445,6 +754,14 @@
 						</div>
 					<?php endforeach; ?>
 				</div>
+				<?php $anatomy_shown = 0; foreach ($cases as $case_for_anatomy): ?>
+					<?php if ($anatomy_shown >= 2) { break; } $anatomy_shown += 1; ?>
+					<div class="ao_l_case_anatomy">
+						<h3><?php echo ao_l_escape(isset($case_for_anatomy["case_id"]) ? $case_for_anatomy["case_id"] : "Case"); ?></h3>
+						<?php ao_l_render_model_structure($case_for_anatomy); ?>
+						<?php ao_l_render_parameter_space($case_for_anatomy, $top_models); ?>
+					</div>
+				<?php endforeach; ?>
 				<?php $spark_models = array_slice($top_models, 0, 3); $spark_case = count($cases) ? $cases[0] : null; ?>
 				<?php if ($spark_case !== null && count($spark_models)): ?>
 					<div class="ao_l_curves">

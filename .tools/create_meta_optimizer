@@ -157,7 +157,7 @@ def _safe_numbers(catalog: Dict[str, Any], size_name: str, hardware: Dict[str, A
             "The selected size asks for more memory than the safe share of this machine. "
             f"Using {safe_mem} GB instead of {requested_mem} GB."
         )
-    if size_name in ("medium", "hpc") and mode != "slurm":
+    if size_name in ("medium", "large", "hpc") and mode != "slurm":
         warnings.append(
             "A medium or HPC sized multi-run is usually better on Slurm. "
             "The local run will still work, but it may be slow."
@@ -166,7 +166,7 @@ def _safe_numbers(catalog: Dict[str, Any], size_name: str, hardware: Dict[str, A
         warnings.append(
             "No sbatch was found. The HPC size is a budget suggestion and will run locally only if you force it."
         )
-    if size_name in ("medium", "hpc") and not hardware["gpus"]:
+    if size_name in ("medium", "large", "hpc") and not hardware["gpus"]:
         warnings.append(
             "No GPU was detected. The selected size will use CPU only and can take much longer."
         )
@@ -235,6 +235,7 @@ def _auto_training_config(
     args: argparse.Namespace,
     catalog: Dict[str, Any],
     problems: Sequence[str],
+    size: str,
     numbers: Dict[str, int],
     mode: str,
     seeds: Sequence[int],
@@ -257,7 +258,7 @@ def _auto_training_config(
             "--worker_timeout", str(numbers["worker_timeout"]),
             "--no_sleep",
         ],
-        "cases": _cases(catalog, problems, args.size),
+        "cases": _cases(catalog, problems, size),
         "settings": _benchmark_settings(models),
     }
 
@@ -313,13 +314,62 @@ def _catalog_summary(catalog: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _requested_sizes(args: argparse.Namespace, catalog: Dict[str, Any]) -> List[str]:
+    known = [str(name) for name in catalog["sizes"]]
+    explicit: List[str] = []
+    if args.size is not None:
+        for part in str(args.size).split(","):
+            name = part.strip()
+            if name and name not in explicit:
+                explicit.append(name)
+    flag_sizes = [
+        name for name in known
+        if bool(getattr(args, f"size_{name}", False))
+    ]
+    if explicit and flag_sizes:
+        raise ValueError("Use either --size or the --tiny/--small/--medium/--large/--hpc flags, not both.")
+    if getattr(args, "all_sizes", False) and (explicit or flag_sizes):
+        raise ValueError("--all cannot be combined with --size or individual size flags.")
+    if getattr(args, "all_sizes", False):
+        selected = [name for name in known if name != "hpc"]
+    elif explicit:
+        selected = explicit
+    elif flag_sizes:
+        selected = flag_sizes
+    else:
+        selected = [str(catalog["defaults"]["size"])]
+    unknown = [name for name in selected if name not in known]
+    if unknown:
+        raise ValueError(f"Unknown size(s): {', '.join(unknown)}. Choose from: {', '.join(known)}.")
+    selected = [name for name in known if name in selected]
+    if "hpc" in selected and not (getattr(args, "size_hpc", False) or (args.size is not None and "hpc" in explicit)):
+        raise ValueError("The hpc size is only enabled with --hpc or --size hpc.")
+    return selected
+
+
+def _bundle_run_script(sizes: Sequence[str]) -> str:
+    lines = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
+    ]
+    for size in sizes:
+        lines.append(f'echo "=== {size} ==="')
+        lines.append(f'"$SCRIPT_DIR/{size}/run.sh"')
+    lines.append("")
+    return "\n".join(lines)
+
+
 def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     catalog = _read_json(CATALOG)
     defaults = catalog["defaults"]
     parser = argparse.ArgumentParser(description="Create a safe multi-run configuration.")
     parser.add_argument("--name", default="meta_optimizer", help="Name of the generated experiment.")
     parser.add_argument("--problems", action="append", default=None, help="Problem group or comma separated groups.")
-    parser.add_argument("--size", choices=list(catalog["sizes"]), default=defaults["size"], help="Problem size preset.")
+    parser.add_argument("--size", default=None, help="Problem size preset or comma separated presets, e.g. tiny,small,medium,large. The hpc preset requires --hpc or --size hpc.")
+    parser.add_argument("--all", dest="all_sizes", action="store_true", help="Use tiny, small, medium and large. Excludes the really large hpc preset.")
+    for size_name in catalog["sizes"]:
+        parser.add_argument(f"--{size_name}", dest=f"size_{size_name}", action="store_true", help=f"Use the {size_name} size preset.")
     parser.add_argument("--output-dir", default=None, help="Output folder. Default: runs/meta_optimizer/<name>.")
     parser.add_argument("--seeds", action="append", default=None, help="Explicit seed or comma separated seeds, repeat for many seeds.")
     parser.add_argument("--seed-count", type=int, default=None, help="How many PRNG seeds to generate when --seeds is omitted. Default: catalog seed_count.")
@@ -355,6 +405,56 @@ def _resolve_mode(args: argparse.Namespace, slurm: Dict[str, Any]) -> str:
     return str(args.run_mode)
 
 
+def _size_plan(
+    args: argparse.Namespace,
+    catalog: Dict[str, Any],
+    problems: Sequence[str],
+    size: str,
+    mode: str,
+    hardware: Dict[str, Any],
+    seeds: Sequence[int],
+    models: Sequence[str],
+    created_at: str,
+    multi: bool = False,
+) -> Dict[str, Any]:
+    numbers, warnings = _safe_numbers(catalog, size, hardware, mode)
+    if args.num_parallel_jobs is not None:
+        numbers["num_parallel_jobs"] = max(1, int(args.num_parallel_jobs))
+        if numbers["num_parallel_jobs"] > hardware["cpu_count"]:
+            warnings.append("You requested more parallel jobs than CPUs. The machine can become unresponsive.")
+    if args.max_eval is not None:
+        numbers["max_eval"] = max(1, int(args.max_eval))
+    if args.num_random_steps is not None:
+        numbers["num_random_steps"] = max(1, int(args.num_random_steps))
+    auto_training = _auto_training_config(args, catalog, problems, size, numbers, mode, seeds, models)
+    config = {
+        "version": 1,
+        "kind": "omniopt_multi_run_config",
+        "name": f"{args.name}_{size}" if multi else args.name,
+        "created_at": created_at,
+        "catalog": ".tools/meta_optimizer_catalog.json",
+        "size": size,
+        "run_mode": mode,
+        "problems": {name: copy.deepcopy(catalog["problem_groups"][name]) for name in problems},
+        "meta_parameters": copy.deepcopy(catalog["meta_parameters"]),
+        "budget": numbers,
+        "seeds": seeds,
+        "seed_count": len(seeds),
+        "seed_source": "explicit" if _parse_seeds(args.seeds) else ("prng_reproducible" if args.seed_prng is not None else "prng_os_entropy"),
+        "seed_prng": args.seed_prng,
+        "training_models": models,
+        "hardware": hardware,
+        "warnings": warnings,
+    }
+    return {
+        "size": size,
+        "config": config,
+        "auto_training": auto_training,
+        "numbers": numbers,
+        "warnings": warnings,
+    }
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     catalog = _read_json(CATALOG)
     args = _parse_args(argv)
@@ -378,15 +478,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "slurm": _slurm_info(),
     }
     mode = _resolve_mode(args, hardware["slurm"])
-    numbers, warnings = _safe_numbers(catalog, args.size, hardware, mode)
-    if args.num_parallel_jobs is not None:
-        numbers["num_parallel_jobs"] = max(1, int(args.num_parallel_jobs))
-        if numbers["num_parallel_jobs"] > hardware["cpu_count"]:
-            warnings.append("You requested more parallel jobs than CPUs. The machine can become unresponsive.")
-    if args.max_eval is not None:
-        numbers["max_eval"] = max(1, int(args.max_eval))
-    if args.num_random_steps is not None:
-        numbers["num_random_steps"] = max(1, int(args.num_random_steps))
+    sizes = _requested_sizes(args, catalog)
     seeds = _resolve_seeds(args, catalog["defaults"])
     models = _training_models()
     output_dir = Path(args.output_dir) if args.output_dir else REPO_ROOT / "runs" / "meta_optimizer" / args.name
@@ -394,55 +486,78 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(f"Output folder already exists: {output_dir}", file=sys.stderr)
         print("Use --force to overwrite it.", file=sys.stderr)
         return 3
-    auto_training = _auto_training_config(args, catalog, problems, numbers, mode, seeds, models)
-    config = {
-        "version": 1,
-        "kind": "omniopt_multi_run_config",
-        "name": args.name,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "catalog": ".tools/meta_optimizer_catalog.json",
-        "size": args.size,
-        "run_mode": mode,
-        "problems": {name: copy.deepcopy(catalog["problem_groups"][name]) for name in problems},
-        "meta_parameters": copy.deepcopy(catalog["meta_parameters"]),
-        "budget": numbers,
-        "seeds": seeds,
-        "seed_count": len(seeds),
-        "seed_source": "explicit" if _parse_seeds(args.seeds) else ("prng_reproducible" if args.seed_prng is not None else "prng_os_entropy"),
-        "seed_prng": args.seed_prng,
-        "training_models": models,
-        "hardware": hardware,
-        "warnings": warnings,
-    }
+    created_at = datetime.now(timezone.utc).isoformat()
+    multi = len(sizes) > 1
+    plans = [
+        _size_plan(args, catalog, problems, size, mode, hardware, seeds, models, created_at, multi)
+        for size in sizes
+    ]
     if args.dry_run or args.json:
-        print(json.dumps({"config": config, "auto_training": auto_training}, indent=2, sort_keys=True))
+        if multi:
+            print(json.dumps({
+                "bundle": {"name": args.name, "sizes": sizes, "run_mode": mode},
+                "plans": {
+                    plan["size"]: {
+                        "config": plan["config"],
+                        "auto_training": plan["auto_training"],
+                    }
+                    for plan in plans
+                },
+            }, indent=2, sort_keys=True))
+        else:
+            plan = plans[0]
+            print(json.dumps({"config": plan["config"], "auto_training": plan["auto_training"]}, indent=2, sort_keys=True))
         return 0
-    for warning in warnings:
+    all_warnings: List[str] = []
+    for plan in plans:
+        for warning in plan["warnings"]:
+            if warning not in all_warnings:
+                all_warnings.append(warning)
+    for warning in all_warnings:
         print(f"WARNING: {warning}", file=sys.stderr)
     output_dir.mkdir(parents=True, exist_ok=True)
-    _write_json(output_dir / "meta_optimizer_config.json", config)
-    _write_json(output_dir / "auto_training_meta.json", auto_training)
-    manifest = {
-        "version": 1,
-        "kind": "omniopt_multi_run_manifest",
-        "name": args.name,
-        "created_at": config["created_at"],
-        "generated_files": [
-            "meta_optimizer_config.json",
-            "auto_training_meta.json",
-            "run.sh",
-            "manifest.json",
-        ],
-        "problems": problems,
-        "size": args.size,
-        "run_mode": mode,
-        "warnings": warnings,
-    }
-    _write_json(output_dir / "manifest.json", manifest)
-    _write_text(output_dir / "run.sh", _run_script(args, numbers, mode, warnings, seeds), mode=0o755)
+    for plan in plans:
+        size = plan["size"]
+        target_dir = output_dir / size if multi else output_dir
+        target_dir.mkdir(parents=True, exist_ok=True)
+        config = plan["config"]
+        _write_json(target_dir / "meta_optimizer_config.json", config)
+        _write_json(target_dir / "auto_training_meta.json", plan["auto_training"])
+        manifest = {
+            "version": 1,
+            "kind": "omniopt_multi_run_manifest",
+            "name": config["name"],
+            "created_at": created_at,
+            "generated_files": [
+                "meta_optimizer_config.json",
+                "auto_training_meta.json",
+                "run.sh",
+                "manifest.json",
+            ],
+            "problems": problems,
+            "size": size,
+            "run_mode": mode,
+            "warnings": plan["warnings"],
+        }
+        _write_json(target_dir / "manifest.json", manifest)
+        _write_text(target_dir / "run.sh", _run_script(args, plan["numbers"], mode, plan["warnings"], seeds), mode=0o755)
+    if multi:
+        bundle_manifest = {
+            "version": 1,
+            "kind": "omniopt_multi_size_bundle",
+            "name": args.name,
+            "created_at": created_at,
+            "sizes": sizes,
+            "run_mode": mode,
+            "problems": problems,
+            "generated_files": [f"{size}/run.sh" for size in sizes],
+            "warnings": all_warnings,
+        }
+        _write_json(output_dir / "manifest.json", bundle_manifest)
+        _write_text(output_dir / "run.sh", _bundle_run_script(sizes), mode=0o755)
     print(f"Created {output_dir}")
-    if warnings:
-        print(f"{len(warnings)} warning(s). Read manifest.json before starting a large run.", file=sys.stderr)
+    if all_warnings:
+        print(f"{len(all_warnings)} warning(s). Read manifest.json before starting a large run.", file=sys.stderr)
     if args.no_run:
         print(f"Run with: {output_dir / 'run.sh'}")
         return 0

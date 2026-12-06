@@ -619,6 +619,7 @@ def _auto_meta_stage_best(best_so_far: Sequence[float]) -> Dict[str, float]:
 def auto_meta_read_measurements(
     results_path: str,
     result_specs: Sequence[Tuple[str, str]],
+    parameter_names: Sequence[str] = (),
 ) -> Dict[str, Any]:
     """Read objective curves and convergence behavior from a results file.
 
@@ -628,22 +629,23 @@ def auto_meta_read_measurements(
     other black-box output.
     """
     if not os.path.exists(results_path):
-        return {"n_observations": 0, "completed": 0, "failed": 0, "results": [], "stages": {}}
+        return {"n_observations": 0, "completed": 0, "failed": 0, "results": [], "stages": {}, "parameter_names": list(parameter_names)}
     rows: List[Dict[str, str]] = []
     try:
         with open(results_path, mode="r", encoding="utf-8", newline="") as stream:
             rows = list(csv.DictReader(stream))
     except OSError:
-        return {"n_observations": 0, "completed": 0, "failed": 0, "results": [], "stages": {}}
+        return {"n_observations": 0, "completed": 0, "failed": 0, "results": [], "stages": {}, "parameter_names": list(parameter_names)}
     if not rows:
-        return {"n_observations": 0, "completed": 0, "failed": 0, "results": [], "stages": {}}
+        return {"n_observations": 0, "completed": 0, "failed": 0, "results": [], "stages": {}, "parameter_names": list(parameter_names)}
     fieldnames = set(rows[0].keys())
     available = [(name, mode) for name, mode in result_specs if name in fieldnames]
     completed_rows = [row for row in rows if _auto_meta_is_completed(row)]
     results: List[Dict[str, Any]] = []
     stage_accumulator: Dict[str, Dict[str, List[float]]] = {label: {} for label, _ in META_STAGE_BUCKETS}
+    parameter_names = [str(name) for name in parameter_names if str(name) in fieldnames]
     for name, mode in available:
-        values: List[float] = []
+        value_rows: List[Tuple[float, Dict[str, str]]] = []
         for row in completed_rows:
             raw = str(row.get(name, "")).strip()
             if not raw:
@@ -653,11 +655,24 @@ def auto_meta_read_measurements(
             except ValueError:
                 continue
             if math.isfinite(value):
-                values.append(value)
-        if not values:
+                value_rows.append((value, row))
+        if not value_rows:
             continue
+        values = [value for value, _row in value_rows]
         best_so_far = _auto_meta_best_so_far(values, mode)
         shape = _auto_meta_distribution(values)
+        best_row = min(value_rows, key=lambda item: item[0])[1] if mode == "min" else max(value_rows, key=lambda item: item[0])[1]
+        best_parameters: Dict[str, Any] = {}
+        for parameter_name in parameter_names:
+            raw = str(best_row.get(parameter_name, "")).strip()
+            if raw == "":
+                continue
+            try:
+                number = float(raw)
+            except ValueError:
+                best_parameters[parameter_name] = raw
+            else:
+                best_parameters[parameter_name] = number if math.isfinite(number) else raw
         entry = {
             "mode": mode,
             "values": values,
@@ -668,6 +683,7 @@ def auto_meta_read_measurements(
             "improvement": abs(values[0] - best_so_far[-1]),
             "shape": shape,
             "stages": _auto_meta_stage_best(best_so_far),
+            "best_parameters": best_parameters,
         }
         results.append(entry)
         for label, value in entry["stages"].items():
@@ -687,6 +703,7 @@ def auto_meta_read_measurements(
         "failed": len(rows) - len(completed_rows),
         "results": results,
         "stages": stage_means,
+        "parameter_names": parameter_names,
     }
 
 
@@ -722,6 +739,7 @@ def auto_meta_parameter_features(case: MetaCase) -> Dict[str, Any]:
         elif kind == "choice":
             choice_count += 1
             parameter["value_count"] = max(0, len(tokens) - 2)
+            parameter["values"] = [str(value) for value in tokens[2:]]
         parameters.append(parameter)
     return {
         "n_parameters": len(case.parameters),
@@ -1241,7 +1259,11 @@ def auto_meta_build_learning(
             "run_folder": entry.get("run_folder", ""),
             "runtime_seconds": entry.get("runtime_seconds"),
             "success": bool(entry.get("success")),
+            "best_parameters": [result.get("best_parameters", {}) for result in series],
         })
+        model_summary.setdefault("best_parameters", []).append(
+            [result.get("best_parameters", {}) for result in series]
+        )
         model_summary["final"].append([result.get("final_best") for result in series])
         model_summary["auc"].append([result.get("auc") for result in series])
         model_summary["curves"].append([
@@ -1419,8 +1441,13 @@ def auto_meta_record_real_run(
             "real_run_group_model_scores": {},
         }
     results_path = os.path.join(run_folder, META_RESULTS_FILENAME)
-    measurements = auto_meta_read_measurements(results_path, result_specs)
     features = dict(parameter_features or {})
+    parameter_names = [
+        str(parameter.get("name"))
+        for parameter in features.get("parameters", [])
+        if isinstance(parameter, dict) and parameter.get("name")
+    ]
+    measurements = auto_meta_read_measurements(results_path, result_specs, parameter_names)
     runtime_metrics = metrics.get("runtime_metrics", {}) if isinstance(metrics, dict) else {}
     average_runtime = float(runtime_metrics.get("median_run_time", 0.0) or 0.0)
     difficulty = auto_meta_difficulty(features, average_runtime)
@@ -1699,7 +1726,11 @@ def auto_meta_run(
                     results_path,
                     case.result_specs,
                 ) if run_folder else {}
-                measurements = auto_meta_read_measurements(results_path, case.result_specs) if run_folder else {}
+                measurements = auto_meta_read_measurements(
+                    results_path,
+                    case.result_specs,
+                    [str(parameter[0]) for parameter in case.parameters if parameter],
+                ) if run_folder else {}
                 parameter_features = auto_meta_parameter_features(case)
                 result_behavior = auto_meta_result_behavior(measurements)
                 success = return_code == 0 and bool(best_values)

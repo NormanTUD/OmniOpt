@@ -11,12 +11,13 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 from typing import Any, Callable, Dict, Sequence, Tuple
 
 import numpy as np
 
-SIZES = ("tiny", "small", "medium", "hpc")
+SIZES = ("tiny", "small", "medium", "large", "hpc")
 
 
 def _float(name: str, default: float, low: float, high: float, log: bool = False) -> Dict[str, Any]:
@@ -188,6 +189,19 @@ def _families() -> Dict[str, Dict[str, Any]]:
             ],
             "evaluate": _eval_model_summary,
         },
+        "yolo_detection": {
+            "title": "YOLO object detection",
+            "auto_groups": ["neural_network_training", "expensive_hpc"],
+            "parameters": [
+                _float("learning_rate", 0.001, 0.00001, 0.1, True),
+                _int("epochs", 10, 1, 50),
+                _int("batch_size", 8, 1, 32),
+                _int("imgsz", 320, 64, 640),
+                _float("weight_decay", 0.0, 0.0, 0.01),
+                _float("mosaic", 0.5, 0.0, 1.0),
+            ],
+            "evaluate": _eval_yolo_detection,
+        },
     }
 
 
@@ -198,6 +212,8 @@ def _scale(size: str) -> Dict[str, int]:
         return {"rows": 128, "epochs": 20, "steps": 8, "resolution": 6, "samples": 96}
     if size == "medium":
         return {"rows": 512, "epochs": 50, "steps": 16, "resolution": 10, "samples": 256}
+    if size == "large":
+        return {"rows": 1024, "epochs": 75, "steps": 24, "resolution": 13, "samples": 384}
     return {"rows": 2048, "epochs": 100, "steps": 32, "resolution": 16, "samples": 512}
 
 
@@ -477,6 +493,157 @@ def _parse_overrides(specs: Sequence[Dict[str, Any]], tokens: Sequence[str]) -> 
     return values
 
 
+def _yolo_surrogate_loss(params: Dict[str, Any]) -> float:
+    learning_rate = max(1e-8, float(params["learning_rate"]))
+    epochs = max(1.0, float(params["epochs"]))
+    batch_size = max(1.0, float(params["batch_size"]))
+    image_size = max(64.0, float(params["imgsz"]))
+    weight_decay = max(0.0, float(params["weight_decay"]))
+    mosaic = max(0.0, min(1.0, float(params["mosaic"])))
+    lr_gap = math.log10(learning_rate) - math.log10(0.003)
+    batch_gap = (batch_size - 8.0) / 8.0
+    image_gap = (image_size - 320.0) / 320.0
+    loss = (
+        1.15
+        + 0.12 * lr_gap ** 2
+        + 0.75 / epochs
+        + 0.025 * batch_gap ** 2
+        + 0.09 * image_gap ** 2
+        + 0.45 * weight_decay
+        + 0.05 * (mosaic - 0.55) ** 2
+    )
+    return float(max(0.0, loss))
+
+
+def _yolo_cache_root() -> str:
+    root = os.environ.get("OMNIOPT_YOLO_CACHE")
+    if root:
+        return root
+    return os.path.join(os.path.expanduser("~"), ".cache", "omniopt_yolo")
+
+
+def _yolo_dataset(size: str, seed: int) -> str:
+    from PIL import Image, ImageDraw
+
+    dataset_dir = os.path.join(_yolo_cache_root(), f"shapes_{size}_{seed}")
+    train_images = os.path.join(dataset_dir, "images", "train")
+    train_labels = os.path.join(dataset_dir, "labels", "train")
+    val_images = os.path.join(dataset_dir, "images", "val")
+    val_labels = os.path.join(dataset_dir, "labels", "val")
+    for folder in (train_images, train_labels, val_images, val_labels):
+        os.makedirs(folder, exist_ok=True)
+    data_yaml = os.path.join(dataset_dir, "data.yaml")
+    if os.path.exists(data_yaml) and os.listdir(train_images):
+        return data_yaml
+    counts = {"tiny": 8, "small": 16, "medium": 24, "large": 32, "hpc": 48}
+    train_count = counts.get(size, 8)
+    val_count = max(2, train_count // 4)
+    rng = np.random.default_rng(seed + 1701)
+    colors = [(239, 68, 68), (34, 197, 94), (59, 130, 246)]
+    classes = ["circle", "square", "triangle"]
+
+    def draw_sample(path: str, label_path: str) -> None:
+        canvas = Image.new("RGB", (320, 320), (248, 250, 252))
+        draw = ImageDraw.Draw(canvas)
+        lines = []
+        for _ in range(int(rng.integers(1, 4))):
+            cls = int(rng.integers(0, len(classes)))
+            width = int(rng.integers(48, 128))
+            height = int(rng.integers(48, 128))
+            x0 = int(rng.integers(4, 320 - width - 4))
+            y0 = int(rng.integers(4, 320 - height - 4))
+            x1 = x0 + width
+            y1 = y0 + height
+            color = colors[cls]
+            if cls == 0:
+                draw.ellipse((x0, y0, x1, y1), fill=color, outline=(15, 23, 42), width=3)
+            elif cls == 1:
+                draw.rectangle((x0, y0, x1, y1), fill=color, outline=(15, 23, 42), width=3)
+            else:
+                draw.polygon([((x0 + x1) // 2, y0), (x1, y1), (x0, y1)], fill=color, outline=(15, 23, 42))
+            center_x = (x0 + x1) / 2.0 / 320.0
+            center_y = (y0 + y1) / 2.0 / 320.0
+            box_width = (x1 - x0) / 320.0
+            box_height = (y1 - y0) / 320.0
+            lines.append(f"{cls} {center_x:.6f} {center_y:.6f} {box_width:.6f} {box_height:.6f}")
+        canvas.save(path, format="JPEG", quality=92)
+        with open(label_path, mode="w", encoding="utf-8") as stream:
+            stream.write("\n".join(lines) + ("\n" if lines else ""))
+
+    for index in range(train_count):
+        draw_sample(
+            os.path.join(train_images, f"train_{index:04d}.jpg"),
+            os.path.join(train_labels, f"train_{index:04d}.txt"),
+        )
+    for index in range(val_count):
+        draw_sample(
+            os.path.join(val_images, f"val_{index:04d}.jpg"),
+            os.path.join(val_labels, f"val_{index:04d}.txt"),
+        )
+    with open(data_yaml, mode="w", encoding="utf-8") as stream:
+        stream.write(f"path: {dataset_dir}\n")
+        stream.write("train: images/train\n")
+        stream.write("val: images/val\n")
+        stream.write("names:\n")
+        for index, name in enumerate(classes):
+            stream.write(f"  {index}: {name}\n")
+    return data_yaml
+
+
+def _yolo_real_training(params: Dict[str, Any], size: str, seed: int) -> float:
+    from ultralytics import YOLO
+    import torch
+
+    data_yaml = _yolo_dataset(size, seed)
+    model_name = os.environ.get("OMNIOPT_YOLO_MODEL", "yolov8n.yaml")
+    model = YOLO(model_name)
+    device = os.environ.get("OMNIOPT_YOLO_DEVICE")
+    if not device:
+        device = "0" if torch.cuda.is_available() else "cpu"
+    project = os.path.join(_yolo_cache_root(), "runs", f"{size}_{seed}")
+    model.train(
+        data=data_yaml,
+        epochs=max(1, int(params["epochs"])),
+        imgsz=max(64, int(params["imgsz"])),
+        batch=max(1, int(params["batch_size"])),
+        lr0=max(1e-8, float(params["learning_rate"])),
+        weight_decay=max(0.0, float(params["weight_decay"])),
+        mosaic=max(0.0, min(1.0, float(params["mosaic"]))),
+        seed=seed,
+        device=device,
+        workers=0,
+        project=project,
+        name=f"train_{os.getpid()}",
+        exist_ok=True,
+        plots=False,
+        verbose=False,
+    )
+    metrics = model.val(
+        data=data_yaml,
+        imgsz=max(64, int(params["imgsz"])),
+        batch=max(1, int(params["batch_size"])),
+        device=device,
+        plots=False,
+        verbose=False,
+    )
+    box = getattr(metrics, "box", None)
+    map50 = float(getattr(box, "map50", 0.0) or 0.0)
+    return float(max(0.0, 1.0 - map50))
+
+
+def _eval_yolo_detection(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    mode = os.environ.get("OMNIOPT_YOLO_MODE", "auto").strip().lower()
+    if mode != "synthetic" and size in ("large", "hpc"):
+        try:
+            import torch  # noqa: F401
+            import ultralytics  # noqa: F401
+            if mode == "real" or torch.cuda.is_available():
+                return {"loss": _yolo_real_training(params, size, seed)}
+        except Exception as error:  # pragma: no cover - optional GPU path
+            print(f"[meta-problem] yolo fallback: {error}", file=sys.stderr)
+    return {"loss": _yolo_surrogate_loss(params)}
+
+
 def _formula_examples() -> Dict[str, Dict[str, Any]]:
     return {
         "math": {
@@ -560,6 +727,14 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
             "examples": [
                 {"title": "Dataset", "kind": "dataset", "text": "Synthetic compressed-model summaries by default; no external download is required."},
                 {"title": "Compressed model summary", "kind": "model_summary", "text": "Precision: fp16/bf16/fp32/fp64\nPruning: 0..0.95\nDistillation: 0..1\nLayers: 1..64"},
+            ],
+        },
+        "yolo_detection": {
+            "formula": r"\begin{aligned}\min_{\eta,E,B,S,\lambda,M}\;&\mathcal{L}_{\mathrm{YOLO}}(\eta,E,B,S,\lambda,M)\\\text{data: }&\text{license-free synthetic 320x320 images with YOLO boxes}\\\text{model: }&\text{YOLO detector with CSP backbone, PAN neck and detect head}\end{aligned}",
+            "examples": [
+                {"title": "Training sample with YOLO boxes", "kind": "image", "url": "imgs/meta_example_yolo_detection.svg"},
+                {"title": "Dataset", "kind": "dataset", "text": "License-free synthetic shapes generated locally. No external image download is required. Larger sizes can train a real Ultralytics YOLO detector when the optional package and a GPU are available."},
+                {"title": "Model summary", "kind": "model_summary", "text": "YOLO detector\nInput: 320x320 RGB\nBackbone: CSPDarknet\nNeck: PAN-FPN\nHead: anchor-free detect\nClasses: circle / square / triangle\nLearning rate: configurable\nEpochs: configurable\nBatch size: configurable\nImage size: configurable\nWeight decay: configurable\nMosaic: configurable"},
             ],
         },
     }

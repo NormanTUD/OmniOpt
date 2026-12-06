@@ -194,14 +194,15 @@ def test_measurements_store_curves_without_result_names() -> None:
     with tempfile.TemporaryDirectory() as tmp_dir:
         path = os.path.join(tmp_dir, "results.csv")
         with open(path, "w", encoding="utf-8", newline="") as stream:
-            stream.write("trial_status,exit_code,LOSS,SCORE\n")
-            stream.write("COMPLETED,0,10,1\n")
-            stream.write("COMPLETED,0,8,3\n")
-            stream.write("COMPLETED,0,9,2\n")
-            stream.write("COMPLETED,0,5,4\n")
+            stream.write("trial_status,exit_code,LOSS,SCORE,x,mode\n")
+            stream.write("COMPLETED,0,10,1,0.1,slow\n")
+            stream.write("COMPLETED,0,8,3,0.2,slow\n")
+            stream.write("COMPLETED,0,9,2,0.3,fast\n")
+            stream.write("COMPLETED,0,5,4,0.4,fast\n")
         measurements = auto.auto_meta_read_measurements(
             path,
             [("LOSS", "min"), ("SCORE", "max")],
+            ["x", "mode"],
         )
         _check(measurements["completed"] == 4, "the completed trials were not counted")
         _check(measurements["results"][0]["values"] == [10.0, 8.0, 9.0, 5.0], "the curve was not read")
@@ -209,6 +210,9 @@ def test_measurements_store_curves_without_result_names() -> None:
         _check(measurements["results"][1]["best_so_far"] == [1.0, 3.0, 3.0, 4.0], "max best-so-far is wrong")
         _check("LOSS" not in json.dumps(measurements), "result names leaked into the measurement")
         _check(measurements["results"][0]["stages"]["60-100"] == 5.0, "stage best is wrong")
+        _check(measurements["results"][0]["best_parameters"]["x"] == 0.4, "the min result did not keep its best parameters")
+        _check(measurements["results"][1]["best_parameters"]["x"] == 0.4, "the max result did not keep its best parameters")
+        _check(measurements["results"][0]["best_parameters"]["mode"] == "fast", "choice parameter values were not preserved")
 
 
 def test_incompatible_models_are_skipped_and_canonicalized() -> None:

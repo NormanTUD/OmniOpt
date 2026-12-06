@@ -45,8 +45,13 @@ def _catalog_checks() -> None:
         _check(parameter.get("type") in ("int", "float", "choice", "string"), f"{name} has an unknown type")
         _check("default" in parameter, f"{name} has no default")
         _check(parameter.get("omit_if_default") is True, f"{name} must omit its default from commands")
-    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete"):
+    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete", "yolo_detection"):
         _check(required in catalog["problem_groups"], f"the {required} problem class is missing")
+    yolo_examples = catalog["problem_groups"]["yolo_detection"].get("examples", [])
+    yolo_images = [item for item in yolo_examples if isinstance(item, dict) and item.get("kind") == "image"]
+    _check(bool(yolo_images), "the YOLO problem has no training image example")
+    for item in yolo_images:
+        _check((REPO_ROOT / ".gui" / str(item.get("url", ""))).is_file(), f"missing YOLO example image {item.get('url')}")
     modes = {
         str(result).split("=", 1)[1]
         for group in catalog["problem_groups"].values()
@@ -146,6 +151,49 @@ def _generator_checks() -> None:
         _check(seven.returncode == 0, seven.stderr.strip())
         seven_payload = json.loads(seven.stdout)
         _check(len(seven_payload["config"]["seeds"]) == 7, "--seed-count was not honored")
+        all_sizes = _run(
+            [
+                sys.executable,
+                str(GENERATOR),
+                "--problems", "math",
+                "--all",
+                "--dry-run",
+            ]
+        )
+        _check(all_sizes.returncode == 0, all_sizes.stderr.strip())
+        all_payload = json.loads(all_sizes.stdout)
+        _check(all_payload["bundle"]["sizes"] == ["tiny", "small", "medium", "large"], "--all must include tiny, small, medium and large and exclude hpc")
+        multi = _run(
+            [
+                sys.executable,
+                str(GENERATOR),
+                "--problems", "math",
+                "--size", "tiny,small",
+                "--output-dir", str(Path(tmp) / "sizes"),
+                "--seeds", "1",
+                "--no-run",
+            ]
+        )
+        _check(multi.returncode == 0, multi.stderr.strip())
+        _check((Path(tmp) / "sizes" / "tiny" / "run.sh").is_file(), "the tiny bundle run is missing")
+        _check((Path(tmp) / "sizes" / "small" / "run.sh").is_file(), "the small bundle run is missing")
+        _check((Path(tmp) / "sizes" / "run.sh").is_file(), "the bundle master run is missing")
+        yolo = _run(
+            [
+                sys.executable,
+                str(GENERATOR),
+                "--problems", "yolo_detection",
+                "--size", "tiny",
+                "--output-dir", str(Path(tmp) / "yolo"),
+                "--seeds", "1",
+                "--no-run",
+            ]
+        )
+        _check(yolo.returncode == 0, yolo.stderr.strip())
+        yolo_training = _read_json(Path(tmp) / "yolo" / "auto_training_meta.json")
+        yolo_programs = [case["run_program"] for case in yolo_training["cases"]]
+        _check(any("--family yolo_detection" in program for program in yolo_programs), "the YOLO run program is missing")
+        _check(any("%(imgsz)" in program for program in yolo_programs), "the YOLO image size placeholder disappeared")
 
 
 def main() -> int:

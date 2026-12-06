@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+"""Property checks that AUTO only selects viable, sensible models."""
+
+from __future__ import annotations
+
+import copy
+import json
+import math
+import random
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Dict, List, Sequence
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+AUTO_PATH = REPO_ROOT / ".auto_optimizer.py"
+DEFAULTS_PATH = REPO_ROOT / ".tools" / "auto_optimizer_defaults.json"
+
+auto = SourceFileLoader("auto_optimizer_selection_plausibility_test", str(AUTO_PATH)).load_module()
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _base_defaults() -> Dict[str, Any]:
+    with open(DEFAULTS_PATH, mode="r", encoding="utf-8") as handle:
+        defaults = json.load(handle)
+    defaults["selection"]["exploration_jitter"] = 0.0
+    defaults["selection"]["hysteresis_margin"] = 0.0
+    return defaults
+
+
+def _case(
+    groups: Dict[str, float],
+    n_parameters: int,
+    n_objectives: int = 1,
+    unique_ratio: float = 1.0,
+) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    metrics = {
+        "n_parameters": n_parameters,
+        "n_objectives": n_objectives,
+        "parameter_metrics": {
+            "unique_ratio": unique_ratio,
+            "kinds": {"range": n_parameters},
+        },
+        "algorithm_performance": {},
+    }
+    classification = {
+        "groups": groups,
+        "labels": [name for name, value in groups.items() if value >= 0.5],
+        "top_group": max(groups, key=groups.get) if groups else "smooth_low_dimensional",
+    }
+    return metrics, classification
+
+
+def _selected(
+    metrics: Dict[str, Any],
+    classification: Dict[str, Any],
+    defaults: Dict[str, Any],
+    current_model: str = "",
+    progress_fraction: float = 0.0,
+    batch_index: int = 0,
+    signature: str = "plausibility",
+) -> tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    recommendations = auto.auto_recommend_algorithms(
+        metrics,
+        classification,
+        defaults,
+        current_model=current_model,
+        batch_index=batch_index,
+        site_signature=signature,
+        progress_fraction=progress_fraction,
+    )
+    chosen, _ = auto.auto_pick_recommendation(recommendations, current_model, defaults)
+    return chosen, recommendations
+
+
+def _all_multi_objective(recommendations: Sequence[Dict[str, Any]], defaults: Dict[str, Any]) -> bool:
+    models = defaults.get("models", {})
+    return all(bool(models.get(entry["model"], {}).get("multi_objective", False)) for entry in recommendations)
+
+
+def test_real_defaults_choose_sensible_model_families() -> None:
+    defaults = _base_defaults()
+    cases = [
+        (
+            "smooth low dimensional",
+            {"smooth_low_dimensional": 1.0, "cheap_local": 0.8},
+            3,
+            1,
+            0.95,
+            {"BOTORCH_MODULAR", "OPTUNA_CMAES", "OPTUNA_GP", "OPTUNA_TPE", "TPE"},
+        ),
+        (
+            "sparse high dimensional",
+            {"high_dimensional": 1.0, "sparse_high_dimensional": 1.0},
+            40,
+            1,
+            1.0,
+            {"SAASBO", "BOTORCH_MODULAR", "OPTUNA_TPE", "TPE"},
+        ),
+        (
+            "expensive HPC",
+            {"expensive_hpc": 1.0, "simulation_3d": 0.8},
+            4,
+            1,
+            0.95,
+            {"BOTORCH_MODULAR", "OPTUNA_TPE", "TPE", "SAASBO", "OPTUNA_CMAES", "BO_MIXED"},
+        ),
+        (
+            "multimodal noisy",
+            {"multi_modal": 1.0, "noisy": 1.0},
+            5,
+            1,
+            0.95,
+            {"OPTUNA_TPE", "TPE", "BOTORCH_MODULAR", "RANDOMFOREST"},
+        ),
+        (
+            "discrete combinatorial",
+            {"discrete_combinatorial": 1.0},
+            5,
+            1,
+            0.2,
+            {"BO_MIXED", "BOTORCH_MODULAR", "OPTUNA_TPE", "TPE", "RANDOMFOREST", "OPTUNA_BRUTEFORCE", "OPTUNA_GRID"},
+        ),
+        (
+            "neural network training",
+            {"neural_network_training": 1.0, "llm_hyperparameters": 0.6},
+            8,
+            1,
+            0.95,
+            {"OPTUNA_TPE", "TPE", "BOTORCH_MODULAR", "OPTUNA_CMAES"},
+        ),
+        (
+            "3D simulation",
+            {"simulation_3d": 1.0, "expensive_hpc": 0.6},
+            6,
+            1,
+            0.95,
+            {"BOTORCH_MODULAR", "OPTUNA_TPE", "TPE", "SAASBO"},
+        ),
+    ]
+    for name, groups, n_parameters, n_objectives, ratio, allowed in cases:
+        metrics, classification = _case(groups, n_parameters, n_objectives, ratio)
+        chosen, recommendations = _selected(metrics, classification, defaults)
+        _check(bool(recommendations), f"{name}: no viable recommendations")
+        _check(chosen["model"] in allowed, f"{name}: implausible model {chosen['model']} was selected")
+        _check(all(entry["model"] in defaults["models"] for entry in recommendations), f"{name}: unknown model in ranking")
+
+    multi_metrics, multi_classification = _case({"multi_objective": 1.0}, 6, 2, 0.95)
+    chosen, recommendations = _selected(multi_metrics, multi_classification, defaults)
+    _check(_all_multi_objective(recommendations, defaults), "multi objective case offered a single objective model")
+    _check(
+        chosen["model"] in {"BOTORCH_MODULAR", "OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE", "OPTUNA_RANDOM", "OPTUNA_QMC"},
+        f"multi objective case selected an implausible model: {chosen['model']}",
+    )
+
+    many_metrics, many_classification = _case({"multi_objective": 1.0, "many_objective": 1.0}, 10, 4, 0.95)
+    chosen, recommendations = _selected(many_metrics, many_classification, defaults)
+    _check(_all_multi_objective(recommendations, defaults), "many objective case offered a single objective model")
+    _check(
+        chosen["model"] in {"OPTUNA_NSGAIII", "OPTUNA_NSGAII", "OPTUNA_MOTPE", "BOTORCH_MODULAR"},
+        f"many objective case selected an implausible model: {chosen['model']}",
+    )
+
+
+def test_filters_cannot_be_overridden_by_learning_scores() -> None:
+    defaults = _base_defaults()
+    defaults["models"] = {
+        "GOOD_MULTI": {"auto_select": True, "multi_objective": True, "cost": "medium", "high_dim": 0.7},
+        "SINGLE_ONLY": {"auto_select": True, "multi_objective": False, "cost": "low", "high_dim": 0.9},
+        "DISABLED": {"auto_select": False, "multi_objective": True, "cost": "low", "high_dim": 0.9},
+        "FACTORIAL": {"auto_select": True, "multi_objective": True, "cost": "low", "high_dim": 0.1},
+    }
+    defaults["groups"] = {
+        "multi_objective": {
+            "GOOD_MULTI": 0.2,
+            "SINGLE_ONLY": 1.0,
+            "DISABLED": 1.0,
+            "FACTORIAL": 1.0,
+        }
+    }
+    defaults["learning"] = {
+        "stage_groups": {
+            "0-10": {
+                "multi_objective": {
+                    "GOOD_MULTI": 0.0,
+                    "SINGLE_ONLY": 1.0,
+                    "DISABLED": 1.0,
+                    "FACTORIAL": 1.0,
+                }
+            }
+        }
+    }
+    defaults["selection"]["exploration_jitter"] = 0.0
+    metrics, classification = _case({"multi_objective": 1.0}, 8, 2, 1.0)
+    chosen, recommendations = _selected(metrics, classification, defaults, progress_fraction=0.05)
+    model_names = {entry["model"] for entry in recommendations}
+    _check(model_names == {"GOOD_MULTI"}, f"learning or scores bypassed viability filters: {sorted(model_names)}")
+    _check(chosen["model"] == "GOOD_MULTI", "the only viable model was not selected")
+
+    metrics, classification = _case({"discrete_combinatorial": 1.0}, 5, 1, 0.1)
+    chosen, recommendations = _selected(metrics, classification, defaults, progress_fraction=0.05)
+    _check("FACTORIAL" in {entry["model"] for entry in recommendations}, "FACTORIAL was filtered on a small discrete space")
+
+
+def test_current_model_is_kept_only_inside_margin() -> None:
+    defaults = _base_defaults()
+    defaults["selection"]["hysteresis_margin"] = 0.1
+    recommendations = [
+        {"model": "BEST", "score": 1.0},
+        {"model": "CURRENT", "score": 0.91},
+    ]
+    chosen, _ = auto.auto_pick_recommendation(recommendations, "CURRENT", defaults)
+    _check(chosen["model"] == "CURRENT", "current model was not kept inside the hysteresis margin")
+
+    recommendations[1]["score"] = 0.89
+    chosen, _ = auto.auto_pick_recommendation(recommendations, "CURRENT", defaults)
+    _check(chosen["model"] == "BEST", "current model was kept outside the hysteresis margin")
+
+    recommendations[1]["score"] = 0.91
+    chosen, _ = auto.auto_pick_recommendation(recommendations, "MISSING", defaults)
+    _check(chosen["model"] == "BEST", "a model that is no longer viable was kept")
+
+    chosen, reasons = auto.auto_pick_recommendation([], "CURRENT", defaults)
+    _check(chosen["model"] == defaults["selection"]["fallback_model"], "the safety fallback was not used")
+    _check(bool(reasons), "the safety fallback has no explanation")
+
+
+def _random_defaults(rng: random.Random) -> Dict[str, Any]:
+    model_names = ["MODEL_A", "MODEL_B", "MODEL_C", "MODEL_D", "MODEL_E"]
+    models: Dict[str, Any] = {}
+    for index, name in enumerate(model_names):
+        models[name] = {
+            "auto_select": index < 4 or rng.random() < 0.5,
+            "multi_objective": name == "MODEL_A" or rng.random() < 0.5,
+            "cost": rng.choice(["low", "medium", "high"]),
+            "high_dim": rng.random(),
+        }
+    models["MODEL_A"]["auto_select"] = True
+    models["MODEL_A"]["multi_objective"] = True
+    groups: Dict[str, Any] = {}
+    for group in auto.AO_DEFAULT_GROUPS:
+        groups[group] = {name: rng.random() for name in model_names}
+    stage = rng.choice([label for label, _ in auto.AO_STAGE_BUCKETS])
+    stage_groups = {
+        stage: {
+            group: {name: rng.random() for name in model_names}
+            for group in rng.sample(auto.AO_DEFAULT_GROUPS, 3)
+        }
+    }
+    return {
+        "models": models,
+        "groups": groups,
+        "default_group_score": rng.random(),
+        "selection": {
+            "performance_bonus": rng.random() * 0.5,
+            "exploration_jitter": rng.random() * 0.08,
+            "hysteresis_margin": rng.random() * 0.2,
+            "fallback_model": "MODEL_A",
+        },
+        "learning": {"stage_groups": stage_groups},
+    }
+
+
+def test_randomized_rankings_are_finite_sorted_and_viable() -> None:
+    rng = random.Random(20261206)
+    for iteration in range(250):
+        defaults = _random_defaults(rng)
+        groups = {group: rng.random() for group in auto.AO_DEFAULT_GROUPS}
+        n_objectives = rng.randint(1, 4)
+        metrics = {
+            "n_parameters": rng.randint(1, 40),
+            "n_objectives": n_objectives,
+            "parameter_metrics": {
+                "unique_ratio": rng.random(),
+                "kinds": {"range": rng.randint(1, 40)},
+            },
+            "algorithm_performance": {
+                name: {"count": rng.randint(0, 5), "mean_norm": rng.random()}
+                for name in defaults["models"]
+            },
+        }
+        classification = {"groups": groups, "labels": [], "top_group": "cheap_local"}
+        current_model = rng.choice(["", *defaults["models"].keys()])
+        recommendations = auto.auto_recommend_algorithms(
+            metrics,
+            classification,
+            defaults,
+            current_model=current_model,
+            batch_index=rng.randint(0, 30),
+            site_signature=f"random-{iteration}",
+            progress_fraction=rng.random(),
+        )
+        _check(bool(recommendations), f"iteration {iteration}: no viable model was offered")
+        for entry in recommendations:
+            _check(
+                auto._ao_viable(entry["model"], defaults["models"][entry["model"]], metrics),
+                f"iteration {iteration}: non-viable {entry['model']} was ranked",
+            )
+            _check(math.isfinite(float(entry["score"])), f"iteration {iteration}: non-finite score")
+            _check(math.isfinite(float(entry["base_score"])), f"iteration {iteration}: non-finite base score")
+        scores = [float(entry["score"]) for entry in recommendations]
+        _check(scores == sorted(scores, reverse=True), f"iteration {iteration}: ranking is not sorted")
+
+        chosen, _ = auto.auto_pick_recommendation(recommendations, current_model, defaults)
+        _check(chosen["model"] in {entry["model"] for entry in recommendations}, f"iteration {iteration}: unknown model selected")
+        best = recommendations[0]
+        margin = float(defaults["selection"]["hysteresis_margin"])
+        _check(
+            float(chosen["score"]) >= float(best["score"]) - margin - 1e-9,
+            f"iteration {iteration}: selected a model too far below the best score",
+        )
+        current_entries = [entry for entry in recommendations if entry["model"] == current_model]
+        if current_entries:
+            current = current_entries[0]
+            if float(current["score"]) >= float(best["score"]) - margin:
+                _check(chosen["model"] == current_model, f"iteration {iteration}: stable model was replaced on a near tie")
+            else:
+                _check(chosen["model"] == best["model"], f"iteration {iteration}: top model was not selected outside the margin")
+        else:
+            _check(chosen["model"] == best["model"], f"iteration {iteration}: best model was not selected when current was unavailable")
+
+
+def test_no_viable_model_reports_fallback() -> None:
+    defaults = _base_defaults()
+    defaults["models"] = {
+        "DISABLED": {"auto_select": False, "multi_objective": True, "cost": "low", "high_dim": 0.5},
+        "SINGLE_ONLY": {"auto_select": True, "multi_objective": False, "cost": "low", "high_dim": 0.5},
+    }
+    defaults["selection"]["fallback_model"] = "BOTORCH_MODULAR"
+    metrics, classification = _case({"multi_objective": 1.0}, 5, 2, 1.0)
+    chosen, recommendations = _selected(metrics, classification, defaults)
+    _check(recommendations == [], "a non-viable model was ranked")
+    _check(chosen["model"] == "BOTORCH_MODULAR", "the fallback model was not chosen")
+    _check(chosen["score"] == 0.0, "the fallback has a misleading score")
+    _check(chosen["reasons"], "the fallback has no explanation")
+
+
+def main() -> int:
+    tests = [
+        test_real_defaults_choose_sensible_model_families,
+        test_filters_cannot_be_overridden_by_learning_scores,
+        test_current_model_is_kept_only_inside_margin,
+        test_randomized_rankings_are_finite_sorted_and_viable,
+        test_no_viable_model_reports_fallback,
+    ]
+    for test in tests:
+        print(f"[auto-plausibility] running {test.__name__} ...")
+        test()
+        print(f"[auto-plausibility] ok {test.__name__}")
+    print("[auto-plausibility] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except AssertionError as error:
+        print(f"[auto-plausibility] FAILED: {error}")
+        raise SystemExit(1) from error

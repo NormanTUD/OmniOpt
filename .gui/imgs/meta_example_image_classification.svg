@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="320" height="320" role="img" aria-label="Synthetic 8 by 8 image classification example">
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+  <rect width="160" height="160" rx="14" fill="url(#bg)"/>
+  <g transform="translate(8 8)">
+    <g fill="#38bdf8">
+      <rect x="0" y="0" width="17" height="17" rx="2" opacity=".92"/>
+      <rect x="18" y="0" width="17" height="17" rx="2" opacity=".38"/>
+      <rect x="36" y="0" width="17" height="17" rx="2" opacity=".74"/>
+      <rect x="72" y="0" width="17" height="17" rx="2" opacity=".25"/>
+      <rect x="108" y="0" width="17" height="17" rx="2" opacity=".88"/>
+      <rect x="0" y="18" width="17" height="17" rx="2" opacity=".44"/>
+      <rect x="36" y="18" width="17" height="17" rx="2" opacity=".95"/>
+      <rect x="90" y="18" width="17" height="17" rx="2" opacity=".52"/>
+      <rect x="126" y="18" width="17" height="17" rx="2" opacity=".3"/>
+      <rect x="18" y="36" width="17" height="17" rx="2" opacity=".8"/>
+      <rect x="54" y="36" width="17" height="17" rx="2" opacity=".34"/>
+      <rect x="72" y="36" width="17" height="17" rx="2" opacity=".9"/>
+      <rect x="108" y="36" width="17" height="17" rx="2" opacity=".47"/>
+      <rect x="0" y="54" width="17" height="17" rx="2" opacity=".6"/>
+      <rect x="36" y="54" width="17" height="17" rx="2" opacity=".22"/>
+      <rect x="90" y="54" width="17" height="17" rx="2" opacity=".86"/>
+      <rect x="126" y="54" width="17" height="17" rx="2" opacity=".4"/>
+      <rect x="18" y="72" width="17" height="17" rx="2" opacity=".7"/>
+      <rect x="54" y="72" width="17" height="17" rx="2" opacity=".98"/>
+      <rect x="72" y="72" width="17" height="17" rx="2" opacity=".28"/>
+      <rect x="108" y="72" width="17" height="17" rx="2" opacity=".55"/>
+      <rect x="0" y="90" width="17" height="17" rx="2" opacity=".35"/>
+      <rect x="36" y="90" width="17" height="17" rx="2" opacity=".77"/>
+      <rect x="90" y="90" width="17" height="17" rx="2" opacity=".18"/>
+      <rect x="126" y="90" width="17" height="17" rx="2" opacity=".93"/>
+      <rect x="18" y="108" width="17" height="17" rx="2" opacity=".5"/>
+      <rect x="54" y="108" width="17" height="17" rx="2" opacity=".66"/>
+      <rect x="72" y="108" width="17" height="17" rx="2" opacity=".85"/>
+      <rect x="108" y="108" width="17" height="17" rx="2" opacity=".32"/>
+      <rect x="0" y="126" width="17" height="17" rx="2" opacity=".9"/>
+      <rect x="36" y="126" width="17" height="17" rx="2" opacity=".42"/>
+      <rect x="90" y="126" width="17" height="17" rx="2" opacity=".72"/>
+      <rect x="126" y="126" width="17" height="17" rx="2" opacity=".2"/>
+    </g>
+  </g>
+  <text x="10" y="153" fill="#cbd5e1" font-family="monospace" font-size="8">8 x 8 synthetic sample</text>
+</svg>

@@ -2015,38 +2015,38 @@
       },
       "counts": {
         "cases": 8,
-        "individual_runs": 6,
+        "individual_runs": 12,
         "seeds": 3,
         "settings": 14,
-        "successful_runs": 6
+        "successful_runs": 11
       },
-      "generated_at": "2026-12-06T14:46:03Z",
+      "generated_at": "2026-12-06T15:00:56Z",
       "groups": [
         {
           "case_id": "math",
           "results": {
             "loss": {
-              "baseline_mean": 0.0181817754,
+              "baseline_mean": 0.312809947208,
               "best": 0.0181817754,
-              "ci95": 0.0,
-              "count": 1,
+              "ci95": 0.57747121674368,
+              "count": 2,
               "improvement": 0.0,
               "improvement_ci95": 0.0,
-              "max": 0.0181817754,
-              "mean": 0.0181817754,
-              "median": 0.0181817754,
+              "max": 0.607438119016,
+              "mean": 0.312809947208,
+              "median": 0.312809947208,
               "min": 0.0181817754,
               "mode": "min",
-              "paired_count": 1,
+              "paired_count": 2,
               "relative_improvement_pct": 0.0,
-              "std": 0.0,
-              "stderr": 0.0
+              "std": 0.41666715642806396,
+              "stderr": 0.294628171808
             }
           },
           "setting_id": "BOTORCH_MODULAR",
-          "success_count": 1,
+          "success_count": 2,
           "success_rate": 1.0,
-          "total": 1
+          "total": 2
         },
         {
           "case_id": "math",
@@ -2176,6 +2176,136 @@
           "setting_id": "OPTUNA_GRID",
           "success_count": 1,
           "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "math",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.0181817754,
+              "best": 6.52220313372,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -6.504021358319999,
+              "improvement_ci95": 0.0,
+              "max": 6.52220313372,
+              "mean": 6.52220313372,
+              "median": 6.52220313372,
+              "min": 6.52220313372,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -35772.201642750464,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_QMC",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "math",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.0181817754,
+              "best": 6.52220313372,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -6.504021358319999,
+              "improvement_ci95": 0.0,
+              "max": 6.52220313372,
+              "mean": 6.52220313372,
+              "median": 6.52220313372,
+              "min": 6.52220313372,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -35772.201642750464,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_RANDOM",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "math",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.0181817754,
+              "best": 6.52220313372,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -6.504021358319999,
+              "improvement_ci95": 0.0,
+              "max": 6.52220313372,
+              "mean": 6.52220313372,
+              "median": 6.52220313372,
+              "min": 6.52220313372,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -35772.201642750464,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_TPE",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "math",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.0181817754,
+              "best": 2.2317332124,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -2.213551437,
+              "improvement_ci95": 0.0,
+              "max": 2.2317332124,
+              "mean": 2.2317332124,
+              "median": 2.2317332124,
+              "min": 2.2317332124,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -12174.561550243328,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "SAASBO",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "math",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.0181817754,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "TPE",
+          "success_count": 0,
+          "success_rate": 0.0,
           "total": 1
         }
       ],

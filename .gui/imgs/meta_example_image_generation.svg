@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="320" height="320" role="img" aria-label="Synthetic generated image example">
+  <defs>
+    <radialGradient id="a" cx=".3" cy=".3" r=".85">
+      <stop offset="0" stop-color="#f472b6"/>
+      <stop offset=".5" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#020617"/>
+    </radialGradient>
+    <linearGradient id="b" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity=".15"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="160" height="160" rx="14" fill="url(#a)"/>
+  <g filter="url(#glow)">
+    <circle cx="54" cy="58" r="28" fill="url(#b)"/>
+    <circle cx="108" cy="94" r="34" fill="#38bdf8" opacity=".45"/>
+    <circle cx="82" cy="120" r="18" fill="#f472b6" opacity=".55"/>
+  </g>
+  <path d="M14 130 C40 96 54 148 82 112 S124 66 148 84" fill="none" stroke="#e2e8f0" stroke-opacity=".65" stroke-width="2"/>
+  <text x="10" y="153" fill="#e2e8f0" font-family="monospace" font-size="8">latent sample</text>
+</svg>

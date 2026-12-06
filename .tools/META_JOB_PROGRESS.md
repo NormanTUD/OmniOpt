@@ -126,6 +126,14 @@ next to it and uses the same measurement-first style.
       when older learning files lack the newer aggregate fields.
 - [x] Regenerated `runs/meta_optimizer/all_classes` so `FACTORIAL` and
       `RANDOMFOREST` are no longer scheduled.
+- [x] Added `large` size presets and multi-size bundles: `--all`,
+      `--tiny/--small/--medium/--large`, `--hpc`, and
+      `--size tiny,small,medium,large`. `--all` excludes `hpc`; the really large
+      preset requires `--hpc` or `--size hpc`.
+- [x] Added `yolo_detection` with a license-free synthetic YOLO dataset and
+      optional real Ultralytics training on large/HPC GPU runs.
+- [x] Learning page shows training sample images, parameter bounds, best
+      observed parameter values and an abstract model/layer structure.
 - [ ] Host validation: PHP syntax, browser rendering, copied meta-job command,
       real `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and
       large HPC learning runs.

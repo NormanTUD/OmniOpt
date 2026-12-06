@@ -1268,7 +1268,7 @@
         {
           "title": "Training sample with YOLO boxes",
           "kind": "image",
-          "url": "imgs/meta_example_yolo_detection.svg"
+          "url": "imgs/meta_example_yolo_detection.png"
         },
         {
           "title": "Dataset",

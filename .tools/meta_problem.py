@@ -732,7 +732,7 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
         "yolo_detection": {
             "formula": r"\begin{aligned}\min_{\eta,E,B,S,\lambda,M}\;&\mathcal{L}_{\mathrm{YOLO}}(\eta,E,B,S,\lambda,M)\\\text{data: }&\text{license-free synthetic 320x320 images with YOLO boxes}\\\text{model: }&\text{YOLO detector with CSP backbone, PAN neck and detect head}\end{aligned}",
             "examples": [
-                {"title": "Training sample with YOLO boxes", "kind": "image", "url": "imgs/meta_example_yolo_detection.svg"},
+                {"title": "Training sample with YOLO boxes", "kind": "image", "url": "imgs/meta_example_yolo_detection.png"},
                 {"title": "Dataset", "kind": "dataset", "text": "License-free synthetic shapes generated locally. No external image download is required. Larger sizes can train a real Ultralytics YOLO detector when the optional package and a GPU are available."},
                 {"title": "Model summary", "kind": "model_summary", "text": "YOLO detector\nInput: 320x320 RGB\nBackbone: CSPDarknet\nNeck: PAN-FPN\nHead: anchor-free detect\nClasses: circle / square / triangle\nLearning rate: configurable\nEpochs: configurable\nBatch size: configurable\nImage size: configurable\nWeight decay: configurable\nMosaic: configurable"},
             ],

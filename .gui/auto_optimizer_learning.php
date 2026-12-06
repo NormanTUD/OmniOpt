@@ -389,6 +389,8 @@
 		$aliases = array(
 			"sequence length" => "seq_len",
 			"learning rate" => "learning_rate",
+			"image size" => "imgsz",
+			"number of epochs" => "epochs",
 			"batch size" => "batch_size",
 			"weight decay" => "weight_decay",
 			"top p" => "top_p",
@@ -498,9 +500,9 @@
 		if (!count($parameters)) {
 			return;
 		}
-		$models = array_slice($top_models, 0, 4);
+		$models = $top_models;
 		echo "<div class='ao_l_anatomy'>";
-		echo "<h4>Parameter space and best observed values</h4>";
+		echo "<h4>" . (count($models) ? "Parameter space and best observed values" : "Parameter space") . "</h4>";
 		echo "<div class='ao_l_param_table_wrap'><table class='ao_l_table ao_l_param_table'>";
 		echo "<thead><tr><th>Parameter</th><th>Bounds / choices</th>";
 		foreach ($models as $model_row) {
@@ -788,6 +790,86 @@
 			</article>
 		<?php endforeach; ?>
 		</div>
+
+		<?php
+			$measured_case_ids = array();
+			if (is_array($learning) && isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"])) {
+				foreach ($learning["provenance"]["cases"] as $measured_case) {
+					if (is_array($measured_case) && isset($measured_case["case_id"])) {
+						$measured_case_ids[(string)$measured_case["case_id"]] = true;
+					}
+				}
+			}
+			$preview_groups = array();
+			if (isset($catalog["problem_groups"]) && is_array($catalog["problem_groups"])) {
+				foreach ($catalog["problem_groups"] as $preview_id => $preview_group) {
+					if (!is_array($preview_group) || isset($measured_case_ids[(string)$preview_id])) {
+						continue;
+					}
+					$has_image_example = false;
+					if (isset($preview_group["examples"]) && is_array($preview_group["examples"])) {
+						foreach ($preview_group["examples"] as $preview_example) {
+							if (is_array($preview_example) && isset($preview_example["kind"]) && in_array((string)$preview_example["kind"], array("image", "plot"), true)) {
+								$has_image_example = true;
+								break;
+							}
+						}
+					}
+					if ($has_image_example) {
+						$preview_groups[(string)$preview_id] = $preview_group;
+					}
+				}
+			}
+		?>
+		<?php if (count($preview_groups)): ?>
+			<h2>Problem catalog preview</h2>
+			<p class="ao_l_muted">These image-based families are available in the catalog but are not part of the measured learning file yet.</p>
+			<div class="ao_l_grid">
+				<?php foreach ($preview_groups as $preview_id => $preview_group): ?>
+					<?php
+						$preview_parameters = isset($preview_group["parameters"]) ? ao_l_parameters_from_catalog($preview_group["parameters"]) : array();
+						$preview_modes = array();
+						if (isset($preview_group["result_names"]) && is_array($preview_group["result_names"])) {
+							foreach ($preview_group["result_names"] as $preview_result) {
+								$parts = explode("=", (string)$preview_result, 2);
+								$preview_modes[] = isset($parts[1]) ? $parts[1] : "min";
+							}
+						}
+						$preview_case = array(
+							"case_id" => $preview_id,
+							"description" => isset($preview_group["title"]) ? (string)$preview_group["title"] : $preview_id,
+							"formula" => isset($preview_group["formula"]) ? (string)$preview_group["formula"] : "",
+							"auto_groups" => isset($preview_group["auto_groups"]) && is_array($preview_group["auto_groups"]) ? $preview_group["auto_groups"] : array(),
+							"parameter_features" => array("n_parameters" => count($preview_parameters), "parameters" => $preview_parameters),
+							"result_behavior" => array("n_objectives" => count($preview_modes), "modes" => $preview_modes),
+							"examples" => isset($preview_group["examples"]) && is_array($preview_group["examples"]) ? $preview_group["examples"] : array(),
+							"models" => array(),
+						);
+					?>
+					<article class="ao_l_card">
+						<span class="ao_l_eyebrow">Not measured yet</span>
+						<div class="ao_l_head">
+							<div>
+								<h3><?php echo ao_l_escape(isset($preview_group["title"]) ? $preview_group["title"] : $preview_id); ?></h3>
+								<div class="ao_l_meta">
+									<span class="ao_l_chip"><?php echo ao_l_escape(isset($preview_group["family"]) ? $preview_group["family"] : $preview_id); ?></span>
+									<span class="ao_l_chip alt"><?php echo ao_l_escape((string)count($preview_parameters)); ?> parameters</span>
+								</div>
+							</div>
+						</div>
+						<?php if (isset($preview_case["formula"]) && trim((string)$preview_case["formula"]) !== ""): ?>
+							<div class="ao_l_formula">
+								<h4>Test problem · <?php echo ao_l_escape($preview_id); ?></h4>
+								<div class="ao_l_math"><?php echo ao_l_escape("\[" . $preview_case["formula"] . "\]"); ?></div>
+							</div>
+						<?php endif; ?>
+						<?php ao_l_render_model_structure($preview_case); ?>
+						<?php ao_l_render_parameter_space($preview_case, array()); ?>
+						<div class="ao_l_examples"><?php ao_l_examples($preview_case); ?></div>
+					</article>
+				<?php endforeach; ?>
+			</div>
+		<?php endif; ?>
 
 		<h2>Difficulty classes</h2>
 		<?php $difficulty_scores = ao_l_difficulty_scores($learning); ?>

@@ -183,6 +183,8 @@ output.gif
 old_runs
 *.png
 *.jpg
+!.gui/imgs/meta_example_*.svg
+!.gui/imgs/meta_example_*.png
 .gui/stats/
 .gui/shares/
 .pip_logs

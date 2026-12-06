@@ -74,6 +74,11 @@ python3 .tools/meta_problem.py --list | python3 -m json.tool
             <td>none, generated</td>
         </tr>
         <tr>
+            <td><code>yolo_detection</code></td>
+            <td>YOLO object detection and classification</td>
+            <td>license-free synthetic shapes; optional real Ultralytics training</td>
+        </tr>
+        <tr>
             <td><code>math_max</code></td>
             <td>Maximization instead of minimization</td>
             <td>none, generated</td>
@@ -140,11 +145,30 @@ find runs/meta_optimizer/llm_tiny -maxdepth 1 -type f -printf '%f\n'
 ```bash
 .tools/create_meta_optimizer \
     --name all_classes \
-    --problems math,math_max,multi_objective,many_objective,noisy,plateau,discrete,tabular,neural_network,image_classification,image_generation,llm,simulation_3d,simulation_high_dim \
-    --size tiny
+    --problems math,math_max,multi_objective,many_objective,noisy,plateau,discrete,tabular,neural_network,image_classification,image_generation,llm,simulation_3d,simulation_high_dim,yolo_detection \
+    --all \
+    --seeds 1,5,3 \
+    --no-run
 ```
 
-Use this when you want the shared comparison. Add `--no-run` if you only want the files. Use one class per run when you want to inspect that class alone.
+`--all` creates a bundle with `tiny`, `small`, `medium` and `large` subfolders and one master `run.sh`. The really large `hpc` preset is opt-in: use `--hpc` or `--size hpc`. You can also select several sizes directly with `--size tiny,small,large`.
+
+Add `--no-run` if you only want the files. Use one class per run when you want to inspect that class alone.
+
+## YOLO object detection
+
+`yolo_detection` uses a license-free synthetic YOLO dataset generated locally (circle, square, triangle). Tiny, small and medium sizes use a fast surrogate for CI and laptops. For `large` and `hpc`, OmniOpt trains a real Ultralytics YOLO detector when `ultralytics` and CUDA are available; otherwise it falls back to the surrogate with a warning. Set `OMNIOPT_YOLO_MODE=real` to force the real path or `OMNIOPT_YOLO_MODE=synthetic` to force the surrogate.
+
+```bash
+.tools/create_meta_optimizer \
+    --name yolo_large \
+    --problems yolo_detection \
+    --large \
+    --seeds 1,2,3 \
+    --no-run
+```
+
+The learning page shows the synthetic training sample with its YOLO bounding boxes, the parameter bounds and the best observed parameter values per model.
 
 ## Inspect before you run
 
@@ -180,7 +204,7 @@ export OMNIOPT_HPC_WORKER_TIMEOUT="7200"
 
 This starts the HPC run immediately. Add `--no-run` first if you want to inspect the generated `run.sh` before submitting it. Add site flags such as `--account` or `--qos` in the generated `run.sh`. The generated script already calls the nested wrapper with `--run-mode slurm` and the selected resources.
 
-Without `sbatch`, keep `--run-mode local` and use `--size tiny` or `--size small`. The generator warns when the selected size is too large for the machine, but it does not silently change your hardware settings.
+Without `sbatch`, keep `--run-mode local` and use `--size tiny`, `--size small` or `--size medium`. The generator warns when the selected size is too large for the machine, but it does not silently change your hardware settings.
 
 ## Understand the two phases in the generated run
 

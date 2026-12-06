@@ -77,7 +77,7 @@ Inspect the plan without writing anything:
     --dry-run
 ```
 
-The generator detects CPU count, RAM, GPUs and Slurm. It warns when a size asks for more parallel jobs or memory than the machine should give, but it does not silently start a dangerous run. Use `--size tiny` or `--size small` on an old laptop. Use `--size medium` or `--size hpc` only when you have the matching hardware or Slurm.
+The generator detects CPU count, RAM, GPUs and Slurm. It warns when a size asks for more parallel jobs or memory than the machine should give, but it does not silently start a dangerous run. Use `--size tiny` or `--size small` on an old laptop. Use `--size medium`, `--size large` or `--hpc` only when you have the matching hardware or Slurm.
 
 The problem groups have a synthetic variant that works offline. The catalog also lists free real datasets for later runs, for example `mnist`, `fashion_mnist`, `cifar10`, `iris`, `wine` and small language model text. Real datasets are opt-in; the first synthetic run must stay cheap.
 

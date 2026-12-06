@@ -114,6 +114,7 @@ def _generator_checks() -> None:
         _check(any("%(x)" in program for program in programs), "the math parameter placeholders disappeared")
         _check(all(case.get("auto_groups") for case in training["cases"]), "the AUTO groups are missing from the cases")
         models = {setting.get("model") for setting in training["settings"]}
+        _check(training["baseline_setting"] in models, "the baseline model is not one of the benchmark settings")
         _check("BOTORCH_MODULAR" in models, "the BoTorch class is not benchmarked")
         _check("OPTUNA_TPE" in models, "the Optuna TPE class is not benchmarked")
         _check("SAASBO" in models, "the SAASBO class is not benchmarked")

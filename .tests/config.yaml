@@ -918,6 +918,12 @@ tests:
     cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_meta_fake"
     wanted_exit_code: 0
     tags: [suite:auto_optimizer, quick:no]
+  - id: omniopt_param_meta_gui
+    class: auto_optimizer_meta
+    name: "GUI meta-job runner for OmniOpt parameters"
+    cmd: "python3 {REPO_ROOT}/.tests/test_omniopt_param_meta"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
   - id: auto_optimizer_meta_ci
     class: auto_optimizer_meta
     name: "AUTO meta-run with two real OmniOpt instances"

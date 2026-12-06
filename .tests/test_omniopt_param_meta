@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Check the GUI meta-job runner for tuning OmniOpt parameters."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Dict
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+RUNNER_PATH = REPO_ROOT / ".tools" / "omniopt_param_meta"
+GUI_PATH = REPO_ROOT / ".gui" / "gui.php"
+GUI_JS_PATH = REPO_ROOT / ".gui" / "gui.js"
+
+runner = SourceFileLoader("omniopt_param_meta_test", str(RUNNER_PATH)).load_module()
+
+FAKE_OMNIOPT = r'''#!/usr/bin/env python3
+import argparse
+import csv
+import os
+
+parser = argparse.ArgumentParser(add_help=False)
+parser.add_argument("--experiment_name", required=True)
+parser.add_argument("--run_dir", required=True)
+parser.add_argument("--seed", default="1")
+args, _unknown = parser.parse_known_args()
+run_folder = os.path.join(os.path.abspath(args.run_dir), args.experiment_name, "0")
+os.makedirs(run_folder, exist_ok=True)
+with open(os.path.join(run_folder, "results.csv"), "w", encoding="utf-8", newline="") as stream:
+    writer = csv.DictWriter(stream, fieldnames=["trial_index", "trial_status", "exit_code", "run_time", "loss"])
+    writer.writeheader()
+    writer.writerow({"trial_index": "0", "trial_status": "COMPLETED", "exit_code": "0", "run_time": "1.0", "loss": "4.0"})
+print("fake inner finished")
+'''
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _config(output_dir: str) -> Dict[str, Any]:
+    return {
+        "version": 1,
+        "kind": "omniopt_gui_meta_job",
+        "name": "unit_meta",
+        "outer": {
+            "output_dir": output_dir,
+            "model": "AUTO",
+            "max_eval": 4,
+            "num_random_steps": 2,
+            "num_parallel_jobs": 1,
+            "seeds": [1, 2],
+            "run_mode": "local",
+            "tuned_parameters": [
+                {"name": "model", "type": "choice", "values": ["BOTORCH_MODULAR", "TPE"], "flag": "--model"},
+                {"name": "max_eval", "type": "range", "min": 2, "max": 6, "value_type": "int", "flag": "--max_eval"},
+            ],
+        },
+        "inner": {
+            "experiment_name": "inner",
+            "base_command": "./omniopt --experiment_name fake --run_dir fake --run_mode local --model AUTO --max_eval 2 --num_random_steps 1 --result_names loss=min --parameter x range 0 1 float",
+            "result_names": ["loss=min"],
+            "timeout": 60,
+        },
+        "score": {"result": "loss", "mode": "min", "runtime_weight": 0.01, "failure_penalty": 0.5},
+    }
+
+
+def test_self_check() -> None:
+    completed = subprocess.run(
+        [sys.executable, str(RUNNER_PATH), "--self-check"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    _check(completed.returncode == 0, completed.stderr.strip())
+
+
+def test_outer_and_inner_commands() -> None:
+    with tempfile.TemporaryDirectory(prefix="param_meta_unit_") as tmp:
+        path = Path(tmp) / "meta_job.json"
+        runner._write_json(path, _config(tmp))
+        outer, _seed_dir, _experiment = runner._build_outer_command(
+            path, _config(tmp), 1, Path(tmp) / "out", "local", sys.executable
+        )
+        _check(outer[0].endswith("omniopt"), "the outer command does not use omniopt")
+        _check("--run_program" in outer, "the outer command has no worker program")
+        _check(outer.count("--parameter") == 2, "the tuned parameters are missing")
+        encoded_program = outer[outer.index("--run_program") + 1]
+        import base64
+        program = base64.b64decode(encoded_program).decode("utf-8")
+        _check("%(model)" in program, "the model placeholder is missing")
+        inner, _root, _experiment, metadata = runner._build_inner_command(
+            _config(tmp), {"model": "TPE", "max_eval": "5"}, Path(tmp) / "out"
+        )
+        _check("--model" in inner and "TPE" in inner, "the tuned model was not forwarded")
+        _check("--max_eval" in inner and "5" in inner, "the tuned max_eval was not forwarded")
+        _check(metadata["result_specs"] == [("loss", "min")], "the result specs were not parsed")
+
+
+def test_worker_end_to_end() -> None:
+    with tempfile.TemporaryDirectory(prefix="param_meta_worker_") as tmp:
+        fake = Path(tmp) / "fake_omniopt"
+        fake.write_text(FAKE_OMNIOPT, encoding="utf-8")
+        fake.chmod(0o755)
+        config = _config(tmp)
+        path = Path(tmp) / "meta_job.json"
+        runner._write_json(path, config)
+        old_omniopt = runner.OMNIOPT
+        runner.OMNIOPT = fake
+        output = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(output):
+                code = runner._run_worker(path, ["model=BOTORCH_MODULAR", "max_eval=3"])
+        finally:
+            runner.OMNIOPT = old_omniopt
+        text = output.getvalue()
+        _check(code == 0, text)
+        _check("SCORE: 4.01" in text, "the worker did not print the expected score")
+        metrics_files = list((Path(tmp) / "worker_metrics").glob("trial_*.json"))
+        _check(len(metrics_files) == 1, "the worker sidecar metrics were not written")
+        payload = json.loads(metrics_files[0].read_text(encoding="utf-8"))
+        _check(payload["inner_metrics"]["best"]["loss"] == 4.0, "the inner result was not read")
+        _check(payload["parameters"]["max_eval"] == "3", "the outer parameter was not stored")
+
+
+def test_gui_hooks() -> None:
+    php = GUI_PATH.read_text(encoding="utf-8")
+    js = GUI_JS_PATH.read_text(encoding="utf-8")
+    _check("Wrap as meta-job" in php, "the meta-job button is missing")
+    _check('id="meta_job_outer"' in php, "the outer meta-job layer is missing")
+    _check('id="meta_job_inner_frame"' in php, "the inner job frame is missing")
+    _check('id="inner_raw_command"' in php, "the raw inner command field is missing")
+    _check(".tools/omniopt_param_meta" in js, "the GUI does not call the meta-job runner")
+    _check("meta_job_shell_command" in js and "download_meta_job_json" in js, "the GUI output actions are missing")
+
+
+def main() -> int:
+    tests = [
+        test_self_check,
+        test_outer_and_inner_commands,
+        test_worker_end_to_end,
+        test_gui_hooks,
+    ]
+    for test in tests:
+        print(f"[param-meta] running {test.__name__} ...")
+        test()
+        print(f"[param-meta] ok {test.__name__}")
+    print("[param-meta] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[param-meta] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[param-meta] ERROR: {error}. Run with Python --traceback for details.")
+        raise

@@ -247,7 +247,7 @@ def _auto_training_config(
         "max_eval": numbers["max_eval"],
         "num_random_steps": numbers["num_random_steps"],
         "num_parallel_jobs": numbers["num_parallel_jobs"],
-        "baseline_setting": "default",
+        "baseline_setting": "BOTORCH_MODULAR" if "BOTORCH_MODULAR" in models else models[0],
         "base_args": [
             "--run_mode", mode,
             "--mem_gb", str(numbers["mem_gb"]),

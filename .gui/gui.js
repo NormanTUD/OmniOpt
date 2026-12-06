@@ -1745,6 +1745,8 @@ function update_command() {
 		$("#constraints_error").html("");
 	}
 
+	$("#inner_raw_command").val(command);
+
 	var errors_visible = false;
 	$(".parameterError").each(function (i, e) {
 		if(is_visible($(e))) {
@@ -1823,6 +1825,10 @@ function update_command() {
 	}
 
 	show_warnings_and_errors(warnings, errors);
+
+	if ($("#meta_job_outer").is(":visible")) {
+		update_meta_job_preview();
+	}
 
 	update_url();
 
@@ -3993,8 +3999,229 @@ function isAnyLogScaleSet() {
     return $(".log_scale:checked").length > 0;
 }
 
+
+function meta_job_random_seeds(count) {
+	var seeds = [];
+	var used = Object.create(null);
+	var length = Math.max(1, parseInt(count, 10) || 5);
+	var cryptoObj = (typeof window !== "undefined" && window.crypto) ? window.crypto : null;
+	while (seeds.length < length) {
+		var value;
+		if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+			var buffer = new Uint32Array(1);
+			cryptoObj.getRandomValues(buffer);
+			value = (buffer[0] % 999999999) + 1;
+		} else {
+			value = Math.floor(Math.random() * 999999999) + 1;
+		}
+		if (!used[value]) {
+			used[value] = true;
+			seeds.push(value);
+		}
+	}
+	return seeds;
+}
+
+function meta_job_parse_seeds() {
+	var text = ($("#meta_job_seeds").val() || "").trim();
+	if (text === "") {
+		text = meta_job_random_seeds(5).join(",");
+		$("#meta_job_seeds").val(text);
+	}
+	var result = [];
+	text.split(",").forEach(function(part) {
+		var value = parseInt(String(part).trim(), 10);
+		if (!isNaN(value) && result.indexOf(value) === -1) {
+			result.push(value);
+		}
+	});
+	return result;
+}
+
+function meta_job_initialize_controls() {
+	var $model = $("#meta_job_outer_model");
+	if ($model.length && $model.find("option").length === 0) {
+		(valid_models || []).forEach(function(name) {
+			$model.append($("<option></option>").attr("value", name).text(name));
+		});
+		if ((valid_models || []).indexOf("AUTO") >= 0) {
+			$model.val("AUTO");
+		}
+	}
+}
+
+function meta_job_result_specs() {
+	var text = ($("#result_names").val() || "").trim();
+	if (text === "") return [];
+	return text.split(/\s+/).filter(Boolean).map(function(entry) {
+		var parts = entry.split("=");
+		var name = parts[0];
+		var mode = (parts.length > 1 ? parts[1] : "min").toLowerCase();
+		return { name: name, mode: mode === "max" ? "max" : "min" };
+	});
+}
+
+function meta_job_add_range(specs, name, valueType) {
+	if (!$("#meta_tune_" + name).is(":checked")) return;
+	var minValue = $("#meta_min_" + name).val();
+	var maxValue = $("#meta_max_" + name).val();
+	if (minValue === "" || maxValue === "") {
+		throw new Error("Missing min/max for " + name);
+	}
+	specs.push({
+		name: name,
+		type: "range",
+		min: minValue,
+		max: maxValue,
+		value_type: valueType,
+		flag: "--" + name
+	});
+}
+
+function build_meta_job_config() {
+	var name = ($("#meta_job_name").val() || "meta_job").trim().replace(/[^a-zA-Z0-9_.-]+/g, "_");
+	var specs = [];
+	if ($("#meta_tune_model").is(":checked")) {
+		specs.push({
+			name: "model",
+			type: "choice",
+			values: (valid_models || []).filter(function(item) { return item !== "AUTO"; }),
+			flag: "--model"
+		});
+	}
+	meta_job_add_range(specs, "max_eval", "int");
+	meta_job_add_range(specs, "num_random_steps", "int");
+	meta_job_add_range(specs, "auto_optimizer_min_observations", "int");
+	meta_job_add_range(specs, "auto_optimizer_performance_bonus", "float");
+	meta_job_add_range(specs, "auto_optimizer_hysteresis_margin", "float");
+	meta_job_add_range(specs, "auto_optimizer_exploration_jitter", "float");
+	if (specs.length === 0) {
+		throw new Error("Select at least one OmniOpt parameter to tune.");
+	}
+	var resultSpecs = meta_job_result_specs();
+	if (resultSpecs.length === 0) {
+		throw new Error("The inner job needs at least one result name.");
+	}
+	var scoreResult = ($("#meta_job_score_result").val() || "").trim();
+	if (scoreResult === "") {
+		scoreResult = resultSpecs[0].name;
+	}
+	var scoreMode = resultSpecs[0].mode;
+	resultSpecs.forEach(function(item) {
+		if (item.name === scoreResult) scoreMode = item.mode;
+	});
+	var rawCommand = ($("#inner_raw_command").val() || "").trim();
+	if (rawCommand === "") {
+		throw new Error("The inner OmniOpt command is not ready yet.");
+	}
+	return {
+		version: 1,
+		kind: "omniopt_gui_meta_job",
+		name: name,
+		outer: {
+			output_dir: "runs/meta_jobs/" + name,
+			model: $("#meta_job_outer_model").val() || "AUTO",
+			max_eval: parseInt($("#meta_job_outer_max_eval").val(), 10) || 16,
+			num_random_steps: parseInt($("#meta_job_outer_num_random_steps").val(), 10) || 4,
+			num_parallel_jobs: Math.max(1, parseInt($("#meta_job_outer_parallel_jobs").val(), 10) || 1),
+			seeds: meta_job_parse_seeds(),
+			run_mode: $("#meta_job_run_mode").val() || "auto",
+			mem_gb: "2",
+			time: "00:30:00",
+			worker_timeout: "1800",
+			tuned_parameters: specs
+		},
+		inner: {
+			experiment_name: name + "_inner",
+			base_command: rawCommand,
+			result_names: resultSpecs.map(function(item) { return item.name + "=" + item.mode; }),
+			timeout: 1800,
+			keep_runs: false
+		},
+		score: {
+			result: scoreResult,
+			mode: scoreMode,
+			runtime_weight: 0.01,
+			failure_penalty: 0.5
+		}
+	};
+}
+
+function meta_job_json_text(config) {
+	return JSON.stringify(config, null, 2) + "\n";
+}
+
+function meta_job_shell_command(config, jsonText) {
+	var encoded = btoa(unescape(encodeURIComponent(jsonText)));
+	var path = "runs/meta_jobs/" + config.name + "/meta_job.json";
+	return "python3 - <<'PY'\n" +
+		"import base64, pathlib, subprocess, sys\n" +
+		"path = pathlib.Path(" + JSON.stringify(path) + ")\n" +
+		"path.parent.mkdir(parents=True, exist_ok=True)\n" +
+		"path.write_bytes(base64.b64decode(" + JSON.stringify(encoded) + "))\n" +
+		"sys.exit(subprocess.call([sys.executable, '.tools/omniopt_param_meta', '--config', str(path)]))\n" +
+		"PY";
+}
+
+function update_meta_job_preview() {
+	if (!$("#meta_job_outer").length || !$("#meta_job_outer").is(":visible")) return;
+	try {
+		var config = build_meta_job_config();
+		var text = meta_job_json_text(config);
+		$("#meta_job_preview").text(text);
+		$("#meta_job_command_box").text(meta_job_shell_command(config, text));
+	} catch (error) {
+		$("#meta_job_preview").text("Meta-job is not ready:\n" + (error && error.message ? error.message : error));
+		$("#meta_job_command_box").text("");
+	}
+}
+
+function toggle_meta_job() {
+	var $outer = $("#meta_job_outer");
+	var opening = !$outer.is(":visible");
+	meta_job_initialize_controls();
+	if (opening && ($("#meta_job_seeds").val() || "").trim() === "") {
+		$("#meta_job_seeds").val(meta_job_random_seeds(5).join(","));
+	}
+	$outer.toggle(opening);
+	$("#meta_job_inner_frame").toggleClass("meta_job_active", opening);
+	$("#meta_job_toggle_button").text(opening ? "Hide meta-job layer" : "Wrap as meta-job");
+	$("#meta_job_state").text(opening ? "Outer meta-job active around the inner job" : "Normal single job");
+	if (opening) {
+		update_meta_job_preview();
+	}
+}
+
+function copy_meta_job_command() {
+	var text = $("#meta_job_command_box").text();
+	if (text) {
+		copy_to_clipboard(text);
+	}
+}
+
+function download_meta_job_json() {
+	try {
+		var config = build_meta_job_config();
+		var text = meta_job_json_text(config);
+		var blob = new Blob([text], {type: "application/json"});
+		var link = document.createElement("a");
+		link.href = URL.createObjectURL(blob);
+		link.download = config.name + "_meta_job.json";
+		document.body.appendChild(link);
+		link.click();
+		setTimeout(function() {
+			URL.revokeObjectURL(link.href);
+			link.remove();
+		}, 0);
+	} catch (error) {
+		alert("Meta-job is not ready: " + (error && error.message ? error.message : error));
+	}
+}
+
 function run_when_document_ready () {
 	create_tables();
+
+	meta_job_initialize_controls();
 
 	update_partition_options();
 

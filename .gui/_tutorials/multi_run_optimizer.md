@@ -14,6 +14,19 @@ The multi-run optimizer is the general feature where one OmniOpt run starts othe
 
 Do not mix the two commands in your head. Use AUTO when you want one run to adapt itself. Use multi-run when you want evidence across many runs or want to optimize the settings of OmniOpt.
 
+## Wrap a normal job as a GUI meta-job
+
+The GUI has a separate **Wrap as meta-job** button. It does not use the problem catalog and it is independent of `.tools/create_meta_optimizer`.
+
+1. Define the normal inner job in the GUI exactly as usual.
+2. Press **Wrap as meta-job**.
+3. Choose which OmniOpt parameters the outer job may tune, for example `model`, `max_eval`, `num_random_steps` or AUTO selection parameters.
+4. Download the JSON or copy the generated command.
+
+The outer OmniOpt run searches over the selected OmniOpt parameters. Every outer trial starts one normal inner OmniOpt run with those values, reads the inner result, and returns one `SCORE` to the outer run. The command uses `.tools/omniopt_param_meta`, not the catalog generator.
+
+The inner job stays visible and editable inside the blue frame. The outer frame only adds the meta parameters that control how OmniOpt runs the normal job.
+
 ## Generate a safe multi-run from the catalog
 
 The catalog at `.tools/meta_optimizer_catalog.json` maps problem groups to the AUTO groups they exercise, their synthetic and real dataset options, their run programs and their safe size tiers. The generator reads that catalog and writes everything into `runs/meta_optimizer/<name>` by default, so the repository root stays clean.

@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+"""Run a GUI-defined meta job that tunes OmniOpt parameters for an inner job."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import csv
+import hashlib
+import json
+import math
+import os
+import shlex
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+OMNIOPT = REPO_ROOT / "omniopt"
+RESULT_NAME = "SCORE"
+
+
+def _output_path(value: Any) -> Path:
+    path = Path(str(value or "runs/meta_jobs")).expanduser()
+    return path.resolve() if path.is_absolute() else (REPO_ROOT / path).resolve()
+
+
+def _read_json(path: Path) -> Dict[str, Any]:
+    with open(path, mode="r", encoding="utf-8") as stream:
+        data = json.load(stream)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} does not contain a JSON object")
+    return data
+
+
+def _write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, mode="w", encoding="utf-8") as stream:
+        json.dump(payload, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+
+
+def _safe_int(value: Any, default: int) -> int:
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(value: Any, default: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    return number if math.isfinite(number) else default
+
+
+def _run_mode(outer: Dict[str, Any]) -> str:
+    requested = str(outer.get("run_mode", "auto")).lower()
+    if requested == "auto":
+        return "slurm" if shutil.which("sbatch") else "local"
+    if requested not in ("local", "slurm"):
+        raise ValueError("outer.run_mode must be auto, local or slurm")
+    return requested
+
+
+def _outer_parameter_row(spec: Dict[str, Any]) -> List[str]:
+    name = str(spec.get("name", "")).strip()
+    if not name:
+        raise ValueError("Every tuned parameter needs a name")
+    kind = str(spec.get("type", "range"))
+    if kind == "range":
+        value_type = str(spec.get("value_type", "float"))
+        row = [name, "range", str(spec.get("min", 0)), str(spec.get("max", 1)), value_type]
+        if spec.get("log_scale"):
+            row.append("true")
+        return row
+    if kind == "choice":
+        values = spec.get("values", [])
+        if isinstance(values, str):
+            text = values
+        else:
+            text = ",".join(str(item) for item in values)
+        if not text:
+            raise ValueError(f"Tuned choice parameter {name} has no values")
+        return [name, "choice", text]
+    if kind == "fixed":
+        return [name, "fixed", str(spec.get("value", ""))]
+    raise ValueError(f"Unsupported tuned parameter type: {kind}")
+
+
+def _worker_program(config_path: Path, specs: Sequence[Dict[str, Any]], python: str) -> str:
+    parts = [
+        shlex.quote(python),
+        shlex.quote(str(THIS_DIR / "omniopt_param_meta")),
+        "--config", shlex.quote(str(config_path)),
+        "--worker",
+    ]
+    for spec in specs:
+        name = str(spec["name"])
+        parts.append("--param")
+        parts.append(shlex.quote(f"{name}=%({name})"))
+    return " ".join(parts)
+
+
+def _build_outer_command(
+    config_path: Path,
+    config: Dict[str, Any],
+    seed: int,
+    output_dir: Path,
+    mode: str,
+    python: str,
+) -> Tuple[List[str], Path, str]:
+    outer = config.get("outer") if isinstance(config.get("outer"), dict) else {}
+    specs = outer.get("tuned_parameters") or []
+    if not isinstance(specs, list) or not specs:
+        raise ValueError("outer.tuned_parameters must contain at least one OmniOpt parameter")
+    name = str(config.get("name") or "meta_job")
+    experiment = f"{name}_seed_{seed}"
+    seed_dir = output_dir / f"seed_{seed}"
+    program = _worker_program(config_path, specs, python)
+    encoded = base64.b64encode(program.encode("utf-8")).decode("ascii")
+    command = [
+        str(OMNIOPT),
+        "--experiment_name", experiment,
+        "--run_dir", str(seed_dir),
+        "--run_mode", mode,
+        "--seed", str(seed),
+        "--model", str(outer.get("model") or "AUTO"),
+        "--max_eval", str(_safe_int(outer.get("max_eval"), 16)),
+        "--num_random_steps", str(_safe_int(outer.get("num_random_steps"), 4)),
+        "--num_parallel_jobs", str(max(1, _safe_int(outer.get("num_parallel_jobs"), 1))),
+        "--run_program", encoded,
+        "--result_names", f"{RESULT_NAME}=min",
+    ]
+    if mode == "slurm":
+        if str(outer.get("partition", "")):
+            command.extend(["--partition", str(outer["partition"])])
+        command.extend(["--gpus", str(outer.get("gpus", "1"))])
+        command.extend(["--mem_gb", str(outer.get("mem_gb", "16"))])
+        command.extend(["--time", str(outer.get("time", "02:00:00"))])
+        command.extend(["--worker_timeout", str(outer.get("worker_timeout", "7200"))])
+        if outer.get("cpus_per_task"):
+            command.extend(["--cpus_per_task", str(outer["cpus_per_task"])])
+        if outer.get("nodes_per_job"):
+            command.extend(["--nodes_per_job", str(outer["nodes_per_job"])])
+    else:
+        command.extend(["--mem_gb", str(outer.get("mem_gb", "2"))])
+        command.extend(["--time", str(outer.get("time", "00:30:00"))])
+        command.extend(["--worker_timeout", str(outer.get("worker_timeout", "1800"))])
+    for spec in specs:
+        command.append("--parameter")
+        command.extend(_outer_parameter_row(spec))
+    extra = outer.get("extra_args") or []
+    if isinstance(extra, list):
+        command.extend(str(item) for item in extra)
+    return command, seed_dir, experiment
+
+
+def _latest_run_folder(run_root: Path, experiment: str) -> str:
+    base = run_root / experiment
+    if not base.is_dir():
+        return ""
+    candidates = sorted(
+        (int(entry.name), str(entry))
+        for entry in base.iterdir()
+        if entry.is_dir() and entry.name.isdigit()
+    )
+    return candidates[-1][1] if candidates else ""
+
+
+def _read_best_score(results_path: str) -> Tuple[Optional[float], int]:
+    best: Optional[float] = None
+    completed = 0
+    if not os.path.exists(results_path):
+        return None, 0
+    with open(results_path, mode="r", encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream):
+            if str(row.get("trial_status", "")).upper() != "COMPLETED":
+                continue
+            try:
+                value = float(str(row.get(RESULT_NAME, "")))
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(value):
+                continue
+            completed += 1
+            if best is None or value < best:
+                best = value
+    return best, completed
+
+
+def _parse_param_tokens(tokens: Sequence[str]) -> Dict[str, str]:
+    values: Dict[str, str] = {}
+    for token in tokens:
+        if "=" not in token:
+            raise ValueError(f"Worker parameter must be name=value, got {token!r}")
+        name, value = token.split("=", 1)
+        values[name.strip()] = value.strip()
+    return values
+
+
+def _signature(values: Dict[str, Any]) -> str:
+    encoded = json.dumps(values, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha1(encoded, usedforsecurity=False).hexdigest()[:16]
+
+
+def _result_specs(inner: Dict[str, Any]) -> List[Tuple[str, str]]:
+    raw = inner.get("result_names") or []
+    if not isinstance(raw, list):
+        raise ValueError("inner.result_names must be a list")
+    specs: List[Tuple[str, str]] = []
+    for item in raw:
+        text = str(item).strip()
+        if not text:
+            continue
+        if "=" in text:
+            name, mode = text.split("=", 1)
+            mode = mode.strip().lower()
+        else:
+            name, mode = text, "min"
+        if not name or mode not in ("min", "max"):
+            raise ValueError(f"Invalid result specification: {text}")
+        specs.append((name.strip(), mode))
+    if not specs:
+        raise ValueError("inner.result_names must contain at least one result")
+    return specs
+
+
+def _base_command(inner: Dict[str, Any]) -> List[str]:
+    raw = inner.get("base_command")
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("inner.base_command is missing")
+    tokens = shlex.split(raw)
+    for index, token in enumerate(tokens):
+        if os.path.basename(token) == "omniopt":
+            return tokens[index + 1:]
+    raise ValueError("inner.base_command does not call omniopt")
+
+
+def _build_inner_command(
+    config: Dict[str, Any],
+    values: Dict[str, str],
+    output_dir: Path,
+) -> Tuple[List[str], Path, str, Dict[str, Any]]:
+    inner = config.get("inner") if isinstance(config.get("inner"), dict) else {}
+    outer = config.get("outer") if isinstance(config.get("outer"), dict) else {}
+    signature = _signature(values)
+    inner_root = output_dir / "inner_runs" / signature
+    experiment = f"{inner.get('experiment_name') or 'inner_job'}_{signature}"
+    seed = inner.get("seed")
+    if seed in (None, ""):
+        seed = int(signature, 16) % 1_000_000
+    command = [str(OMNIOPT), *_base_command(inner)]
+    command.extend([
+        "--experiment_name", experiment,
+        "--run_dir", str(inner_root),
+        "--run_mode", "local",
+        "--no_sleep",
+        "--seed", str(seed),
+    ])
+    for spec in outer.get("tuned_parameters") or []:
+        name = str(spec.get("name", ""))
+        if name not in values:
+            continue
+        flag = str(spec.get("flag") or f"--{name}")
+        command.extend([flag, values[name]])
+    specs = _result_specs(inner)
+    command.extend(["--result_names", *[f"{name}={mode}" for name, mode in specs]])
+    timeout = max(60, _safe_int(inner.get("timeout"), 1800))
+    metadata = {"signature": signature, "values": values, "result_specs": specs, "timeout": timeout}
+    return command, inner_root, experiment, metadata
+
+
+def _read_inner_metrics(results_path: str, specs: Sequence[Tuple[str, str]]) -> Dict[str, Any]:
+    values: Dict[str, List[float]] = {name: [] for name, _mode in specs}
+    runtimes: List[float] = []
+    completed = 0
+    if os.path.exists(results_path):
+        with open(results_path, mode="r", encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                if str(row.get("trial_status", "")).upper() != "COMPLETED":
+                    continue
+                completed += 1
+                runtime = _safe_float(row.get("run_time"), math.nan)
+                if math.isfinite(runtime):
+                    runtimes.append(runtime)
+                for name, _mode in specs:
+                    value = _safe_float(row.get(name), math.nan)
+                    if math.isfinite(value):
+                        values.setdefault(name, []).append(value)
+    best: Dict[str, Optional[float]] = {}
+    for name, mode in specs:
+        series = values.get(name) or []
+        best[name] = (min(series) if mode == "min" else max(series)) if series else None
+    return {
+        "completed": completed,
+        "best": best,
+        "median_runtime": statistics.median(runtimes) if runtimes else 0.0,
+    }
+
+
+def _score_value(
+    config: Dict[str, Any],
+    metrics: Dict[str, Any],
+) -> float:
+    score = config.get("score") if isinstance(config.get("score"), dict) else {}
+    specs = _result_specs(config.get("inner") or {})
+    name = str(score.get("result") or specs[0][0])
+    mode = str(score.get("mode") or dict(specs).get(name, specs[0][1])).lower()
+    best_values = metrics.get("best") or {}
+    best = best_values.get(name)
+    if best is None:
+        return 1.0e9
+    objective = float(best) if mode == "min" else -float(best)
+    runtime_weight = _safe_float(score.get("runtime_weight"), 0.01)
+    failure_penalty = _safe_float(score.get("failure_penalty"), 0.5)
+    success = 1.0 if int(metrics.get("completed", 0)) > 0 else 0.0
+    return objective + runtime_weight * float(metrics.get("median_runtime", 0.0)) + failure_penalty * (1.0 - success)
+
+
+def _run_worker(config_path: Path, param_tokens: Sequence[str]) -> int:
+    config = _read_json(config_path)
+    values = _parse_param_tokens(param_tokens)
+    output_dir = _output_path((config.get("outer") or {}).get("output_dir"))
+    command, inner_root, experiment, metadata = _build_inner_command(config, values, output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print("INNER_COMMAND: " + " ".join(shlex.quote(part) for part in command), flush=True)
+    started = time.time()
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=metadata["timeout"],
+            check=False,
+        )
+        output = (completed.stdout or "") + (completed.stderr or "")
+        return_code = completed.returncode
+    except subprocess.TimeoutExpired:
+        output = "inner OmniOpt run timed out"
+        return_code = 124
+    run_folder = _latest_run_folder(inner_root, experiment)
+    metrics = _read_inner_metrics(os.path.join(run_folder, "results.csv"), metadata["result_specs"]) if run_folder else {
+        "completed": 0, "best": {}, "median_runtime": 0.0,
+    }
+    score = _score_value(config, metrics)
+    metrics_dir = output_dir / "worker_metrics"
+    metrics_dir.mkdir(parents=True, exist_ok=True)
+    metrics_path = metrics_dir / f"trial_{metadata['signature']}_{uuid.uuid4().hex[:8]}.json"
+    _write_json(metrics_path, {
+        "version": 1,
+        "kind": "omniopt_gui_meta_job_worker",
+        "parameters": values,
+        "signature": metadata["signature"],
+        "inner_command": command,
+        "inner_run_folder": run_folder,
+        "inner_exit_code": return_code,
+        "inner_elapsed_seconds": time.time() - started,
+        "inner_metrics": metrics,
+        "score": score,
+        "output_tail": output.splitlines()[-40:],
+    })
+    print(f"SCORE: {score:.12g}", flush=True)
+    print(f"INNER_METRICS: {metrics_path}", flush=True)
+    return 0
+
+
+def _run_outer(config_path: Path, dry_run: bool) -> int:
+    config = _read_json(config_path)
+    outer = config.get("outer") if isinstance(config.get("outer"), dict) else {}
+    output_dir = _output_path(outer.get("output_dir"))
+    mode = _run_mode(outer)
+    if mode == "slurm" and shutil.which("sbatch") is None:
+        print("[param-meta] Slurm was requested but sbatch is not available.", file=sys.stderr)
+        return 2
+    seeds = outer.get("seeds") or [1]
+    if not isinstance(seeds, list):
+        seeds = [seeds]
+    seeds = [int(seed) for seed in seeds]
+    python = str(outer.get("worker_python") or sys.executable)
+    commands = [
+        _build_outer_command(config_path, config, seed, output_dir, mode, python)
+        for seed in seeds
+    ]
+    print(f"[param-meta] mode: {mode}")
+    for command, _seed_dir, _experiment in commands:
+        print("[param-meta] outer command:")
+        print(" ".join(shlex.quote(part) for part in command))
+    if dry_run:
+        print("[param-meta] dry run finished")
+        return 0
+    output_dir.mkdir(parents=True, exist_ok=True)
+    summary: Dict[str, Any] = {
+        "version": 1,
+        "kind": "omniopt_gui_meta_job_summary",
+        "name": str(config.get("name") or "meta_job"),
+        "mode": mode,
+        "seeds": seeds,
+        "runs": [],
+    }
+    best: Optional[Dict[str, Any]] = None
+    for command, seed_dir, experiment in commands:
+        started = time.time()
+        print(f"[param-meta] starting {experiment}", flush=True)
+        proc = subprocess.run(command, cwd=str(REPO_ROOT), check=False)
+        run_folder = _latest_run_folder(seed_dir, experiment)
+        score, completed = _read_best_score(os.path.join(run_folder, "results.csv")) if run_folder else (None, 0)
+        row = {
+            "seed": int(experiment.rsplit("_", 1)[-1]),
+            "experiment": experiment,
+            "exit_code": proc.returncode,
+            "runtime_seconds": time.time() - started,
+            "run_folder": run_folder,
+            "best_score": score,
+            "completed_trials": completed,
+        }
+        summary["runs"].append(row)
+        if score is not None and (best is None or score < float(best["best_score"])):
+            best = row
+    summary["best"] = best
+    summary_path = output_dir / "meta_job_summary.json"
+    _write_json(summary_path, summary)
+    if best is not None:
+        print(f"[param-meta] best score: {best['best_score']}")
+        print(f"[param-meta] best run:   {best['run_folder']}")
+    print(f"[param-meta] summary:    {summary_path}")
+    return 0 if all(row["exit_code"] == 0 for row in summary["runs"]) else 1
+
+
+def _self_check() -> int:
+    config = {
+        "version": 1,
+        "kind": "omniopt_gui_meta_job",
+        "name": "self_check",
+        "outer": {
+            "output_dir": "runs/meta_jobs/self_check",
+            "model": "AUTO",
+            "max_eval": 4,
+            "num_random_steps": 2,
+            "num_parallel_jobs": 1,
+            "seeds": [1],
+            "run_mode": "local",
+            "tuned_parameters": [
+                {"name": "model", "type": "choice", "values": ["BOTORCH_MODULAR", "TPE"], "flag": "--model"},
+                {"name": "max_eval", "type": "range", "min": 2, "max": 6, "value_type": "int", "flag": "--max_eval"},
+            ],
+        },
+        "inner": {
+            "experiment_name": "inner",
+            "base_command": "./omniopt --experiment_name inner --run_dir runs/x --run_mode local --model AUTO --max_eval 2 --num_random_steps 1 --run_program 'ZWNobyB4' --result_names 'loss=min' --parameter x range 0 1 float",
+            "result_names": ["loss=min"],
+        },
+        "score": {"result": "loss", "mode": "min", "runtime_weight": 0.0, "failure_penalty": 0.5},
+    }
+    with tempfile.TemporaryDirectory(prefix="param_meta_") as tmp:
+        path = Path(tmp) / "meta_job.json"
+        _write_json(path, config)
+        outer_command, _seed_dir, _experiment = _build_outer_command(
+            path, config, 1, Path(tmp) / "out", "local", sys.executable
+        )
+        if not any(part == "--run_program" for part in outer_command):
+            raise AssertionError("the outer command has no worker program")
+        if outer_command.count("--parameter") != 2:
+            raise AssertionError("the tuned parameters are missing")
+        inner_command, _root, _experiment, metadata = _build_inner_command(
+            config, {"model": "TPE", "max_eval": "4"}, Path(tmp) / "out"
+        )
+        if "--model" not in inner_command or "TPE" not in inner_command:
+            raise AssertionError("the tuned model is not forwarded to the inner command")
+        if "--max_eval" not in inner_command or "4" not in inner_command:
+            raise AssertionError("the tuned max_eval is not forwarded to the inner command")
+        if metadata["result_specs"] != [("loss", "min")]:
+            raise AssertionError("the result specifications were not parsed")
+    print("[param-meta] self check passed")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Tune OmniOpt parameters around a normal inner job defined by the GUI."
+    )
+    parser.add_argument("--config", help="Path to the GUI meta job JSON.")
+    parser.add_argument("--worker", action="store_true", help="Internal worker mode.")
+    parser.add_argument("--param", action="append", default=None, help="Internal worker parameter name=value.")
+    parser.add_argument("--dry-run", action="store_true", help="Print the outer commands without running.")
+    parser.add_argument("--self-check", action="store_true", help="Run fast internal checks.")
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.self_check:
+        return _self_check()
+    if not args.config:
+        print("[param-meta] --config is required", file=sys.stderr)
+        return 2
+    config_path = Path(args.config).resolve()
+    try:
+        if args.worker:
+            return _run_worker(config_path, args.param or [])
+        return _run_outer(config_path, args.dry_run)
+    except (OSError, ValueError, KeyError) as error:
+        print(f"[param-meta] Error: {error}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

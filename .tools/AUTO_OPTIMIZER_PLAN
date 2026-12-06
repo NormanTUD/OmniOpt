@@ -396,6 +396,10 @@ Documentation checker regression (2026-12-06)
 [x] The live AUTO panel only appears after a successful real model switch.
     The active model is initialized from the Ax generation node, so it no
     longer reports a false "none -> BOTORCH_MODULAR" switch after SOBOL.
+[x] gui.php has a "Wrap as meta-job" layer around the normal inner job. The
+    outer layer tunes selected OmniOpt parameters with an outer OmniOpt run.
+    It writes a JSON download and a self-contained command using the separate
+    .tools/omniopt_param_meta runner, not create_meta_optimizer.
 [x] pylint on .auto_optimizer.py now passes 10.00/10. Removed the unnecessary
     lambda by using a lazy module function, and used current_model in the
     recommendation records instead of leaving it unused. Re-ran the AUTO metric

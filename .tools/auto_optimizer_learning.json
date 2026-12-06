@@ -8,22 +8,37 @@
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
       "OPTUNA_CMAES": 0.0,
-      "OPTUNA_GP": 0.0
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
+      "OPTUNA_TPE": 0.0,
+      "RANDOMFOREST": 0.6360293919604424
     }
   },
-  "generated_at": "2026-12-06T12:26:13Z",
+  "generated_at": "2026-12-06T12:42:10Z",
   "groups": {
     "cheap_local": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
       "OPTUNA_CMAES": 0.0,
-      "OPTUNA_GP": 0.0
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
+      "OPTUNA_TPE": 0.0,
+      "RANDOMFOREST": 0.636
     },
     "smooth_low_dimensional": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
       "OPTUNA_CMAES": 0.0,
-      "OPTUNA_GP": 0.0
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
+      "OPTUNA_TPE": 0.0,
+      "RANDOMFOREST": 0.636
     }
   },
   "kind": "omniopt_auto_optimizer_learning",

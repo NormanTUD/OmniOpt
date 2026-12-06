@@ -1345,7 +1345,7 @@ function update_table_row (item, errors, warnings, command) {
 				if (item.type == "number" || value.matches(/^[a-zA-Z0-9=_]+$/)) {
 					command += " --" + item.id + "=" + value;
 				} else {
-					command += " --" + item.id + "='" + value + "'";
+					command += " --" + item.id + "=" + value;
 				}
 			}
 		}
@@ -1356,9 +1356,9 @@ function update_table_row (item, errors, warnings, command) {
 		}
 		$("#" + item.id + "_error").html("").hide();
 	} else if (item.id == "external_generator") {
-		command += " --" + item.id + "='" + encode_base64(value) + "'";
+		command += " --" + item.id + "=" + encode_base64(value);
 	} else if (item.id == "run_program_once") {
-		command += " --" + item.id + "='" + encode_base64(value) + "'";
+		command += " --" + item.id + "=" + encode_base64(value);
 	} else if (item.id == "run_program") {
 		// When a formula is active, the run_program is auto-generated from
 		// it, so the placeholder-vs-parameter cross-check is misleading.
@@ -1431,14 +1431,14 @@ function update_table_row (item, errors, warnings, command) {
 
 		value = encode_base64(value);
 
-		command += " --" + item.id + "='" + value + "'";
+		command += " --" + item.id + "=" + value;
 		$("#" + item.id).css("background-color", "");
 	} else {
 		if(!errors.length) {
 			if (item.id != "constraints") {
 				if (item.id == "result_names") {
 					value = value.replace(/\s+/g, ' ').trim()
-					command += ` --${item.id} '${value}'`
+					command += ` --${item.id} ${value}`
 				} else {
 					command += " --" + item.id + "=" + value;
 				}
@@ -1525,9 +1525,35 @@ function update_command() {
 	}
 
 	var formulaHandledIds = new Set(["formula", "formula_mode"]);
+	var autoOptimizerIds = new Set([
+		"auto_optimizer_defaults_file",
+		"auto_optimizer_min_observations",
+		"auto_optimizer_performance_bonus",
+		"auto_optimizer_exploration_jitter",
+		"auto_optimizer_hysteresis_margin",
+		"auto_optimizer_fallback_model",
+		"auto_optimizer_default_group_score",
+		"auto_optimizer_high_dimension_parameters",
+		"auto_optimizer_low_dimension_parameters",
+		"auto_optimizer_expensive_runtime_seconds",
+		"auto_optimizer_very_expensive_runtime_seconds",
+		"auto_optimizer_moderate_runtime_seconds",
+		"auto_optimizer_near_zero_fraction",
+		"auto_optimizer_discrete_unique_ratio",
+		"auto_optimizer_multimodal_holes",
+		"auto_optimizer_roughness_threshold",
+		"auto_optimizer_noise_threshold",
+		"auto_optimizer_plateau_length",
+		"auto_optimizer_topology_resolution",
+		"auto_optimizer_knn_neighbors",
+		"auto_optimizer_max_analysis_rows"
+	]);
+	var autoOptimizerActive = ($("#model").val() === "AUTO")
+		|| (($("#auto_optimizer_defaults_file").val() || "").trim() !== "");
 	function processTableData(_tableData) {
 		_tableData.forEach(function(item) {
 			if (formulaHandledIds.has(item.id)) return;
+			if (autoOptimizerIds.has(item.id) && !autoOptimizerActive) return;
 			if (!item.use_in_curl_bash) {
 				var command_error_and_warning = update_table_row(item, errors, warnings, command);
 				command = command_error_and_warning[0];
@@ -1555,7 +1581,7 @@ function update_command() {
 		if (formulaText) {
 			try {
 				var b64 = btoa(unescape(encodeURIComponent(formulaText)));
-				command += " --formula='" + b64 + "'";
+				command += " --formula=" + b64;
 				if (formulaMode && formulaMode !== "auto") {
 					command += " --formula_mode=" + formulaMode;
 				}
@@ -1725,7 +1751,7 @@ function update_command() {
 			return el.trim();
 		});
 		for (var r = 0; r < _constraints.length; r++) {
-			command += " --experiment_constraints '" + encode_base64(add_equation_spaces(_constraints[r])) + "'";
+			command += " --experiment_constraints " + encode_base64(add_equation_spaces(_constraints[r]));
 		}
 
 		var constraints_string = $("#constraints").val();

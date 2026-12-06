@@ -5,6 +5,7 @@
 	$tools_dir = __DIR__ . "/../.tools";
 	$learning_file = ao_safe_tools_file("auto_optimizer_learning.json", $tools_dir, 67108864);
 	$learning = ao_read_json_file($learning_file, 67108864);
+	$meta_file = ao_safe_tools_file("meta_runs.jsonl", $tools_dir, 8388608);
 	$catalog_file = ao_safe_tools_file("meta_optimizer_catalog.json", $tools_dir, 8388608);
 	$catalog = ao_read_json_file($catalog_file, 8388608);
 	if (is_array($learning) && isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"]) && isset($catalog["problem_groups"]) && is_array($catalog["problem_groups"])) {
@@ -1098,6 +1099,383 @@
 		}
 		echo "</div>";
 	}
+
+	function ao_l_strength_matrix_payload($learning, array $groups): array {
+		$groups_by_metric = isset($learning["groups_by_metric"]) && is_array($learning["groups_by_metric"]) ? $learning["groups_by_metric"] : array();
+		$score_mode = isset($learning["score_mode"]) ? (string)$learning["score_mode"] : "best_so_far";
+		$metric_scores = isset($groups_by_metric[$score_mode]) && is_array($groups_by_metric[$score_mode]) ? $groups_by_metric[$score_mode] : $groups;
+		if (!is_array($metric_scores) || !count($metric_scores)) {
+			return array();
+		}
+		$stage_groups = isset($learning["stage_groups"]) && is_array($learning["stage_groups"]) ? $learning["stage_groups"] : array();
+		$stage_labels = array_keys($stage_groups);
+		$early_stage = count($stage_labels) ? (string)$stage_labels[0] : "";
+		$late_stage = count($stage_labels) ? (string)$stage_labels[count($stage_labels) - 1] : "";
+		$evidence = isset($learning["group_evidence"]) && is_array($learning["group_evidence"]) ? $learning["group_evidence"] : array();
+		$group_names = array();
+		$models = array();
+		foreach ($metric_scores as $group => $scores) {
+			if (!is_array($scores)) {
+				continue;
+			}
+			$group = (string)$group;
+			$group_names[] = $group;
+			foreach ($scores as $model => $score) {
+				if (is_numeric($score)) {
+					$models[(string)$model] = true;
+				}
+			}
+		}
+		if (!count($group_names) || !count($models)) {
+			return array();
+		}
+		$average = array();
+		foreach (array_keys($models) as $model) {
+			$values = array();
+			foreach ($group_names as $group) {
+				if (isset($metric_scores[$group][$model]) && is_numeric($metric_scores[$group][$model])) {
+					$values[] = (float)$metric_scores[$group][$model];
+				}
+			}
+			$average[$model] = count($values) ? array_sum($values) / count($values) : 0.0;
+		}
+		uksort($models, function ($left, $right) use ($average) {
+			if (abs($average[$left] - $average[$right]) > 1e-12) {
+				return $average[$right] <=> $average[$left];
+			}
+			return strcmp((string)$left, (string)$right);
+		});
+		$model_names = array_keys($models);
+		$z = array();
+		$custom = array();
+		$text = array();
+		foreach ($model_names as $model) {
+			$row_z = array();
+			$row_custom = array();
+			$row_text = array();
+			foreach ($group_names as $group) {
+				$raw_score = isset($metric_scores[$group][$model]) && is_numeric($metric_scores[$group][$model]) ? (float)$metric_scores[$group][$model] : null;
+				if ($raw_score === null) {
+					$row_z[] = null;
+					$row_custom[] = array(null, null, null, null, null, null);
+					$row_text[] = "";
+					continue;
+				}
+				$score = max(0.0, min(1.0, $raw_score));
+				$best = isset($groups_by_metric["best_so_far"][$group][$model]) && is_numeric($groups_by_metric["best_so_far"][$group][$model]) ? (float)$groups_by_metric["best_so_far"][$group][$model] : null;
+				$final = isset($groups_by_metric["final"][$group][$model]) && is_numeric($groups_by_metric["final"][$group][$model]) ? (float)$groups_by_metric["final"][$group][$model] : null;
+				$early = $early_stage !== "" && isset($stage_groups[$early_stage][$group][$model]) && is_numeric($stage_groups[$early_stage][$group][$model]) ? (float)$stage_groups[$early_stage][$group][$model] : null;
+				$late = $late_stage !== "" && isset($stage_groups[$late_stage][$group][$model]) && is_numeric($stage_groups[$late_stage][$group][$model]) ? (float)$stage_groups[$late_stage][$group][$model] : null;
+				$runs = isset($evidence[$group][$model]) && is_numeric($evidence[$group][$model]) ? (int)$evidence[$group][$model] : 0;
+				$row_z[] = $score;
+				$row_custom[] = array($best, $final, $early, $late, $runs, $score);
+				$row_text[] = number_format($score, 2);
+			}
+			$z[] = $row_z;
+			$custom[] = $row_custom;
+			$text[] = $row_text;
+		}
+		$height = max(420, count($model_names) * 38 + 150);
+		return array(
+			"kind" => "heatmap",
+			"traces" => array(array(
+				"type" => "heatmap",
+				"z" => $z,
+				"x" => $group_names,
+				"y" => $model_names,
+				"customdata" => $custom,
+				"text" => $text,
+				"texttemplate" => "%{text}",
+				"textfont" => array("size" => 11, "color" => "#0f172a"),
+				"colorscale" => array(
+					array(0.0, "#b91c1c"),
+					array(0.25, "#f97316"),
+					array(0.5, "#facc15"),
+					array(0.75, "#84cc16"),
+					array(1.0, "#15803d"),
+				),
+				"zmin" => 0,
+				"zmax" => 1,
+				"hoverongaps" => false,
+				"colorbar" => array(
+					"title" => array("text" => "Score<br>0 worst · 1 best"),
+					"thickness" => 14,
+					"len" => 0.8,
+				),
+				"hovertemplate" => "<b>%{y}</b> · %{x}<br>Score: %{z:.3f} (0 = worst measured, 1 = best measured)<br>Best so far: %{customdata[0]:.3f}<br>Final: %{customdata[1]:.3f}<br>Early: %{customdata[2]:.3f}<br>Late: %{customdata[3]:.3f}<br>Runs: %{customdata[4]}<extra></extra>",
+				"name" => "Model strengths",
+			)),
+			"layout" => array(
+				"height" => $height,
+				"margin" => array("l" => 170, "r" => 90, "t" => 20, "b" => 80),
+				"xaxis" => array("title" => array("text" => "Problem class"), "side" => "bottom", "tickangle" => -18, "automargin" => true),
+				"yaxis" => array("title" => array("text" => "Model"), "automargin" => true),
+			),
+		);
+	}
+
+	function ao_l_read_meta_runs(?string $meta_file): array {
+		$entries = array();
+		if ($meta_file === null) {
+			return $entries;
+		}
+		$handle = fopen($meta_file, "r");
+		if (!$handle) {
+			return $entries;
+		}
+		$line_count = 0;
+		while (($line = fgets($handle, 16384)) !== false) {
+			$line_count += 1;
+			if ($line_count > 5000) {
+				break;
+			}
+			$line = trim($line);
+			if ($line === "") {
+				continue;
+			}
+			$entry = json_decode($line, true);
+			if (is_array($entry)) {
+				$entries[] = $entry;
+			}
+		}
+		fclose($handle);
+		return $entries;
+	}
+
+	function ao_l_result_specs_from_entry(array $entry): array {
+		$specs = array();
+		$names = isset($entry["result_names"]) && is_array($entry["result_names"]) ? $entry["result_names"] : array();
+		foreach ($names as $name) {
+			$text = trim((string)$name);
+			if ($text === "") {
+				continue;
+			}
+			$parts = explode("=", $text, 2);
+			$result_name = trim($parts[0]);
+			$mode = isset($parts[1]) ? strtolower(trim($parts[1])) : "min";
+			if ($result_name !== "") {
+				$specs[] = array("name" => $result_name, "mode" => $mode === "max" ? "max" : "min");
+			}
+		}
+		return $specs;
+	}
+
+	function ao_l_best_parameters_flat($parameters): array {
+		if (!is_array($parameters)) {
+			return array();
+		}
+		if (isset($parameters[0]) && is_array($parameters[0])) {
+			return $parameters[0];
+		}
+		$flat = array();
+		foreach ($parameters as $key => $value) {
+			if (!is_array($value)) {
+				$flat[$key] = $value;
+			}
+		}
+		return $flat;
+	}
+
+	function ao_l_experiment_rows($learning, array $meta_entries): array {
+		$rows = array();
+		$meta_by_folder = array();
+		$entry_counter = 0;
+		foreach ($meta_entries as $entry) {
+			if (!is_array($entry)) {
+				continue;
+			}
+			$entry_counter += 1;
+			$folder = isset($entry["run_folder"]) && is_string($entry["run_folder"]) ? trim($entry["run_folder"]) : "";
+			if ($folder !== "") {
+				$meta_by_folder[$folder] = $entry;
+			}
+			$model = isset($entry["selected_model"]) ? (string)$entry["selected_model"] : (isset($entry["model"]) ? (string)$entry["model"] : "");
+			$seed = isset($entry["seed"]) && is_numeric($entry["seed"]) ? (int)$entry["seed"] : null;
+			$setting = isset($entry["setting_id"]) ? (string)$entry["setting_id"] : "";
+			$key = $folder !== "" ? ($folder . "\0" . $model . "\0" . (string)$seed . "\0" . $setting) : ("meta-missing-" . $entry_counter);
+			$best_values = isset($entry["best_values"]) && is_array($entry["best_values"]) ? $entry["best_values"] : array();
+			$explanation = isset($entry["explanation"]) && is_array($entry["explanation"]) ? implode(" ", array_map("strval", $entry["explanation"])) : (isset($entry["explanation"]) ? (string)$entry["explanation"] : "");
+			$rows[$key] = array(
+				"run_folder" => $folder,
+				"case_id" => isset($entry["case_id"]) ? (string)$entry["case_id"] : "",
+				"case_description" => isset($entry["case_description"]) ? (string)$entry["case_description"] : "",
+				"model" => $model,
+				"seed" => $seed,
+				"setting_id" => $setting,
+				"meta_run_name" => isset($entry["meta_run_name"]) ? (string)$entry["meta_run_name"] : "",
+				"labels" => isset($entry["labels"]) && is_array($entry["labels"]) ? array_map("strval", $entry["labels"]) : array(),
+				"n_observations" => isset($entry["n_observations"]) && is_numeric($entry["n_observations"]) ? (int)$entry["n_observations"] : null,
+				"runtime_seconds" => isset($entry["runtime_seconds"]) && is_numeric($entry["runtime_seconds"]) ? (float)$entry["runtime_seconds"] : null,
+				"success" => isset($entry["success"]) ? (bool)$entry["success"] : null,
+				"exit_code" => isset($entry["exit_code"]) && is_numeric($entry["exit_code"]) ? (int)$entry["exit_code"] : null,
+				"error" => isset($entry["error"]) ? (string)$entry["error"] : "",
+				"best_values" => $best_values,
+				"best_parameters" => array(),
+				"result_specs" => ao_l_result_specs_from_entry($entry),
+				"explanation" => $explanation,
+				"source" => "meta index",
+				"sort_key" => (isset($entry["meta_run_name"]) ? (string)$entry["meta_run_name"] : "") . " " . $setting . " " . $folder,
+			);
+		}
+
+		$cases = isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"]) ? $learning["provenance"]["cases"] : array();
+		foreach ($cases as $case) {
+			if (!is_array($case) || !isset($case["models"]) || !is_array($case["models"])) {
+				continue;
+			}
+			$case_id = isset($case["case_id"]) ? (string)$case["case_id"] : "";
+			$case_description = isset($case["description"]) ? (string)$case["description"] : "";
+			$labels = isset($case["auto_groups"]) && is_array($case["auto_groups"]) ? array_map("strval", $case["auto_groups"]) : array();
+			$modes = isset($case["result_behavior"]["modes"]) && is_array($case["result_behavior"]["modes"]) ? array_map("strval", $case["result_behavior"]["modes"]) : array("min");
+			foreach ($case["models"] as $model => $model_info) {
+				if (!is_array($model_info) || !isset($model_info["runs"]) || !is_array($model_info["runs"])) {
+					continue;
+				}
+				$final_values = isset($model_info["final"]) && is_array($model_info["final"]) ? $model_info["final"] : array();
+				foreach ($model_info["runs"] as $run_index => $run) {
+					if (!is_array($run)) {
+						continue;
+					}
+					$folder = isset($run["run_folder"]) && is_string($run["run_folder"]) ? trim($run["run_folder"]) : "";
+					if ($folder === "") {
+						continue;
+					}
+					$meta_entry = isset($meta_by_folder[$folder]) ? $meta_by_folder[$folder] : array();
+					$seed = isset($run["seed"]) && is_numeric($run["seed"]) ? (int)$run["seed"] : null;
+					$setting = isset($meta_entry["setting_id"]) ? (string)$meta_entry["setting_id"] : "";
+					$key = $folder . "\0" . (string)$model . "\0" . (string)$seed . "\0" . $setting;
+					$best_parameters = ao_l_best_parameters_flat(isset($run["best_parameters"]) ? $run["best_parameters"] : array());
+					$best_values = array();
+					if (isset($final_values[$run_index]) && is_array($final_values[$run_index])) {
+						foreach ($final_values[$run_index] as $value_index => $value) {
+							if (!is_numeric($value)) {
+								continue;
+							}
+							$result_name = "result " . ((int)$value_index + 1);
+							if (isset($meta_entry["result_names"]) && is_array($meta_entry["result_names"]) && isset($meta_entry["result_names"][$value_index])) {
+								$specs = ao_l_result_specs_from_entry($meta_entry);
+								if (isset($specs[$value_index]["name"])) {
+									$result_name = $specs[$value_index]["name"];
+								}
+							}
+							$best_values[$result_name] = (float)$value;
+						}
+					}
+					if (isset($rows[$key])) {
+						if (!count($rows[$key]["best_parameters"])) {
+							$rows[$key]["best_parameters"] = $best_parameters;
+						}
+						if (!count($rows[$key]["best_values"])) {
+							$rows[$key]["best_values"] = $best_values;
+						}
+						continue;
+					}
+					$rows[$key] = array(
+						"run_folder" => $folder,
+						"case_id" => $case_id,
+						"case_description" => $case_description,
+						"model" => (string)$model,
+						"seed" => $seed,
+						"setting_id" => $setting,
+						"meta_run_name" => isset($meta_entry["meta_run_name"]) ? (string)$meta_entry["meta_run_name"] : "",
+						"labels" => $labels,
+						"n_observations" => isset($run["n_observations"]) && is_numeric($run["n_observations"]) ? (int)$run["n_observations"] : null,
+						"runtime_seconds" => isset($run["runtime_seconds"]) && is_numeric($run["runtime_seconds"]) ? (float)$run["runtime_seconds"] : null,
+						"success" => isset($run["success"]) ? (bool)$run["success"] : null,
+						"exit_code" => null,
+						"error" => "",
+						"best_values" => $best_values,
+						"best_parameters" => $best_parameters,
+						"result_specs" => ao_l_result_specs_from_entry($meta_entry),
+						"explanation" => "",
+						"source" => "learning provenance",
+						"sort_key" => $case_id . " " . (string)$model . " " . (string)$seed . " " . $folder,
+					);
+				}
+			}
+		}
+
+		$real_runs = isset($learning["real_runs"]) && is_array($learning["real_runs"]) ? $learning["real_runs"] : array();
+		foreach ($real_runs as $run) {
+			if (!is_array($run)) {
+				continue;
+			}
+			$folder = isset($run["run_folder"]) && is_string($run["run_folder"]) ? trim($run["run_folder"]) : "";
+			if ($folder === "") {
+				continue;
+			}
+			$model = isset($run["selected_model"]) ? (string)$run["selected_model"] : (isset($run["model"]) ? (string)$run["model"] : "");
+			$seed = isset($run["seed"]) && is_numeric($run["seed"]) ? (int)$run["seed"] : null;
+			$key = $folder . "\0" . $model . "\0" . (string)$seed . "\0";
+			$best_values = array();
+			$best_parameters = array();
+			$measurements = isset($run["measurements"]) && is_array($run["measurements"]) ? $run["measurements"] : array();
+			if (isset($measurements["results"]) && is_array($measurements["results"])) {
+				foreach ($measurements["results"] as $result_index => $result) {
+					if (!is_array($result)) {
+						continue;
+					}
+					$value = isset($result["final_best"]) && is_numeric($result["final_best"]) ? (float)$result["final_best"] : null;
+					if ($value !== null) {
+						$best_values["result " . ((int)$result_index + 1)] = $value;
+					}
+					if (!count($best_parameters) && isset($result["best_parameters"]) && is_array($result["best_parameters"])) {
+						$best_parameters = $result["best_parameters"];
+					}
+				}
+			}
+			if (isset($rows[$key])) {
+				if (!count($rows[$key]["best_parameters"])) {
+					$rows[$key]["best_parameters"] = $best_parameters;
+				}
+				continue;
+			}
+			$rows[$key] = array(
+				"run_folder" => $folder,
+				"case_id" => "",
+				"case_description" => "",
+				"model" => $model,
+				"seed" => $seed,
+				"setting_id" => "",
+				"meta_run_name" => "",
+				"labels" => isset($run["labels"]) && is_array($run["labels"]) ? array_map("strval", $run["labels"]) : array(),
+				"n_observations" => isset($run["n_observations"]) && is_numeric($run["n_observations"]) ? (int)$run["n_observations"] : null,
+				"runtime_seconds" => null,
+				"success" => null,
+				"exit_code" => null,
+				"error" => "",
+				"best_values" => $best_values,
+				"best_parameters" => $best_parameters,
+				"result_specs" => array(),
+				"explanation" => "",
+				"source" => "real AUTO run",
+				"sort_key" => (isset($run["updated_at"]) ? (string)$run["updated_at"] : "") . " " . $folder,
+			);
+		}
+
+		uasort($rows, function ($left, $right) {
+			return strcmp((string)$right["sort_key"], (string)$left["sort_key"]);
+		});
+		return array_values($rows);
+	}
+
+	function ao_l_experiment_result_summary(array $row): string {
+		$parts = array();
+		foreach ($row["best_values"] as $name => $value) {
+			$value_text = is_numeric($value) ? ao_l_param_number($value) : (string)$value;
+			$parts[] = (string)$name . " = " . $value_text;
+			if (count($parts) >= 3) {
+				break;
+			}
+		}
+		if (!count($parts) && count($row["best_parameters"])) {
+			$parts[] = count($row["best_parameters"]) . " best parameter(s) recorded";
+		}
+		if (!count($parts)) {
+			$parts[] = "open results.csv";
+		}
+		return implode(" · ", $parts);
+	}
 ?>
 <style>
 	.ao_l_page { max-width: 1900px; }
@@ -1220,6 +1598,26 @@
 	.ao_l_param_table thead th code { color: #f8fafc; }
 	.ao_l_muted { color: #94a3b8; font-size: 12px; }
 	.ao_l_note { color: #475569; max-width: 920px; }
+	.ao_l_experiment_toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+	.ao_l_experiment_toolbar label { display: inline-flex; align-items: center; gap: 7px; color: #475569; font-size: 12px; }
+	.ao_l_experiment_toolbar input { min-width: 280px; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 9px; color: #0f172a; background: #fff; font-size: 12px; }
+	.ao_l_experiment_wrap { overflow: auto; max-height: 72vh; border: 1px solid #e2e8f0; border-radius: 12px; }
+	.ao_l_experiment_table { margin-top: 0; min-width: 1240px; }
+	.ao_l_experiment_table thead th { position: sticky; top: 0; z-index: 2; }
+	.ao_l_experiment_row.is-hidden { display: none; }
+	.ao_l_experiment_sub { display: block; margin-top: 3px; color: #94a3b8; font-size: 10px; }
+	.ao_l_run_folder { display: block; max-width: 300px; white-space: normal; word-break: break-all; font-size: 10px; }
+	.ao_l_run_toggle { appearance: none; border: 1px solid #0ea5e9; border-radius: 8px; background: #f0f9ff; color: #075985; padding: 6px 9px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+	.ao_l_run_toggle:hover { background: #e0f2fe; }
+	.ao_l_run_toggle[aria-expanded="true"] { background: #0f172a; border-color: #0f172a; color: #fff; }
+	.ao_l_run_detail > td { background: #f8fafc !important; padding: 14px; }
+	.ao_l_run_result { display: grid; gap: 8px; }
+	.ao_l_run_error { padding: 10px 12px; border-left: 3px solid #dc2626; border-radius: 0 9px 9px 0; background: #fef2f2; color: #991b1b; font-size: 12px; }
+	.ao_l_run_note { margin: 0; color: #475569; font-size: 11px; line-height: 1.5; }
+	.ao_l_result_scroll { overflow: auto; max-height: 55vh; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+	.ao_l_result_table { margin: 0; min-width: max-content; }
+	.ao_l_result_table th, .ao_l_result_table td { padding: 5px 7px; font-size: 10px; white-space: nowrap; }
+	.ao_l_result_table tr.is-best td { background: #dcfce7; color: #14532d; font-weight: 700; }
 	@media (max-width: 900px) {
 		.ao_l_anatomy_pair { grid-template-columns: 1fr; }
 	}
@@ -1287,6 +1685,15 @@
 				$score_formula = "\\mathrm{score}(g,m)=\\frac{1}{2}\\left(\\mathrm{score}_{\\mathrm{final}}(g,m)+\\mathrm{score}_{\\mathrm{AUC}}(g,m)\\right)";
 			}
 		?>
+		<div class="ao_l_tabs" role="tablist" aria-label="Learning page grouping">
+			<button type="button" class="ao_l_tab_button is-active" data-learning-tab="overview" role="tab" aria-selected="true">Overview</button>
+			<button type="button" class="ao_l_tab_button" data-learning-tab="classes" role="tab" aria-selected="false">Problem classes</button>
+			<button type="button" class="ao_l_tab_button" data-learning-tab="algos" role="tab" aria-selected="false">Algorithms</button>
+			<button type="button" class="ao_l_tab_button" data-learning-tab="comparison" role="tab" aria-selected="false">Model comparison</button>
+			<button type="button" class="ao_l_tab_button" data-learning-tab="experiments" role="tab" aria-selected="false">Single experiments</button>
+		</div>
+
+		<section class="ao_l_tab_panel is-active" data-tab-panel="overview">
 		<div class="ao_l_hero">
 			<div class="ao_l_stat"><span>Problem classes</span><strong><?php echo ao_l_escape((string)count($groups)); ?></strong></div>
 			<div class="ao_l_stat"><span>Optimizers measured</span><strong><?php echo ao_l_escape((string)$model_count); ?></strong></div>
@@ -1314,11 +1721,10 @@
 			<p class="ao_l_muted">The <code>final</code> mode uses the normalized final value instead of the AUC. The <code>both</code> mode averages the final score and the best-so-far score. A dash in the breakdown means that this exact model/case combination has no measurement in the current learning file, not that it scored zero.</p>
 		</div>
 
-		<div class="ao_l_tabs" role="tablist" aria-label="Learning page grouping">
-			<button type="button" class="ao_l_tab_button is-active" data-learning-tab="classes" role="tab" aria-selected="true">By problem class</button>
-			<button type="button" class="ao_l_tab_button" data-learning-tab="algos" role="tab" aria-selected="false">By algorithm</button>
-		</div>
-		<section class="ao_l_tab_panel is-active" data-tab-panel="classes">
+
+		</section>
+
+		<section class="ao_l_tab_panel" data-tab-panel="classes">
 		<h2>Problem classes</h2>
 		<div class="ao_l_grid">
 		<?php foreach ($groups as $group => $model_scores): ?>
@@ -1496,53 +1902,51 @@
 		<?php endforeach; ?>
 		</div>
 
-		<?php if (count($groups)): ?>
-			<h2>Model strengths and weaknesses</h2>
+		</section>
+
+		<section class="ao_l_tab_panel" data-tab-panel="comparison">
+			<h2>Model comparison</h2>
 			<div class="ao_l_score_explainer">
-				<p><strong>How to read the spider chart.</strong> The centre is 0 and the outer circle is 1. Farther out means better on that axis, except for Evidence where farther out only means more measurements. Each axis is computed from the same measured cases in that problem class.</p>
+				<p><strong>One colour matrix for all problem classes.</strong> Each row is an optimizer and each column is a measured problem class. The colour is the same selection score used everywhere on this page: <strong>1 = best measured model in that class</strong>, <strong>0 = worst measured model in that class</strong>, <strong>0.5 = the middle of the measured field</strong>. It is a relative score, not an absolute quality score, so a model can be 1.0 in an easy class and still be a poor choice for a different class.</p>
+				<p><strong>What “best so far” means.</strong> After every trial, “best so far” is the best objective value seen <em>from the start of the run up to that trial</em>. For a loss it is the running minimum; for a reward it is the running maximum. It is not only the final value. The default score averages this running best over the budget, so finding a good value early scores better than finding it only at the last trial.</p>
+				<div class="ao_l_formula">
+					<h4>Worked example · minimization</h4>
+					<div class="ao_l_math"><?php echo ao_l_escape("\\[\\text{observed loss}=20,15,15,12 \\quad\\Rightarrow\\quad \\text{best so far}=20,15,15,12\\]"); ?></div>
+				</div>
+				<p class="ao_l_muted">If three models reached final losses 10, 20 and 30 in one case, their final scores are 1.0, 0.5 and 0.0 for that case. The class score is the mean of these per-case scores. Empty cells mean “not measured”, not zero. Hover a cell to see best-so-far, final, early, late and run count.</p>
 				<table class="ao_l_table ao_l_axis_table">
-					<thead><tr><th>Axis</th><th>What it means</th><th>Data used</th><th>Farther out means</th></tr></thead>
+					<thead><tr><th>Field</th><th>What it means</th><th>How it is normalized</th><th>Higher means</th></tr></thead>
 					<tbody>
-						<tr><td><strong>Best so far</strong></td><td>How early and how consistently the model reached good values</td><td>Normalized area under the best-so-far curve, averaged over the class cases</td><td>Better early progress</td></tr>
-						<tr><td><strong>Final</strong></td><td>The quality at the end of the measured budget</td><td>Normalized final objective, averaged over the class cases</td><td>Better final result</td></tr>
-						<tr><td><strong>Early</strong></td><td>Performance in the first measured stage (start of the budget)</td><td>Normalized score in the first stage, same per-case normalization</td><td>Good very early</td></tr>
-						<tr><td><strong>Late</strong></td><td>Performance in the last measured stage (end of the budget)</td><td>Normalized score in the last stage, same per-case normalization</td><td>Good after more trials</td></tr>
-						<tr><td><strong>Evidence</strong></td><td>How much data supports the polygon, not how good it is</td><td>Measured runs for the model divided by the most-measured model in the class</td><td>More measurements</td></tr>
+						<tr><td><strong>Score / colour</strong></td><td>The selection score used by AUTO for this model in this problem class</td><td>Mean of per-case min-max scores; each case maps the best measured model to 1 and the worst to 0</td><td>Better relative choice for that class</td></tr>
+						<tr><td><strong>Best so far</strong></td><td>How early and consistently the model reached good values</td><td>Normalized area under the running-best curve, averaged over the class cases</td><td>Better early progress</td></tr>
+						<tr><td><strong>Final</strong></td><td>Quality at the end of the measured budget</td><td>Normalized final objective, averaged over the class cases</td><td>Better final result</td></tr>
+						<tr><td><strong>Early</strong></td><td>Performance in the first measured stage</td><td>Normalized score in the first stage</td><td>Good very early</td></tr>
+						<tr><td><strong>Late</strong></td><td>Performance in the last measured stage</td><td>Normalized score in the last stage</td><td>Good after more trials</td></tr>
+						<tr><td><strong>Runs</strong></td><td>How much evidence supports the cell</td><td>Raw measured run count, not normalized</td><td>More measurements</td></tr>
 					</tbody>
 				</table>
-				<p class="ao_l_muted">Example: a polygon that is far out on Early but close to the centre on Late belongs to a model that found good values quickly but lost ground later; it is plausible for short budgets. A large Evidence spike with small quality axes means many runs, not better results. Within one case, all axes are min-max normalized across the measured models, then averaged over the cases in the class.</p>
 			</div>
-			<div class="ao_l_grid">
-				<?php foreach ($groups as $radar_group => $radar_scores): ?>
-					<?php
-						$radar_group = (string)$radar_group;
-						$radar_payload = ao_l_radar_payload($learning, $radar_group);
-						if (!count($radar_payload["traces"])) {
-							continue;
-						}
-						$radar_json = json_encode($radar_payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-						if ($radar_json === false) {
-							continue;
-						}
-						$radar_id = ao_l_dom_id("radar_" . $radar_group);
-					?>
-					<article class="ao_l_card">
-						<div class="ao_l_head">
+			<?php $strength_payload = ao_l_strength_matrix_payload($learning, $groups); ?>
+			<?php if (count($strength_payload) && isset($strength_payload["traces"]) && count($strength_payload["traces"])): ?>
+				<?php
+					$strength_json = json_encode($strength_payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+					$strength_id = ao_l_dom_id("strength_matrix");
+				?>
+				<?php if ($strength_json !== false): ?>
+					<div class="ao_l_plot_section">
+						<div class="ao_l_plot_head">
 							<div>
-								<h3>Model strengths · <?php echo ao_l_escape(str_replace("_", " ", $radar_group)); ?></h3>
-								<div class="ao_l_meta">
-									<span class="ao_l_chip"><?php echo ao_l_escape((string)count($radar_payload["traces"])); ?> top models</span>
-									<span class="ao_l_chip alt">score 0..1</span>
-									<span class="ao_l_chip alt"><?php echo ao_l_escape(str_replace("_", " ", $score_mode)); ?></span>
-								</div>
+								<h4>All measured problem classes at once</h4>
+								<span>Rows are models, columns are classes, colour is the 0..1 score. Hover a cell for all underlying values.</span>
 							</div>
+							<span class="ao_l_plot_badge">Plotly</span>
 						</div>
-						<div class="ao_l_plot" id="<?php echo ao_l_escape($radar_id); ?>" data-plot="<?php echo ao_l_escape($radar_json); ?>"></div>
-						<p class="ao_l_muted">Hover a point for its value. Click a model in the legend to hide or show its polygon.</p>
-					</article>
-				<?php endforeach; ?>
-			</div>
-		<?php endif; ?>
+						<div class="ao_l_plot" id="<?php echo ao_l_escape($strength_id); ?>" data-plot="<?php echo ao_l_escape($strength_json); ?>"></div>
+					</div>
+				<?php endif; ?>
+			<?php else: ?>
+				<p class="ao_l_muted">No class-level scores are available for the combined comparison plot.</p>
+			<?php endif; ?>
 		</section>
 
 		<?php $algorithm_rows = ao_l_algorithm_rows($groups, $learning); ?>
@@ -1587,6 +1991,7 @@
 		</section>
 		<?php endif; ?>
 
+		<section class="ao_l_tab_panel" data-tab-panel="classes">
 		<?php
 			$preview_groups = array();
 			if (isset($catalog["problem_groups"]) && is_array($catalog["problem_groups"])) {
@@ -1675,6 +2080,9 @@
 			</div>
 		<?php endif; ?>
 
+		</section>
+
+		<section class="ao_l_tab_panel" data-tab-panel="overview">
 		<h2>Difficulty classes</h2>
 		<?php $difficulty_scores = ao_l_difficulty_scores($learning); ?>
 		<?php if (!count($difficulty_scores)): ?>
@@ -1720,60 +2128,60 @@
 			</table>
 		<?php endif; ?>
 
-		<h2>Recent real AUTO measurements</h2>
-		<?php if (!count($real_runs)): ?>
-			<?php if (count($cases_all)): ?>
-				<p class="ao_l_muted">No real AUTO runs yet. Showing the measured training cases that already contributed to this learning file.</p>
-				<table class="ao_l_table">
-					<thead><tr><th>Case</th><th>Class</th><th>Difficulty</th><th>Models</th><th>Runs</th><th>Avg. runtime</th></tr></thead>
-					<tbody>
-					<?php foreach ($cases_all as $training_case): ?>
-						<?php
-							if (!is_array($training_case)) {
-								continue;
-							}
-							$training_models = isset($training_case["models"]) && is_array($training_case["models"]) ? $training_case["models"] : array();
-							$training_runs = 0;
-							foreach ($training_models as $training_model) {
-								if (is_array($training_model) && isset($training_model["runs"]) && is_array($training_model["runs"])) {
-									$training_runs += count($training_model["runs"]);
+		</section>
+
+		<section class="ao_l_tab_panel" data-tab-panel="experiments">
+			<h2>Single experiments</h2>
+			<p class="ao_l_note">Each row is one measured run from the meta index, the learning provenance, or a recorded real AUTO run. The run folder is the authoritative location. Use <strong>Show parameter/results CSV</strong> to load that run's <code>results.csv</code> as a table. If the folder is not present on this host, the table says so instead of inventing values.</p>
+			<?php
+				$meta_entries = ao_l_read_meta_runs($meta_file);
+				$experiments = ao_l_experiment_rows($learning, $meta_entries);
+			?>
+			<?php if (count($experiments)): ?>
+				<div class="ao_l_experiment_toolbar">
+					<span class="ao_l_chip"><?php echo ao_l_escape((string)count($experiments)); ?> experiments</span>
+					<label>Filter <input type="search" id="ao_l_experiment_filter" placeholder="model, case, setting or run folder"></label>
+				</div>
+				<div class="ao_l_experiment_wrap">
+					<table class="ao_l_table ao_l_experiment_table" id="ao_l_experiment_table">
+						<thead><tr><th>Case</th><th>Model</th><th>Seed</th><th>Setting / meta run</th><th>Best recorded result</th><th>Trials</th><th>Runtime</th><th>Status</th><th>Run folder</th><th>CSV</th></tr></thead>
+						<tbody>
+						<?php foreach ($experiments as $experiment): ?>
+							<?php
+								$search_text = strtolower(implode(" ", array(
+									$experiment["case_id"],
+									$experiment["case_description"],
+									$experiment["model"],
+									$experiment["setting_id"],
+									$experiment["meta_run_name"],
+									$experiment["run_folder"],
+									implode(" ", $experiment["labels"]),
+								)));
+								$status_text = $experiment["success"] === true ? "success" : ($experiment["success"] === false ? "failed" : "unknown");
+								if ($experiment["exit_code"] !== null) {
+									$status_text .= " (exit " . $experiment["exit_code"] . ")";
 								}
-							}
-						?>
-						<tr>
-							<td><code><?php echo ao_l_escape(isset($training_case["case_id"]) ? $training_case["case_id"] : ""); ?></code></td>
-							<td><?php echo ao_l_escape(isset($training_case["auto_groups"]) && is_array($training_case["auto_groups"]) ? implode(", ", $training_case["auto_groups"]) : ""); ?></td>
-							<td><?php echo ao_l_escape(isset($training_case["difficulty"]) ? $training_case["difficulty"] : ""); ?></td>
-							<td><?php echo ao_l_escape((string)count($training_models)); ?></td>
-							<td><?php echo ao_l_escape((string)$training_runs); ?></td>
-							<td><?php echo ao_l_number(isset($training_case["average_runtime_seconds"]) ? $training_case["average_runtime_seconds"] : null, 1); ?> s</td>
-						</tr>
-					<?php endforeach; ?>
-					</tbody>
-				</table>
+							?>
+							<tr class="ao_l_experiment_row" data-search="<?php echo ao_l_escape($search_text); ?>">
+								<td><code><?php echo ao_l_escape($experiment["case_id"] !== "" ? $experiment["case_id"] : "—"); ?></code><?php if ($experiment["case_description"] !== ""): ?><span class="ao_l_experiment_sub"><?php echo ao_l_escape($experiment["case_description"]); ?></span><?php endif; ?></td>
+								<td><code><?php echo ao_l_escape($experiment["model"] !== "" ? $experiment["model"] : "—"); ?></code></td>
+								<td><?php echo $experiment["seed"] === null ? "<span class='ao_l_muted'>—</span>" : ao_l_escape((string)$experiment["seed"]); ?></td>
+								<td><?php echo ao_l_escape($experiment["setting_id"] !== "" ? $experiment["setting_id"] : "—"); ?><span class="ao_l_experiment_sub"><?php echo ao_l_escape($experiment["meta_run_name"]); ?></span></td>
+								<td><?php echo ao_l_escape(ao_l_experiment_result_summary($experiment)); ?></td>
+								<td><?php echo $experiment["n_observations"] === null ? "<span class='ao_l_muted'>—</span>" : ao_l_escape((string)$experiment["n_observations"]); ?></td>
+								<td><?php echo $experiment["runtime_seconds"] === null ? "<span class='ao_l_muted'>—</span>" : ao_l_number($experiment["runtime_seconds"], 1) . " s"; ?></td>
+								<td><?php echo ao_l_escape($status_text); ?></td>
+								<td><code class="ao_l_run_folder"><?php echo $experiment["run_folder"] !== "" ? ao_l_escape($experiment["run_folder"]) : "<span class='ao_l_muted'>not recorded</span>"; ?></code></td>
+								<td><?php if ($experiment["run_folder"] !== ""): ?><button type="button" class="ao_l_run_toggle" data-run="<?php echo ao_l_escape(rawurlencode($experiment["run_folder"])); ?>">Show parameter/results CSV</button><?php else: ?><span class="ao_l_muted">no results.csv</span><?php endif; ?></td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
 			<?php else: ?>
-				<p class="ao_l_muted">No real AUTO runs contributed measurements yet.</p>
+				<p class="ao_l_muted">No single experiments are recorded yet. Run the learning benchmark or a real AUTO run to populate this list.</p>
 			<?php endif; ?>
-		<?php else: ?>
-			<table class="ao_l_table">
-				<thead><tr><th>Updated</th><th>Selected model</th><th>Class</th><th>Difficulty</th><th>Trials</th><th>Quality</th><th>Run</th></tr></thead>
-				<tbody>
-				<?php foreach (array_slice(array_reverse($real_runs), 0, 25) as $run): ?>
-					<?php if (!is_array($run)) { continue; } ?>
-					<tr>
-						<td><?php echo ao_l_escape(isset($run["updated_at"]) ? $run["updated_at"] : ""); ?></td>
-						<td><code><?php echo ao_l_escape(isset($run["selected_model"]) ? $run["selected_model"] : ""); ?></code></td>
-						<td><?php echo ao_l_escape(isset($run["labels"]) && is_array($run["labels"]) ? implode(", ", array_slice($run["labels"], 0, 3)) : ""); ?></td>
-						<td><?php echo ao_l_escape(isset($run["difficulty"]) ? $run["difficulty"] : ""); ?></td>
-						<td><?php echo ao_l_escape(isset($run["n_observations"]) ? (string)$run["n_observations"] : ""); ?></td>
-						<td><?php echo ao_l_number(isset($run["quality"]) ? $run["quality"] : null, 3); ?></td>
-						<td><code><?php echo ao_l_escape(isset($run["run_folder"]) ? $run["run_folder"] : ""); ?></code></td>
-					</tr>
-				<?php endforeach; ?>
-				</tbody>
-			</table>
-		<?php endif; ?>
-	<?php endif; ?>
+		</section>	<?php endif; ?>
 </div>
 <?php js("libs/plotly-latest.min.js"); ?>
 <script>
@@ -1800,20 +2208,29 @@
 				}
 				var layout = payload.layout || {};
 				var isPolar = payload.kind === "polar" || (payload.traces[0] && payload.traces[0].type === "scatterpolar");
+				var isHeatmap = payload.kind === "heatmap";
 				layout.autosize = true;
-				layout.height = isPolar ? 390 : 330;
-				layout.margin = isPolar ? {l: 30, r: 178, t: 18, b: 28} : {l: 58, r: 178, t: 22, b: 48};
-				layout.legend = {
-					orientation: "v",
-					x: 1.02,
-					y: 1,
-					xanchor: "left",
-					yanchor: "top",
-					font: {size: 11},
-					bgcolor: "rgba(255,255,255,0.92)",
-					bordercolor: "#e2e8f0",
-					borderwidth: 1
-				};
+				if (!layout.height) {
+					layout.height = isPolar ? 390 : (isHeatmap ? 560 : 330);
+				}
+				if (!layout.margin) {
+					layout.margin = isPolar ? {l: 30, r: 178, t: 18, b: 28} : (isHeatmap ? {l: 170, r: 90, t: 20, b: 80} : {l: 58, r: 178, t: 22, b: 48});
+				}
+				if (!isHeatmap) {
+					layout.legend = {
+						orientation: "v",
+						x: 1.02,
+						y: 1,
+						xanchor: "left",
+						yanchor: "top",
+						font: {size: 11},
+						bgcolor: "rgba(255,255,255,0.92)",
+						bordercolor: "#e2e8f0",
+						borderwidth: 1
+					};
+				} else {
+					layout.legend = {showlegend: false};
+				}
 				layout.paper_bgcolor = "rgba(0,0,0,0)";
 				layout.plot_bgcolor = "#ffffff";
 				layout.font = {color: "#334155", size: 12};
@@ -1893,6 +2310,10 @@
 				activate(button.getAttribute("data-learning-tab"));
 			});
 		});
+		var initiallyActive = document.querySelector("[data-learning-tab].is-active") || buttons[0];
+		if (initiallyActive) {
+			activate(initiallyActive.getAttribute("data-learning-tab"));
+		}
 	})();
 	(function () {
 		function closeScorePanels(except) {
@@ -1982,6 +2403,133 @@
 			if (event.key === "Escape" && overlay.classList.contains("is-open")) {
 				closeLightbox();
 			}
+		});
+	})();
+</script>
+<script>
+	(function () {
+		var filter = document.getElementById("ao_l_experiment_filter");
+		if (filter) {
+			var rows = Array.prototype.slice.call(document.querySelectorAll(".ao_l_experiment_row"));
+			filter.addEventListener("input", function () {
+				var query = (filter.value || "").toLowerCase().trim();
+				rows.forEach(function (row) {
+					var haystack = row.getAttribute("data-search") || "";
+					row.classList.toggle("is-hidden", query !== "" && haystack.indexOf(query) === -1);
+				});
+			});
+		}
+	})();
+	(function () {
+		function textCell(value, tag) {
+			var cell = document.createElement(tag || "td");
+			cell.textContent = value === null || value === undefined ? "" : String(value);
+			return cell;
+		}
+		function renderResultTable(payload) {
+			var wrap = document.createElement("div");
+			wrap.className = "ao_l_run_result";
+			var summary = document.createElement("p");
+			summary.className = "ao_l_run_note";
+			var parts = [];
+			if (payload.case_id) parts.push("case " + payload.case_id);
+			if (payload.model) parts.push("model " + payload.model);
+			if (payload.seed !== null && payload.seed !== undefined) parts.push("seed " + payload.seed);
+			parts.push(payload.row_count + " CSV row" + (payload.row_count === 1 ? "" : "s"));
+			if (payload.best_index !== null && payload.best_index !== undefined) parts.push("best row highlighted");
+			if (payload.truncated) parts.push("showing first " + payload.row_count + " rows");
+			summary.textContent = parts.join(" · ");
+			wrap.appendChild(summary);
+			if (payload.explanation) {
+				var explanation = document.createElement("p");
+				explanation.className = "ao_l_run_note";
+				explanation.textContent = payload.explanation;
+				wrap.appendChild(explanation);
+			}
+			var scroll = document.createElement("div");
+			scroll.className = "ao_l_result_scroll";
+			var table = document.createElement("table");
+			table.className = "ao_l_table ao_l_result_table";
+			var thead = document.createElement("thead");
+			var headRow = document.createElement("tr");
+			payload.columns.forEach(function (column) {
+				var label = column.label || column.key;
+				if (column.kind === "result" && column.mode) {
+					label += " (" + column.mode + ")";
+				}
+				headRow.appendChild(textCell(label, "th"));
+			});
+			thead.appendChild(headRow);
+			table.appendChild(thead);
+			var tbody = document.createElement("tbody");
+			payload.rows.forEach(function (row, index) {
+				var tr = document.createElement("tr");
+				if (payload.best_index === index) {
+					tr.className = "is-best";
+				}
+				payload.columns.forEach(function (column) {
+					tr.appendChild(textCell(row[column.key]));
+				});
+				tbody.appendChild(tr);
+			});
+			table.appendChild(tbody);
+			scroll.appendChild(table);
+			wrap.appendChild(scroll);
+			return wrap;
+		}
+		function showRunError(host, message) {
+			var error = document.createElement("div");
+			error.className = "ao_l_run_error";
+			error.textContent = message;
+			host.replaceChildren(error);
+		}
+		document.addEventListener("click", function (event) {
+			var button = event.target.closest(".ao_l_run_toggle");
+			if (!button) {
+				return;
+			}
+			var row = button.closest("tr");
+			if (!row) {
+				return;
+			}
+			var next = row.nextElementSibling;
+			if (next && next.classList.contains("ao_l_run_detail")) {
+				next.remove();
+				button.setAttribute("aria-expanded", "false");
+				button.textContent = "Show parameter/results CSV";
+				return;
+			}
+			var detail = document.createElement("tr");
+			detail.className = "ao_l_run_detail";
+			var cell = document.createElement("td");
+			cell.colSpan = row.children.length;
+			var host = document.createElement("div");
+			host.className = "ao_l_run_result";
+			host.textContent = "Loading results.csv ...";
+			cell.appendChild(host);
+			detail.appendChild(cell);
+			row.parentNode.insertBefore(detail, row.nextSibling);
+			button.setAttribute("aria-expanded", "true");
+			button.textContent = "Hide parameter/results CSV";
+			var token = button.getAttribute("data-run") || "";
+			fetch("auto_optimizer_results.php?run=" + token, {cache: "no-store"})
+				.then(function (response) {
+					return response.json().then(function (data) {
+						return {ok: response.ok, data: data};
+					}).catch(function () {
+						return {ok: false, data: {error: "The results endpoint returned no valid JSON."}};
+					});
+				})
+				.then(function (result) {
+					if (!result.data || !result.data.ok) {
+						showRunError(host, (result.data && result.data.error) ? result.data.error : "Could not load results.csv.");
+						return;
+					}
+					host.replaceWith(renderResultTable(result.data));
+				})
+				.catch(function (error) {
+					showRunError(host, "Could not load results.csv: " + error);
+				});
 		});
 	})();
 </script>

@@ -338,7 +338,7 @@ function cd_and_run_command {
 	if [[ -d $ax_dir ]]; then
 		cd $ax_dir
 
-		$start_command
+		bash -c "$start_command"
 	else
 		red_text "Error: $ax_dir could not be found!"
 	fi
@@ -423,11 +423,9 @@ function install_and_run {
 			echo $bash_script;
 ?>
 
-			run_command=$(echo "$start_command" | sed -e 's#^\./##')
+			dbg "Run-command: $start_command"
 
-			dbg "Run-command: $run_command"
-
-			$run_command
+			bash -c "$start_command"
 		fi
 	else
 		red_text "Unknown installation method '$installation_method'. Valid ones are: clone, pip"

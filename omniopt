@@ -5733,6 +5733,14 @@ def _init_formula() -> None:
         # Drop whitespace / control chars that the shell might have
         # injected.
         cleaned = raw_formula.strip()
+        # The GUI wraps the base64 payload in single quotes for the shell.
+        # If a launcher expands the command without re-parsing those quotes,
+        # they arrive here as literal characters.  Strip at most one matching
+        # pair before trying base64 or the plain formula.
+        for quote in ("'", '"'):
+            if len(cleaned) >= 2 and cleaned[0] == quote and cleaned[-1] == quote:
+                cleaned = cleaned[1:-1].strip()
+                break
         decoded = None
         import base64 as _b64
         for candidate in (cleaned, cleaned.replace("\n", "").replace("\r", "").replace("\t", "")):
@@ -5743,6 +5751,11 @@ def _init_formula() -> None:
                 # Heuristic: if it decoded cleanly and contains math-like
                 # characters, treat it as the formula.  Otherwise fall
                 # through to use the raw text.
+                guess = guess.strip()
+                for quote in ("'", '"'):
+                    if len(guess) >= 2 and guess[0] == quote and guess[-1] == quote:
+                        guess = guess[1:-1].strip()
+                        break
                 if any(c in guess for c in ("=", "(", ")", "+", "-", "*", "/", "\\")) and "\x00" not in guess:
                     decoded = guess
                     break

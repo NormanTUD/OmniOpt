@@ -1282,6 +1282,7 @@ def _ao_score_shape(
     roughness = float(landscape.get("roughness", 0.0))
     moran = float(landscape.get("moran_i", 0.0))
     minima = float(landscape.get("local_minima_ratio", 0.0))
+    minima_count = float(landscape.get("local_minima", 0.0))
     grid_minima = float(topology.get("grid_local_minima", 0.0))
     noise = float(landscape.get("noise_ratio", 0.0))
     holes = float(topology.get("mean_holes", 0.0))
@@ -1294,6 +1295,7 @@ def _ao_score_shape(
     smooth = _ao_clamp((1.0 - min(1.0, roughness / rough_cut)) * max(0.0, moran) * 1.4)
     multi_modal = _ao_clamp(max(
         minima * 3.0,
+        minima_count / 6.0,
         grid_minima * 0.15,
         holes / hole_cut,
         roughness / rough_cut,

@@ -73,6 +73,7 @@
 		"share.php",
 		"auto_optimizer.php",
 		"auto_optimizer_learning.php",
+		"auto_optimizer_results.php",
 		"auto_optimizer_live.php",
 		"usage_stats.php",
 		"search.php",

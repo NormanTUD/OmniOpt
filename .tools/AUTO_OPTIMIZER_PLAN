@@ -259,3 +259,20 @@ Open work after the loader fix
     site-specific partition/account/qos. Use the portable flags and env vars.
 [ ] Check whether the test runner should skip tests with tag env:ci when CI=1
     is inherited unexpectedly; it currently treats CI=1 as CI on purpose.
+
+Portability and output polish (2026-12-06)
+------------------------------------------
+[x] The AUTO GUI page no longer prints absolute checkout paths or user names.
+    It shows .tools/auto_optimizer_defaults.json and .tools/decision.csv as
+    repository-relative paths. A static GUI security check now fails if an
+    absolute defaults or decision path is rendered again.
+[x] The share failure hint no longer contains a hardcoded personal checkout
+    path. It uses the real shares path for the setfacl example.
+[x] The evaluation diagnostics smoke test prints PASS on stdout, so it is not
+    shown in the red stderr block by the test runner. Real failures still use
+    stderr and stay red.
+[x] Added .gui/_tutorials/auto_optimizer.md with practical, copy-paste
+    examples for AUTO runs, meta runs, local and Slurm self tuning, Python and
+    sympy rules, sharing, troubleshooting and portable environment variables.
+[x] Fixed flake8 W503 line-break warnings in .auto_meta.py and .auto_optimizer.py
+    and the remaining SHA1 bandit warning with usedforsecurity=False.

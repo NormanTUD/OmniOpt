@@ -4061,7 +4061,37 @@ function meta_job_result_specs() {
 	});
 }
 
-function meta_job_parameter_items() {
+function meta_job_current_value(item) {
+	var $element = $("#" + item.id);
+	if (!$element.length) {
+		return undefined;
+	}
+	if (item.type === "checkbox") {
+		return $element.is(":checked") ? 1 : 0;
+	}
+	return $element.val();
+}
+
+function meta_job_item_is_changed(item) {
+	var current = meta_job_current_value(item);
+	if (current === undefined) {
+		return false;
+	}
+	if (item.type === "checkbox") {
+		return Boolean(Number(current)) !== Boolean(Number(item.value || 0));
+	}
+	if (item.type === "number") {
+		var currentNumber = parseFloat(current);
+		var defaultNumber = parseFloat(item.value);
+		if (!isFinite(currentNumber) || !isFinite(defaultNumber)) {
+			return String(current) !== String(item.value);
+		}
+		return Math.abs(currentNumber - defaultNumber) > 1e-12;
+	}
+	return String(current) !== String(item.value === undefined ? "" : item.value);
+}
+
+function meta_job_parameter_items(changedOnly) {
 	var seen = Object.create(null);
 	var items = [];
 	(tableData || []).concat(hiddenTableData || []).forEach(function(item) {
@@ -4069,6 +4099,7 @@ function meta_job_parameter_items() {
 		if (item.id === "seed" || item.id === "run_program" || item.id === "formula") return;
 		if (["number", "select", "checkbox"].indexOf(item.type) < 0) return;
 		if (seen[item.id]) return;
+		if (changedOnly && !meta_job_item_is_changed(item)) return;
 		seen[item.id] = true;
 		items.push(item);
 	});
@@ -4085,21 +4116,26 @@ function meta_job_default_range(item) {
 	return {min: minValue, max: maxValue, valueType: valueType};
 }
 
-function meta_job_render_parameter_table() {
+function meta_job_render_parameter_table(force) {
 	var $tbody = $("#meta_job_params_table tbody");
-	if (!$tbody.length || $tbody.data("rendered") === true) return;
-	$tbody.data("rendered", true);
-	meta_job_parameter_items().forEach(function(item) {
+	if (!$tbody.length) return;
+	var items = meta_job_parameter_items(true);
+	var signature = items.map(function(item) { return item.id; }).join("|");
+	if (!force && $tbody.data("signature") === signature) return;
+	$tbody.empty().data("signature", signature);
+	if (items.length === 0) {
+		$tbody.append($("<tr>").append($("<td colspan='5'>").addClass("meta_job_muted").text("No parameter differs from its default yet. Change an inner-job value above to expose it for the meta-job.")));
+		return;
+	}
+	items.forEach(function(item) {
 		var id = item.id;
 		var $row = $("<tr>").attr("data-param", id);
 		var $check = $("<input type='checkbox'>")
 			.addClass("meta_job_param_checkbox")
 			.attr("id", "meta_tune_" + id)
 			.attr("data-param", id)
+			.prop("checked", true)
 			.on("change", update_meta_job_preview);
-		if (id === "model" || id === "max_eval" || id === "num_random_steps") {
-			$check.prop("checked", id !== "num_random_steps");
-		}
 		var $name = $("<td>").append($("<code>").text(id));
 		var $value = $("<td>");
 		var $max = $("<td>");
@@ -4120,9 +4156,19 @@ function meta_job_render_parameter_table() {
 					values = (item.options || []).map(function(option) { return option.value; });
 				}
 			}
+			var current = String(meta_job_current_value(item));
 			$row.attr("data-kind", "choice");
 			$type.text("choice");
-			$value.append($("<input type='text'>").attr({id: "meta_values_" + id, value: values.join(",")}).on("change", update_meta_job_preview));
+			var $select = $("<select multiple='multiple'>")
+				.addClass("meta_job_choice_select")
+				.attr("id", "meta_values_" + id)
+				.attr("size", Math.min(5, Math.max(2, values.length)))
+				.on("change", update_meta_job_preview);
+			values.forEach(function(value) {
+				$select.append($("<option></option>").attr("value", value).prop("selected", String(value) === current).text(value));
+			});
+			$value.append($select);
+			$value.append($("<div>").addClass("meta_job_muted").text("Ctrl/Cmd-click to tune over several values."));
 		} else {
 			$row.attr("data-kind", "flag");
 			$type.text("on/off");
@@ -4154,11 +4200,11 @@ function meta_job_collect_specs() {
 				flag: "--" + id
 			});
 		} else if (kind === "choice") {
-			var values = ($("#meta_values_" + id).val() || "").split(",").map(function(value) {
-				return value.trim();
+			var values = ($("#meta_values_" + id).val() || []).map(function(value) {
+				return String(value).trim();
 			}).filter(Boolean);
 			if (values.length === 0) {
-				throw new Error("Missing values for " + id);
+				throw new Error("Select at least one value for " + id);
 			}
 			specs.push({name: id, type: "choice", values: values, flag: "--" + id});
 		} else if (kind === "flag") {
@@ -4249,19 +4295,30 @@ function meta_job_install_base_url() {
 	return {baseUrl: base_url, curlOrCat: curl_or_cat};
 }
 
-function meta_job_bootstrap_code(runnerB64, configB64) {
+function meta_job_runner_url() {
+	var install = meta_job_install_base_url();
+	return install.baseUrl + "meta_job_runner.php";
+}
+
+function meta_job_bootstrap_code(runnerUrl, configB64) {
 	return [
-		"import base64, os, pathlib, shutil, subprocess, sys",
+		"import base64, os, pathlib, shutil, subprocess, sys, urllib.request",
 		"base = pathlib.Path(os.environ.get(\"OMNIAX_ORIGINAL_CWD\") or os.getcwd()).resolve()",
 		"root = pathlib.Path(os.environ.get(\"HOME\") or pathlib.Path.home()) / \".omniopt_meta_jobs\"",
 		"root.mkdir(parents=True, exist_ok=True)",
 		"runner = root / (\"omniopt_param_meta_\" + str(os.getpid()))",
 		"config = root / (\"meta_job_\" + str(os.getpid()) + \".json\")",
-		"runner.write_bytes(base64.b64decode(\"" + runnerB64 + "\"))",
 		"config.write_bytes(base64.b64decode(\"" + configB64 + "\"))",
+		"omniopt_bin = shutil.which(\"omniopt\") or os.path.abspath(\"omniopt\")",
+		"candidates = [base / \".tools\" / \"omniopt_param_meta\", pathlib.Path(omniopt_bin).resolve().parent / \".tools\" / \"omniopt_param_meta\", pathlib.Path.cwd() / \".tools\" / \"omniopt_param_meta\"]",
+		"source = next((candidate for candidate in candidates if candidate.is_file()), None)",
+		"if source is None:",
+		"    urllib.request.urlretrieve(" + JSON.stringify(runnerUrl) + ", runner)",
+		"else:",
+		"    shutil.copyfile(source, runner)",
 		"os.environ[\"OMNIOPT_META_BASE_DIR\"] = str(base)",
 		"os.environ[\"OMNIAX_ORIGINAL_CWD\"] = str(base)",
-		"os.environ[\"OMNIOPT_BIN\"] = shutil.which(\"omniopt\") or os.path.abspath(\"omniopt\")",
+		"os.environ[\"OMNIOPT_BIN\"] = omniopt_bin",
 		"os.environ[\"OMNIOPT_SHARE_BIN\"] = shutil.which(\"omniopt_share\") or os.path.abspath(\"omniopt_share\")",
 		"os.environ[\"OMNIOPT_PARAM_META_RUNNER\"] = str(runner)",
 		"sys.exit(subprocess.call([sys.executable, str(runner), \"--config\", str(config)]))"
@@ -4269,12 +4326,8 @@ function meta_job_bootstrap_code(runnerB64, configB64) {
 }
 
 function meta_job_shell_command(config, jsonText) {
-	var runnerB64 = ($("#meta_job_runner_source_b64").val() || "").replace(/\s+/g, "");
-	if (!runnerB64) {
-		throw new Error("The meta-job runner source is missing from the GUI.");
-	}
 	var configB64 = btoa(unescape(encodeURIComponent(jsonText)));
-	var bootstrapB64 = btoa(unescape(encodeURIComponent(meta_job_bootstrap_code(runnerB64, configB64))));
+	var bootstrapB64 = btoa(unescape(encodeURIComponent(meta_job_bootstrap_code(meta_job_runner_url(), configB64))));
 	var launcher = "python3 -c exec(__import__('base64').b64decode('" + bootstrapB64 + "').decode())";
 	var startCommandB64 = btoa(unescape(encodeURIComponent(launcher)));
 	var install = meta_job_install_base_url();
@@ -4305,7 +4358,7 @@ function toggle_meta_job() {
 		$("#meta_job_seeds").val(meta_job_random_seeds(5).join(","));
 	}
 	$outer.toggle(opening);
-	meta_job_render_parameter_table();
+	meta_job_render_parameter_table(opening);
 	$("#meta_job_inner_frame").toggleClass("meta_job_active", opening);
 	$("#meta_job_toggle_button").text(opening ? "Hide meta-job layer" : "Wrap as meta-job");
 	$("#meta_job_state").text(opening ? "Outer meta-job active around the inner job" : "Normal single job");
@@ -4316,8 +4369,41 @@ function toggle_meta_job() {
 
 function copy_meta_job_command() {
 	var text = $("#meta_job_command_box").text();
-	if (text) {
-		copy_to_clipboard(text);
+	if (!text) {
+		$("#meta_job_state").text("Meta-job command is not ready yet");
+		return;
+	}
+	function copied() {
+		$("#meta_job_state").text("Meta-job command copied");
+		setTimeout(function() {
+			$("#meta_job_state").text($("#meta_job_outer").is(":visible") ? "Outer meta-job active around the inner job" : "Normal single job");
+		}, 2500);
+	}
+	function fallbackCopy() {
+		var dummy = document.createElement("textarea");
+		dummy.value = text;
+		dummy.setAttribute("readonly", "readonly");
+		dummy.style.position = "fixed";
+		dummy.style.left = "-9999px";
+		document.body.appendChild(dummy);
+		dummy.select();
+		try {
+			var ok = document.execCommand("copy");
+			document.body.removeChild(dummy);
+			if (ok) {
+				copied();
+			} else {
+				$("#meta_job_state").text("Could not copy the meta-job command");
+			}
+		} catch (error) {
+			document.body.removeChild(dummy);
+			$("#meta_job_state").text("Could not copy the meta-job command");
+		}
+	}
+	if (navigator.clipboard && window.isSecureContext) {
+		navigator.clipboard.writeText(text).then(copied, fallbackCopy);
+	} else {
+		fallbackCopy();
 	}
 }
 

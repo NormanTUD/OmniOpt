@@ -566,6 +566,20 @@
 			background: #fff;
 			color: #1a1a1a;
 		}
+		#meta_job_params_table select.meta_job_choice_select {
+			width: 100%;
+			min-width: 180px;
+			padding: 3px 5px;
+			border: 1px solid #9db3cf;
+			border-radius: 4px;
+			background: #fff;
+			color: #1a1a1a;
+		}
+		.meta_job_muted {
+			color: #64748b;
+			font-size: 0.82em;
+			line-height: 1.35;
+		}
 		#meta_job_inner_frame.meta_job_active {
 			max-width: 1530px;
 			margin: 10px auto 24px auto;
@@ -615,7 +629,6 @@
 </div>
 
 <input type="hidden" id="inner_raw_command" value="" />
-<textarea id="meta_job_runner_source_b64" style="display: none"><?php echo htmlspecialchars(base64_encode((string)file_get_contents(__DIR__ . "/../.tools/omniopt_param_meta")), ENT_QUOTES, "UTF-8"); ?></textarea>
 <div id="site" style="display: none">
 	<div id="meta_job_button_bar">
 		<button type="button" id="meta_job_toggle_button" onclick="toggle_meta_job()">Wrap as meta-job</button>

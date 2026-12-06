@@ -7,28 +7,28 @@
     "math": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.5266377240497224,
-      "OPTUNA_CMAES": 0.5266377240497224,
-      "OPTUNA_GP": 0.5266377240497224,
-      "OPTUNA_GRID": 0.5266377240497224,
-      "OPTUNA_QMC": 0.5266377240497224,
-      "OPTUNA_RANDOM": 0.5266377240497224,
+      "OPTUNA_BruteForce": 0.0,
+      "OPTUNA_CMAES": 0.0,
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
       "OPTUNA_TPE": 0.0,
-      "SAASBO": 0.5933511723816159
+      "SAASBO": 0.14093528724477644
     }
   },
   "case_scores": {
     "math": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.25946215990310056,
-      "OPTUNA_CMAES": 0.25946215990310056,
-      "OPTUNA_GP": 0.25946215990310056,
-      "OPTUNA_GRID": 0.25946215990310056,
-      "OPTUNA_QMC": 0.25946215990310056,
-      "OPTUNA_RANDOM": 0.25946215990310056,
+      "OPTUNA_BruteForce": 0.0,
+      "OPTUNA_CMAES": 0.0,
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
       "OPTUNA_TPE": 0.0,
-      "SAASBO": 0.6909644457110121
+      "SAASBO": 0.5826876932466402
     }
   },
   "case_stage_scores": {
@@ -42,8 +42,8 @@
         "OPTUNA_GRID": 0.999999999998339,
         "OPTUNA_QMC": 0.999999999998339,
         "OPTUNA_RANDOM": 0.999999999998339,
-        "OPTUNA_TPE": 0.0,
-        "SAASBO": 3.3219908859460655e-12
+        "OPTUNA_TPE": 0.999999999998339,
+        "SAASBO": 0.0
       }
     },
     "10-30": {
@@ -56,36 +56,36 @@
         "OPTUNA_GRID": 0.999999999998339,
         "OPTUNA_QMC": 0.999999999998339,
         "OPTUNA_RANDOM": 0.999999999998339,
-        "OPTUNA_TPE": 0.0,
-        "SAASBO": 3.3219908859460655e-12
+        "OPTUNA_TPE": 0.999999999998339,
+        "SAASBO": 0.0
       }
     },
     "30-60": {
       "math": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.4111746746501768,
-        "OPTUNA_CMAES": 0.4111746746501768,
-        "OPTUNA_GP": 0.4111746746501768,
-        "OPTUNA_GRID": 0.4111746746501768,
-        "OPTUNA_QMC": 0.4111746746501768,
-        "OPTUNA_RANDOM": 0.4111746746501768,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.9682526440879232
+        "SAASBO": 0.9460835759854326
       }
     },
     "60-100": {
       "math": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.25946215990310056,
-        "OPTUNA_CMAES": 0.25946215990310056,
-        "OPTUNA_GP": 0.25946215990310056,
-        "OPTUNA_GRID": 0.25946215990310056,
-        "OPTUNA_QMC": 0.25946215990310056,
-        "OPTUNA_RANDOM": 0.25946215990310056,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.6909644457110121
+        "SAASBO": 0.5826876932466402
       }
     }
   },
@@ -93,17 +93,17 @@
     "costly": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.2595,
-      "OPTUNA_CMAES": 0.2595,
-      "OPTUNA_GP": 0.2595,
-      "OPTUNA_GRID": 0.2595,
-      "OPTUNA_QMC": 0.2595,
-      "OPTUNA_RANDOM": 0.2595,
+      "OPTUNA_BruteForce": 0.0,
+      "OPTUNA_CMAES": 0.0,
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
       "OPTUNA_TPE": 0.0,
-      "SAASBO": 0.691
+      "SAASBO": 0.5827
     }
   },
-  "generated_at": "2026-12-06T15:22:09Z",
+  "generated_at": "2026-12-06T15:24:54Z",
   "group_evidence": {
     "cheap_local": {
       "BOTORCH_MODULAR": 2,
@@ -114,7 +114,7 @@
       "OPTUNA_GRID": 2,
       "OPTUNA_QMC": 2,
       "OPTUNA_RANDOM": 2,
-      "OPTUNA_TPE": 1,
+      "OPTUNA_TPE": 2,
       "SAASBO": 1
     },
     "smooth_low_dimensional": {
@@ -126,7 +126,7 @@
       "OPTUNA_GRID": 2,
       "OPTUNA_QMC": 2,
       "OPTUNA_RANDOM": 2,
-      "OPTUNA_TPE": 1,
+      "OPTUNA_TPE": 2,
       "SAASBO": 1
     }
   },
@@ -134,26 +134,26 @@
     "cheap_local": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.5266,
-      "OPTUNA_CMAES": 0.5266,
-      "OPTUNA_GP": 0.5266,
-      "OPTUNA_GRID": 0.5266,
-      "OPTUNA_QMC": 0.5266,
-      "OPTUNA_RANDOM": 0.5266,
+      "OPTUNA_BruteForce": 0.0,
+      "OPTUNA_CMAES": 0.0,
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
       "OPTUNA_TPE": 0.0,
-      "SAASBO": 0.5934
+      "SAASBO": 0.1409
     },
     "smooth_low_dimensional": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.5266,
-      "OPTUNA_CMAES": 0.5266,
-      "OPTUNA_GP": 0.5266,
-      "OPTUNA_GRID": 0.5266,
-      "OPTUNA_QMC": 0.5266,
-      "OPTUNA_RANDOM": 0.5266,
+      "OPTUNA_BruteForce": 0.0,
+      "OPTUNA_CMAES": 0.0,
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
       "OPTUNA_TPE": 0.0,
-      "SAASBO": 0.5934
+      "SAASBO": 0.1409
     }
   },
   "groups_by_metric": {
@@ -161,78 +161,78 @@
       "cheap_local": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.5266,
-        "OPTUNA_CMAES": 0.5266,
-        "OPTUNA_GP": 0.5266,
-        "OPTUNA_GRID": 0.5266,
-        "OPTUNA_QMC": 0.5266,
-        "OPTUNA_RANDOM": 0.5266,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.5934
+        "SAASBO": 0.1409
       },
       "smooth_low_dimensional": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.5266,
-        "OPTUNA_CMAES": 0.5266,
-        "OPTUNA_GP": 0.5266,
-        "OPTUNA_GRID": 0.5266,
-        "OPTUNA_QMC": 0.5266,
-        "OPTUNA_RANDOM": 0.5266,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.5934
+        "SAASBO": 0.1409
       }
     },
     "combined": {
       "cheap_local": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.3931,
-        "OPTUNA_CMAES": 0.3931,
-        "OPTUNA_GP": 0.3931,
-        "OPTUNA_GRID": 0.3931,
-        "OPTUNA_QMC": 0.3931,
-        "OPTUNA_RANDOM": 0.3931,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.6422
+        "SAASBO": 0.3618
       },
       "smooth_low_dimensional": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.3931,
-        "OPTUNA_CMAES": 0.3931,
-        "OPTUNA_GP": 0.3931,
-        "OPTUNA_GRID": 0.3931,
-        "OPTUNA_QMC": 0.3931,
-        "OPTUNA_RANDOM": 0.3931,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.6422
+        "SAASBO": 0.3618
       }
     },
     "final": {
       "cheap_local": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.2595,
-        "OPTUNA_CMAES": 0.2595,
-        "OPTUNA_GP": 0.2595,
-        "OPTUNA_GRID": 0.2595,
-        "OPTUNA_QMC": 0.2595,
-        "OPTUNA_RANDOM": 0.2595,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.691
+        "SAASBO": 0.5827
       },
       "smooth_low_dimensional": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.2595,
-        "OPTUNA_CMAES": 0.2595,
-        "OPTUNA_GP": 0.2595,
-        "OPTUNA_GRID": 0.2595,
-        "OPTUNA_QMC": 0.2595,
-        "OPTUNA_RANDOM": 0.2595,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.691
+        "SAASBO": 0.5827
       }
     }
   },
@@ -263,7 +263,7 @@
           "cheap_local",
           "smooth_low_dimensional"
         ],
-        "average_runtime_seconds": 168.85050000084772,
+        "average_runtime_seconds": 168.6339662451493,
         "case_id": "math",
         "description": "Simple math",
         "difficulty": "costly",
@@ -1872,6 +1872,9 @@
             "auc": [
               [
                 8.97116731142375
+              ],
+              [
+                3.299997998
               ]
             ],
             "best_parameters": [
@@ -1879,6 +1882,12 @@
                 {
                   "x": 1.8315715715289116,
                   "y": -4.425785448402166
+                }
+              ],
+              [
+                {
+                  "x": -0.7920286059379578,
+                  "y": -1.6699418425559998
                 }
               ]
             ],
@@ -1931,11 +1940,63 @@
                     6.52220313372
                   ]
                 }
+              ],
+              [
+                {
+                  "auc": 3.299997998,
+                  "best_so_far": [
+                    3.299997998,
+                    3.299997998,
+                    3.299997998,
+                    3.299997998,
+                    3.299997998,
+                    3.299997998,
+                    3.299997998,
+                    3.299997998
+                  ],
+                  "final_best": 3.299997998,
+                  "improvement": 0.0,
+                  "mode": "min",
+                  "shape": {
+                    "abs_max": 72.6324616319,
+                    "abs_median": 14.56021561975,
+                    "count": 8,
+                    "max": 72.6324616319,
+                    "mean": 23.57400090586875,
+                    "median": 14.56021561975,
+                    "min": 3.299997998,
+                    "near_zero_fraction": 0.0,
+                    "negative_fraction": 0.0,
+                    "positive_fraction": 1.0,
+                    "span": 69.3324636339,
+                    "std": 22.51038205379482,
+                    "unique_ratio": 1.0
+                  },
+                  "stages": {
+                    "0-10": 3.299997998,
+                    "10-30": 3.299997998,
+                    "30-60": 3.299997998,
+                    "60-100": 3.299997998
+                  },
+                  "values": [
+                    3.299997998,
+                    16.8763253599,
+                    46.8513079081,
+                    72.6324616319,
+                    11.5479565802,
+                    4.38130075425,
+                    12.2441058796,
+                    20.758551135
+                  ]
+                }
               ]
             ],
             "final": [
               [
                 6.52220313372
+              ],
+              [
+                3.299997998
               ]
             ],
             "result_modes": [
@@ -1953,30 +2014,55 @@
                 "runtime_seconds": 173.1477038860321,
                 "seed": 1,
                 "success": true
+              },
+              {
+                "best_parameters": [
+                  {
+                    "x": -0.7920286059379578,
+                    "y": -1.6699418425559998
+                  }
+                ],
+                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_TPE_s5/0",
+                "runtime_seconds": 164.73635864257812,
+                "seed": 5,
+                "success": true
               }
             ],
             "seeds": [
-              1
+              1,
+              5
             ],
             "stages": {
               "0-10": [
                 [
                   9.32101933681
+                ],
+                [
+                  3.299997998
                 ]
               ],
               "10-30": [
                 [
                   9.32101933681
+                ],
+                [
+                  3.299997998
                 ]
               ],
               "30-60": [
                 [
                   9.32101933681
+                ],
+                [
+                  3.299997998
                 ]
               ],
               "60-100": [
                 [
                   6.52220313372
+                ],
+                [
+                  3.299997998
                 ]
               ]
             }
@@ -2766,7 +2852,7 @@
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
         "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 0.0,
+        "OPTUNA_TPE": 1.0,
         "SAASBO": 0.0
       },
       "smooth_low_dimensional": {
@@ -2778,7 +2864,7 @@
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
         "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 0.0,
+        "OPTUNA_TPE": 1.0,
         "SAASBO": 0.0
       }
     },
@@ -2792,7 +2878,7 @@
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
         "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 0.0,
+        "OPTUNA_TPE": 1.0,
         "SAASBO": 0.0
       },
       "smooth_low_dimensional": {
@@ -2804,7 +2890,7 @@
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
         "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 0.0,
+        "OPTUNA_TPE": 1.0,
         "SAASBO": 0.0
       }
     },
@@ -2812,52 +2898,52 @@
       "cheap_local": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.4112,
-        "OPTUNA_CMAES": 0.4112,
-        "OPTUNA_GP": 0.4112,
-        "OPTUNA_GRID": 0.4112,
-        "OPTUNA_QMC": 0.4112,
-        "OPTUNA_RANDOM": 0.4112,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.9683
+        "SAASBO": 0.9461
       },
       "smooth_low_dimensional": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.4112,
-        "OPTUNA_CMAES": 0.4112,
-        "OPTUNA_GP": 0.4112,
-        "OPTUNA_GRID": 0.4112,
-        "OPTUNA_QMC": 0.4112,
-        "OPTUNA_RANDOM": 0.4112,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.9683
+        "SAASBO": 0.9461
       }
     },
     "60-100": {
       "cheap_local": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.2595,
-        "OPTUNA_CMAES": 0.2595,
-        "OPTUNA_GP": 0.2595,
-        "OPTUNA_GRID": 0.2595,
-        "OPTUNA_QMC": 0.2595,
-        "OPTUNA_RANDOM": 0.2595,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.691
+        "SAASBO": 0.5827
       },
       "smooth_low_dimensional": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.2595,
-        "OPTUNA_CMAES": 0.2595,
-        "OPTUNA_GP": 0.2595,
-        "OPTUNA_GRID": 0.2595,
-        "OPTUNA_QMC": 0.2595,
-        "OPTUNA_RANDOM": 0.2595,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_GP": 0.0,
+        "OPTUNA_GRID": 0.0,
+        "OPTUNA_QMC": 0.0,
+        "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.691
+        "SAASBO": 0.5827
       }
     }
   },

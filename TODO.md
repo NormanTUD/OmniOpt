@@ -36,18 +36,18 @@
 - [x] The AUTO model-switch panel is now written above the live progress bar with a leading blank line, instead of gluing onto the progress-bar line.
 
 ## Current work
-- [ ] Fix the GUI command failure where `omniopt` rejects `--auto_optimizer_*` flags. The repo parser defines these flags in `omniopt` (~line 3602), but the observed `omniopt` help output has no AUTO flags, so the executed binary is probably a stale installed build rather than the current repo. Verify the launcher/PATH/install path and make the generated command use a compatible executable.
-- [ ] Learning lab: split into five tabs: `Overview`, `Problem classes`, `Algorithms`, `Model comparison`, `Single experiments`; remove duplicated blocks.
-- [ ] Replace the separate `Model strengths · <class>` radar cards with one combined plot across all problem classes (readable model-by-class strength matrix, hover includes best-so-far/final/early/late/runs).
-- [ ] Explain the score more concretely: 0 = worst measured model in that case, 1 = best measured model in that case, 0.5 = middle; `best so far` is the running best objective after each trial, not the final-only value. Add a numeric worked example.
-- [ ] Single experiments: list every measured run with case, model, seed, setting, result, runtime and run folder; show lazy parameter/results CSV tables per run and a clear missing-file message when the run folder is not on this host.
-- [ ] Remove `auto_optimizer` from the top navigation list while keeping `auto_optimizer_learning` reachable.
-- [ ] Sheaf-style consistency audit: learning file, `meta_runs.jsonl`, `meta_run_stats.json`, run folders, defaults and GUI labels must agree; no duplicate runs, no orphan models, no normalized values outside 0..1, no group/case contradictions.
-- [ ] Add consistency/plausibility tests for the merged AUTO view and run them repeatedly.
-- [ ] Run `.tests/main --exit_on_first_error --num_parallel_jobs=1 --num_random_steps=1 --max_eval=2`; fix failures stepwise until the suite completes.
+- [x] GUI command compatibility: AUTO flags are emitted only for AUTO runs, base64 arguments are no longer wrapped in shell quotes, and the installer now lets `bash` interpret quoted arguments. This fixes the literal `'base64='` formula value that older launchers passed to `omniopt`.
+- [x] Learning lab split into five tabs: `Overview`, `Problem classes`, `Algorithms`, `Model comparison`, `Single experiments`; duplicated blocks removed.
+- [x] Replaced the separate `Model strengths · <class>` radar cards with one combined model-by-class heatmap (hover includes best-so-far/final/early/late/runs).
+- [x] Score explanation now states per case 0 = worst measured model, 1 = best measured model, 0.5 = middle; `best so far` is the running best objective after each trial, with a numeric worked example.
+- [x] Single experiments: every meta/provenance/real run is listed with case, model, seed, setting, result, runtime, status and run folder; lazy `results.csv` tables load per run and explain missing folders instead of inventing data.
+- [x] Removed `auto_optimizer` from the top navigation while keeping `auto_optimizer_learning` reachable.
+- [x] Sheaf-style consistency audit: learning file, `meta_runs.jsonl`, `meta_run_stats.json`, run folders and GUI labels are cross-checked for score bounds, declared best models, group/case score agreement, evidence counts, duplicate runs, retired-model orphans and GUI/data mismatches.
+- [x] Added `test_auto_optimizer_data_consistency` and registered it in `suite:auto_optimizer` and smoke tests.
+- [ ] Run the exact full test command until the suite completes. It is still blocked before tests by the environment's missing musl-compatible `torch`/botorch/Ax stack; see Blocked.
 
 ## Blocked / environment
-- [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. `Basic tests`, `Share end-to-end` and `AUTO end to end decision log` hit the same blocker.
+- [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. `Basic tests`, `Share end-to-end`, `AUTO end to end decision log` and `js_syntax` (node missing) hit environment blockers. Feasible AUTO/GUI/PHP suites pass with `DONT_INSTALL_MODULES=1` and `/tmp/php-bin` on `PATH`.
 - [ ] Installed `omniopt` command can be older than the repo (observed missing `--auto_optimizer_*` flags). The GUI generator is current; the executed binary/install source must be verified before treating this as a parser bug.
 - [ ] Get a working Python 3.12/3.13 OmniOpt venv. Current blocker: `scikit-learn` has no musllinux wheel and fails to build on Alpine/Python 3.12.
 
@@ -66,7 +66,11 @@
 - With `DONT_INSTALL_MODULES=1`, `.tests/main --tags=suite:meta` passes.
 - `.tests/main --tags=suite:meta_optimizer` passes after fixing a comma in the catalog test name.
 - `.tests/main --tags=suite:share` passes PHP coverage and share-UUID routing; only `Share end-to-end` is blocked by the same torch dependency.
-- `.tests/main --tags=suite:auto_optimizer` passes `AUTO metric and grouping checks`; the end-to-end test is blocked by the torch dependency.
+- `PATH=/tmp/php-bin:$PATH DONT_INSTALL_MODULES=1 .tests/main --only=auto_optimizer_metrics,auto_optimizer_stage_fallback,auto_optimizer_selection_plausibility,auto_optimizer_pipeline_plausibility,auto_optimizer_storage,auto_optimizer_data_consistency,auto_optimizer_gui_security,auto_optimizer_share,php_coverage_extra` passes all 9 selected tests.
+- `auto_optimizer_data_consistency` also checks `meta_run_stats.json`, retired-model orphans, merged group/case scores, evidence counts, duplicate runs and GUI/source wiring. It is run repeatedly during the audit.
+- `php_gui_localhost` passes all 9 GUI pages. `test_eval_working_directory --case=installer` passes after the installer quoting fix. `test_formulas` passes after installing `sympy` for the local verification.
+- The combined heatmap payload was rendered through a local PHP 8.3 server: 10 models × 3 measured classes, with `SAASBO`, `BOTORCH_MODULAR` and `BO_MIXED` visible; 246 single-experiment rows were rendered.
+- A temporary run was served through `auto_optimizer_results.php`; the endpoint returned parameter columns, result modes, all rows, highlighted best row and the explanation.
 - `auto_optimizer_stage_fallback` passes and verifies that missing stage groups fall back to base measured scores, while measured stage scores still override them.
 - `auto_optimizer_selection_plausibility` passes: no filtered model is selected, rankings are finite/sorted, near ties keep the current model, and far-below-best models are never chosen.
 - `auto_optimizer_pipeline_plausibility` passes: cheap-local, sparse high-dimensional, expensive HPC, multi-objective and discrete toy problems match an independent selection implementation and produce evidence/reason explanations.

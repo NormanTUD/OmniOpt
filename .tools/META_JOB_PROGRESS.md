@@ -154,25 +154,33 @@ next to it and uses the same measurement-first style.
       accepts both run-folder files and the legacy developer `.tools` layout.
 - [x] The AUTO switch panel is emitted through the progress-bar-safe writer
       with a leading newline, so it no longer starts on the progress-bar line.
-- [ ] Fix GUI-generated `--auto_optimizer_*` rejection. The repo parser has
-      these flags, but the observed `omniopt` binary/help output does not, so
-      first verify PATH/launcher/install source instead of assuming the parser
-      is missing them.
-- [ ] Split the learning lab into five non-duplicated tabs: Overview, Problem
+- [x] Fixed GUI-generated argument quoting: AUTO flags are emitted only for
+      AUTO runs, base64 arguments are not shell-quoted, and `install_omniax.php`
+      executes the generated command through `bash -c`. This prevents names such
+      as `--formula='base64='` from arriving as literal quoted strings.
+- [x] Split the learning lab into five non-duplicated tabs: Overview, Problem
       classes, Algorithms, Model comparison, Single experiments.
-- [ ] Replace the per-class strength radar cards with one combined
-      model-by-class strength plot. Hover must expose best-so-far, final,
-      early, late and run count.
-- [ ] Make the score explanation concrete: per case 0 is the worst measured
+- [x] Replaced the per-class strength radar cards with one combined
+      model-by-class heatmap. Hover exposes best-so-far, final, early, late and
+      run count.
+- [x] Made the score explanation concrete: per case 0 is the worst measured
       model, 1 is the best, 0.5 is the middle. `best so far` is the running
-      best value after each trial.
-- [ ] Add a Single experiments view with case, model, seed, setting, result,
-      runtime, run folder and parameter/results CSV tables per run.
-- [ ] Remove the `auto_optimizer` entry from the top navigation list.
-- [ ] Audit the data as local presheaves glued into one global sheaf:
-      learning, meta indexes, run folders, defaults and GUI labels must not
-      contradict each other or lose records.
-- [ ] Run the exact full test command and fix failures one at a time.
+      best value after each trial, with a numeric worked example.
+- [x] Added a Single experiments view with case, model, seed, setting, result,
+      runtime, status and run folder. Each row lazily loads its
+      parameter/results CSV table; missing folders are reported instead of
+      invented.
+- [x] Removed the `auto_optimizer` entry from the top navigation list while
+      keeping `auto_optimizer_learning` reachable.
+- [x] Audited the data as local presheaves glued into one global sheaf:
+      learning, meta index, meta statistics, run provenance, defaults and GUI
+      labels must not contradict each other or lose records. Added
+      `test_auto_optimizer_data_consistency` for score bounds, best-model
+      declarations, group/case score agreement, evidence counts, duplicate
+      runs, retired-model orphans, meta statistics and GUI/source wiring.
+- [ ] Run the exact full test command and fix failures one at a time. The exact
+      command is still blocked before tests by the environment's missing
+      musl-compatible `torch`/botorch/Ax stack; see the verification notes.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary
@@ -207,6 +215,14 @@ next to it and uses the same measurement-first style.
       `smooth_quadratic_20d` for smoother dimensionality coverage.
 - [x] Added `--append`/`--parallel` for non-overwriting parallel runs and
       `--random-order`/`--random` for a shuffled but complete job schedule.
-- [ ] Host validation: PHP syntax, browser rendering, copied meta-job command,
-      real `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and
-      large HPC learning runs.
+- [x] Verification: targeted AUTO/GUI/PHP suite passed 9/9 with
+      `DONT_INSTALL_MODULES=1` and `/tmp/php-bin` on `PATH`; all PHP files lint;
+      `php_gui_localhost` passed 9 pages; `test_eval_working_directory
+      --case=installer` passed; `test_formulas` passed after local `sympy`
+      install. The learning page rendered 246 experiment rows and one combined
+      10×3 heatmap. A temporary run was served through
+      `auto_optimizer_results.php` with parameter/result rows and a highlighted
+      best row.
+- [ ] Host validation: browser rendering, copied meta-job command, real
+      `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and large
+      HPC learning runs.

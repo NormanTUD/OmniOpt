@@ -51,6 +51,8 @@ That's it — there is no automatic detection of free symbols on the CLI. The ex
 
 You don't have to base64-encode by hand on the CLI — the GUI does it for you — but on the CLI it's the safest way to get backslashes, spaces and quotes through bash. Both `--formula 'f(a,b) = a - b'` (raw) and `--formula="$(… | base64 -w0)"` (encoded) are accepted.
 
+The GUI writes base64 formula values without shell quotes because the installer forwards the generated command through `bash -c`. This keeps literal quotes out of the value that reaches `omniopt`; raw `--formula='…'` then works as expected when you run the command directly in a shell.
+
 You will see something like this in the log (the last line is just informational — the free symbols are detected from the parsed formula, not from `--parameter`):
 
 ```

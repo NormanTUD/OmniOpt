@@ -22,6 +22,7 @@ THIS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THIS_DIR.parent
 LEARNING_PATH = REPO_ROOT / ".tools" / "auto_optimizer_learning.json"
 META_PATH = REPO_ROOT / ".tools" / "meta_runs.jsonl"
+STATS_PATH = REPO_ROOT / ".tools" / "meta_run_stats.json"
 
 
 def _check(condition: bool, message: str) -> None:
@@ -178,6 +179,45 @@ def test_meta_index_is_consistent() -> None:
             _check(float(observations) >= 0.0, "negative meta observation count")
 
 
+def test_meta_stats_are_consistent() -> None:
+    if not STATS_PATH.is_file():
+        raise AssertionError("the meta-run statistics file is missing")
+    stats = json.loads(STATS_PATH.read_text(encoding="utf-8"))
+    _check(isinstance(stats, dict), "the meta statistics root is not an object")
+    _check(isinstance(stats.get("meta_runs"), list), "meta statistics has no run list")
+    for index, entry in enumerate(stats.get("meta_runs", [])):
+        _check(isinstance(entry, dict), f"meta statistics entry {index} is not an object")
+        counts = _as_dict(entry.get("counts"))
+        for key, value in counts.items():
+            _check(isinstance(value, (int, float)) and float(value) >= 0.0, f"negative meta statistics count: {key}")
+        groups = entry.get("groups", [])
+        if not isinstance(groups, list):
+            raise AssertionError(f"meta statistics entry {index} has no group list")
+        case_ids = set()
+        for group in groups:
+            _check(isinstance(group, dict), f"meta statistics entry {index} has a malformed group")
+            case_id = group.get("case_id")
+            if case_id is not None:
+                case_ids.add(str(case_id))
+            total = group.get("total", 0)
+            success = group.get("success_count", 0)
+            if isinstance(total, (int, float)) and isinstance(success, (int, float)):
+                _check(float(success) <= float(total), "meta statistics success count exceeds total")
+            rate = group.get("success_rate")
+            if isinstance(rate, (int, float)):
+                _check(0.0 <= float(rate) <= 1.0, "meta statistics success rate is outside 0..1")
+            for result_name, result in _as_dict(group.get("results")).items():
+                values = _as_dict(result)
+                _check(isinstance(values.get("count", 0), (int, float)) and float(values.get("count", 0)) >= 0.0, f"negative result count for {result_name}")
+                for key in ("mean", "median", "min", "max", "best", "std", "stderr", "ci95"):
+                    value = values.get(key)
+                    if isinstance(value, (int, float)):
+                        _check(math.isfinite(float(value)), f"non-finite {key} in meta statistics for {result_name}")
+        for result_name, best in _as_dict(entry.get("best_by_case")).items():
+            if isinstance(best, dict) and best.get("case_id") is not None:
+                _check(str(best["case_id"]) in case_ids, f"best_by_case for {result_name} names a case missing from groups")
+
+
 def test_learning_and_meta_overlap_has_no_orphan_models() -> None:
     if not LEARNING_PATH.is_file() or not META_PATH.is_file():
         raise AssertionError("learning file or meta index is missing")
@@ -204,11 +244,31 @@ def test_learning_and_meta_overlap_has_no_orphan_models() -> None:
             )
 
 
+def test_gui_sources_match_the_data_view() -> None:
+    page = (REPO_ROOT / ".gui" / "auto_optimizer_learning.php").read_text(encoding="utf-8")
+    for tab in ("overview", "classes", "algos", "comparison", "experiments"):
+        _check(f'data-tab-panel="{tab}"' in page, f"learning page is missing the {tab} tab")
+    _check("Model strengths ·" not in page, "the old per-class radar heading is still present")
+    _check("ao_l_strength_matrix_payload" in page, "the combined strength matrix helper is missing")
+    _check("auto_optimizer_results.php" in page, "the single-experiment CSV endpoint is not wired into the learning page")
+    _check((REPO_ROOT / ".gui" / "auto_optimizer_results.php").is_file(), "the single-experiment CSV endpoint is missing")
+    nav = (REPO_ROOT / ".gui" / "searchable_php_files.php").read_text(encoding="utf-8")
+    _check('"auto_optimizer" =>' not in nav, "AUTO is still a top-navigation entry")
+    _check('"auto_optimizer_learning" =>' in nav, "AUTO learning disappeared from the top navigation")
+
+    gui_js = (REPO_ROOT / ".gui" / "gui.js").read_text(encoding="utf-8")
+    _check('command += " --formula=" + b64' in gui_js, "the formula argument is shell-quoted again")
+    installer = (REPO_ROOT / ".gui" / "install_omniax.php").read_text(encoding="utf-8")
+    _check('bash -c "$start_command"' in installer, "the installer does not let bash interpret quoted arguments")
+
+
 def main() -> int:
     tests = [
         test_learning_scores_are_a_consistent_sheaf,
         test_meta_index_is_consistent,
+        test_meta_stats_are_consistent,
         test_learning_and_meta_overlap_has_no_orphan_models,
+        test_gui_sources_match_the_data_view,
     ]
     for test in tests:
         print(f"[auto-consistency] running {test.__name__} ...")

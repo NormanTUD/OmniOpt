@@ -1,7 +1,7 @@
 {
   "best_model_by_group": {
     "cheap_local": "BOTORCH_MODULAR",
-    "neural_network_training": "SAASBO",
+    "neural_network_training": "BOTORCH_MODULAR",
     "smooth_low_dimensional": "BOTORCH_MODULAR"
   },
   "case_auc_scores": {
@@ -18,8 +18,8 @@
       "SAASBO": 0.09968204291896772
     },
     "neural_network": {
-      "BOTORCH_MODULAR": 0.6023278064292215,
-      "BO_MIXED": 0.6023278064292215,
+      "BOTORCH_MODULAR": 1.0,
+      "BO_MIXED": 1.0,
       "OPTUNA_BruteForce": 0.0,
       "OPTUNA_CMAES": 0.0,
       "OPTUNA_GP": 0.0,
@@ -27,7 +27,7 @@
       "OPTUNA_QMC": 0.0,
       "OPTUNA_RANDOM": 0.0,
       "OPTUNA_TPE": 0.0,
-      "SAASBO": 1.0
+      "SAASBO": 0.9999996163253566
     },
     "tabular": {
       "BOTORCH_MODULAR": 0.4372014288746305,
@@ -56,8 +56,8 @@
       "SAASBO": 0.7095710515454634
     },
     "neural_network": {
-      "BOTORCH_MODULAR": 0.26391413689282817,
-      "BO_MIXED": 0.26391413689282817,
+      "BOTORCH_MODULAR": 0.6168248009691557,
+      "BO_MIXED": 0.6168248009691557,
       "OPTUNA_BruteForce": 0.0,
       "OPTUNA_CMAES": 0.0,
       "OPTUNA_GP": 0.0,
@@ -95,16 +95,16 @@
         "SAASBO": 1.0
       },
       "neural_network": {
-        "BOTORCH_MODULAR": 0.0,
-        "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.0,
-        "OPTUNA_TPE": 0.0,
-        "SAASBO": 1.0
+        "BOTORCH_MODULAR": 0.5,
+        "BO_MIXED": 0.5,
+        "OPTUNA_BruteForce": 0.5,
+        "OPTUNA_CMAES": 0.5,
+        "OPTUNA_GP": 0.5,
+        "OPTUNA_GRID": 0.5,
+        "OPTUNA_QMC": 0.5,
+        "OPTUNA_RANDOM": 0.5,
+        "OPTUNA_TPE": 0.5,
+        "SAASBO": 0.5
       },
       "tabular": {
         "BOTORCH_MODULAR": 1.0,
@@ -142,7 +142,7 @@
         "OPTUNA_QMC": 0.0,
         "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 0.9999992503529264
+        "SAASBO": 0.9999993980825784
       },
       "tabular": {
         "BOTORCH_MODULAR": 0.0,
@@ -171,8 +171,8 @@
         "SAASBO": 0.0
       },
       "neural_network": {
-        "BOTORCH_MODULAR": 0.9999996500866528,
-        "BO_MIXED": 0.9999996500866528,
+        "BOTORCH_MODULAR": 1.0,
+        "BO_MIXED": 1.0,
         "OPTUNA_BruteForce": 0.0,
         "OPTUNA_CMAES": 0.0,
         "OPTUNA_GP": 0.0,
@@ -180,7 +180,7 @@
         "OPTUNA_QMC": 0.0,
         "OPTUNA_RANDOM": 0.0,
         "OPTUNA_TPE": 0.0,
-        "SAASBO": 1.0
+        "SAASBO": 0.9999998397856971
       },
       "tabular": {
         "BOTORCH_MODULAR": 0.7896657152692881,
@@ -209,8 +209,8 @@
         "SAASBO": 0.7095710515454634
       },
       "neural_network": {
-        "BOTORCH_MODULAR": 0.26391413689282817,
-        "BO_MIXED": 0.26391413689282817,
+        "BOTORCH_MODULAR": 0.6168248009691557,
+        "BO_MIXED": 0.6168248009691557,
         "OPTUNA_BruteForce": 0.0,
         "OPTUNA_CMAES": 0.0,
         "OPTUNA_GP": 0.0,
@@ -236,8 +236,8 @@
   },
   "difficulty_model_scores": {
     "costly": {
-      "BOTORCH_MODULAR": 0.5657,
-      "BO_MIXED": 0.5657,
+      "BOTORCH_MODULAR": 0.6833,
+      "BO_MIXED": 0.6833,
       "OPTUNA_BruteForce": 0.0,
       "OPTUNA_CMAES": 0.0,
       "OPTUNA_GP": 0.0,
@@ -248,7 +248,7 @@
       "SAASBO": 0.9032
     }
   },
-  "generated_at": "2026-12-06T19:26:36Z",
+  "generated_at": "2026-12-06T19:36:57Z",
   "group_evidence": {
     "cheap_local": {
       "BOTORCH_MODULAR": 6,
@@ -272,7 +272,7 @@
       "OPTUNA_QMC": 2,
       "OPTUNA_RANDOM": 2,
       "OPTUNA_TPE": 2,
-      "SAASBO": 1
+      "SAASBO": 2
     },
     "smooth_low_dimensional": {
       "BOTORCH_MODULAR": 6,
@@ -301,8 +301,8 @@
       "SAASBO": 0.5498
     },
     "neural_network_training": {
-      "BOTORCH_MODULAR": 0.6023,
-      "BO_MIXED": 0.6023,
+      "BOTORCH_MODULAR": 1.0,
+      "BO_MIXED": 1.0,
       "OPTUNA_BruteForce": 0.0,
       "OPTUNA_CMAES": 0.0,
       "OPTUNA_GP": 0.0,
@@ -340,8 +340,8 @@
         "SAASBO": 0.5498
       },
       "neural_network_training": {
-        "BOTORCH_MODULAR": 0.6023,
-        "BO_MIXED": 0.6023,
+        "BOTORCH_MODULAR": 1.0,
+        "BO_MIXED": 1.0,
         "OPTUNA_BruteForce": 0.0,
         "OPTUNA_CMAES": 0.0,
         "OPTUNA_GP": 0.0,
@@ -378,8 +378,8 @@
         "SAASBO": 0.7023
       },
       "neural_network_training": {
-        "BOTORCH_MODULAR": 0.4331,
-        "BO_MIXED": 0.4331,
+        "BOTORCH_MODULAR": 0.8084,
+        "BO_MIXED": 0.8084,
         "OPTUNA_BruteForce": 0.0,
         "OPTUNA_CMAES": 0.0,
         "OPTUNA_GP": 0.0,
@@ -416,8 +416,8 @@
         "SAASBO": 0.8548
       },
       "neural_network_training": {
-        "BOTORCH_MODULAR": 0.2639,
-        "BO_MIXED": 0.2639,
+        "BOTORCH_MODULAR": 0.6168,
+        "BO_MIXED": 0.6168,
         "OPTUNA_BruteForce": 0.0,
         "OPTUNA_CMAES": 0.0,
         "OPTUNA_GP": 0.0,
@@ -6338,7 +6338,7 @@
         "auto_groups": [
           "neural_network_training"
         ],
-        "average_runtime_seconds": 249.63790838341964,
+        "average_runtime_seconds": 265.4617772221565,
         "case_id": "neural_network",
         "description": "Small neural network",
         "difficulty": "costly",
@@ -8254,6 +8254,9 @@
             "auc": [
               [
                 0.8608475627625
+              ],
+              [
+                571851.5048536067
               ]
             ],
             "best_parameters": [
@@ -8263,6 +8266,15 @@
                   "epochs": 200.0,
                   "hidden": 1.0,
                   "learning_rate": 1.0,
+                  "weight_decay": 0.0
+                }
+              ],
+              [
+                {
+                  "dropout": 0.0,
+                  "epochs": 1.0,
+                  "hidden": 1.0,
+                  "learning_rate": 1e-05,
                   "weight_decay": 0.0
                 }
               ]
@@ -8316,11 +8328,63 @@
                     0.69959553732
                   ]
                 }
+              ],
+              [
+                {
+                  "auc": 571851.5048536067,
+                  "best_so_far": [
+                    2287402.98191,
+                    2287402.98191,
+                    1.3254074139,
+                    1.3254074139,
+                    1.3254074139,
+                    0.6995955373,
+                    0.6995955373,
+                    0.6995955373
+                  ],
+                  "final_best": 0.6995955373,
+                  "improvement": 2287402.2823144626,
+                  "mode": "min",
+                  "shape": {
+                    "abs_max": 20142112220.3,
+                    "abs_median": 64.68614425345,
+                    "count": 8,
+                    "max": 20142112220.3,
+                    "mean": 2518049986.5601354,
+                    "median": 64.68614425345,
+                    "min": 0.6995955373,
+                    "near_zero_fraction": 0.0,
+                    "negative_fraction": 0.0,
+                    "positive_fraction": 1.0,
+                    "span": 20142112219.600403,
+                    "std": 6661269436.534291,
+                    "unique_ratio": 1.0
+                  },
+                  "stages": {
+                    "0-10": 2287402.98191,
+                    "10-30": 1.3254074139,
+                    "30-60": 1.3254074139,
+                    "60-100": 0.6995955373
+                  },
+                  "values": [
+                    2287402.98191,
+                    20142112220.3,
+                    1.3254074139,
+                    11.0049843409,
+                    118.367304166,
+                    0.6995955373,
+                    137.058071079,
+                    0.743811186544
+                  ]
+                }
               ]
             ],
             "final": [
               [
                 0.1585393473
+              ],
+              [
+                0.6995955373
               ]
             ],
             "result_modes": [
@@ -8341,30 +8405,58 @@
                 "runtime_seconds": 482.21790957450867,
                 "seed": 1,
                 "success": true
+              },
+              {
+                "best_parameters": [
+                  {
+                    "dropout": 0.0,
+                    "epochs": 1.0,
+                    "hidden": 1.0,
+                    "learning_rate": 1e-05,
+                    "weight_decay": 0.0
+                  }
+                ],
+                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_neural_network_SAASBO_s5/0",
+                "runtime_seconds": 566.1152851581573,
+                "seed": 5,
+                "success": true
               }
             ],
             "seeds": [
-              1
+              1,
+              5
             ],
             "stages": {
               "0-10": [
                 [
                   1.6633246682
+                ],
+                [
+                  2287402.98191
                 ]
               ],
               "10-30": [
                 [
                   1.6633246682
+                ],
+                [
+                  1.3254074139
                 ]
               ],
               "30-60": [
                 [
                   0.1585393473
+                ],
+                [
+                  1.3254074139
                 ]
               ],
               "60-100": [
                 [
                   0.1585393473
+                ],
+                [
+                  0.6995955373
                 ]
               ]
             }
@@ -8907,7 +8999,7 @@
   "stage_best_model_by_group": {
     "0-10": {
       "cheap_local": "BOTORCH_MODULAR",
-      "neural_network_training": "SAASBO",
+      "neural_network_training": "BOTORCH_MODULAR",
       "smooth_low_dimensional": "BOTORCH_MODULAR"
     },
     "10-30": {
@@ -8941,16 +9033,16 @@
         "SAASBO": 1.0
       },
       "neural_network_training": {
-        "BOTORCH_MODULAR": 0.0,
-        "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.0,
-        "OPTUNA_TPE": 0.0,
-        "SAASBO": 1.0
+        "BOTORCH_MODULAR": 0.5,
+        "BO_MIXED": 0.5,
+        "OPTUNA_BruteForce": 0.5,
+        "OPTUNA_CMAES": 0.5,
+        "OPTUNA_GP": 0.5,
+        "OPTUNA_GRID": 0.5,
+        "OPTUNA_QMC": 0.5,
+        "OPTUNA_RANDOM": 0.5,
+        "OPTUNA_TPE": 0.5,
+        "SAASBO": 0.5
       },
       "smooth_low_dimensional": {
         "BOTORCH_MODULAR": 1.0,
@@ -9055,8 +9147,8 @@
         "SAASBO": 0.8548
       },
       "neural_network_training": {
-        "BOTORCH_MODULAR": 0.2639,
-        "BO_MIXED": 0.2639,
+        "BOTORCH_MODULAR": 0.6168,
+        "BO_MIXED": 0.6168,
         "OPTUNA_BruteForce": 0.0,
         "OPTUNA_CMAES": 0.0,
         "OPTUNA_GP": 0.0,

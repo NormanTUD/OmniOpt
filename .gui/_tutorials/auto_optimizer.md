@@ -66,7 +66,7 @@ The important files are:
 - `.tools/decision.csv` for the selected model and the reason.
 - `.tools/metrics.jsonl` for the measured features, such as dimension, noise, roughness, coverage and runtime.
 - `auto_optimizer_meta.json` for the portable summary used by the GUI and the share page.
-- `.tools/auto_optimizer_learning.json` for measured model scores from explicit multi-run benchmarks.
+- `.tools/auto_optimizer_learning.json` for measured model scores from synthetic benchmarks and real AUTO runs. Real AUTO runs append compact curves, problem features, difficulty classes and stage measurements automatically; fixed-model runs are not changed.
 
 The terminal only prints a short panel when AUTO really changes the model. Every decision is still stored in the files, including the model class, the full ranking, the measurements, the explanation steps and the decision history. The share tab shows all of that, so a colleague can reconstruct exactly how AUTO reached its decision.
 
@@ -96,9 +96,30 @@ Change one thing at a time. If you change a threshold and the selected group cha
 
 Open the AUTO entry in the GUI navigation. The page shows the central defaults, the decision log, the meta-run statistics and the individual AUTO runs. Each run row shows the selected model, the problem group, the trial count and the explanation.
 
+The **AUTO learning lab** is linked from that page. It reads `.tools/auto_optimizer_learning.json` and renders the measured problem classes, difficulty classes, stage winners, score formulas with Temml, best-so-far curves and available example images, texts or model summaries. The selection score and the test-problem formula are shown next to each class so the result is reproducible instead of being a black box.
+
 The page prints repository-relative paths only. It must work in every checkout and on every cluster account. If you see an absolute path or a user name in the AUTO page, report it as a bug.
 
 The share page has an AUTO tab. It reads `auto_optimizer_meta.json` and shows the suspected data type, the selected model, its optimizer class, the full ranking, the measurements, the decision history and the reasons. Use it when you send a run to a colleague.
+
+## Train the measured AUTO knowledge
+
+The learning file is produced by controlled runs and grows with real AUTO usage:
+
+```bash
+# Fast smoke test: one seed per problem
+./omniopt_auto_meta --profile quick --config my_cases.json
+
+# Publication run: five seeds by default
+./omniopt_auto_meta --profile full --config my_cases.json
+
+# Compare final result or convergence speed
+./omniopt_auto_meta --config my_cases.json --score-mode best_so_far
+```
+
+Every optimizer run forks the same initial SOBOL points: the runner first creates one shared Sobol run per case and seed, then continues it with each optimizer. Use `--no-fork-sobol` only when you explicitly want independent runs.
+
+The synthetic suite in `.tools/meta_problem.py` includes math, tabular, neural-network, image classification, image generation, language-model, simulation, text-classification and model-summary families. Each family reports its formula and example text/image/model summary metadata. The learning lab uses those entries directly.
 
 ## Check AUTO with tests
 

@@ -9,6 +9,7 @@
 		"gui" => "<img class='emoji_nav' src='emojis/memo.svg' />&nbsp;GUI",
 		"share" => "<img class='emoji_nav' src='emojis/world.svg' />&nbsp;Share",
 		"auto_optimizer" => "<img class='emoji_nav' src='emojis/chart.svg' />&nbsp;AUTO",
+		"auto_optimizer_learning" => "<img class='emoji_nav' src='emojis/chart.svg' />&nbsp;AUTO learning",
 		"conceptdrift/index" => "<img class='emoji_nav' src='emojis/bulb.svg' />&nbsp;Example",
 		"usage_stats" => "<img class='emoji_nav' src='emojis/chart.svg' />&nbsp;Statistics"
 	);

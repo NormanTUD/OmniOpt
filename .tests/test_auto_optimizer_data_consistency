@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Glue the AUTO data sources into one consistent view.
+
+The learning file, the meta-run index and the real-run records are created by
+different code paths.  This test treats each file as a local presheaf and checks
+that the restrictions agree on their overlaps: scores stay in 0..1, the
+declared best model really is the maximum, group scores are the mean of their
+case scores, evidence counts match the recorded runs, and no run is duplicated.
+"""
+
+from __future__ import annotations
+
+import collections
+import json
+import math
+import statistics
+from pathlib import Path
+from typing import Any, Dict, Iterable, List
+
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+LEARNING_PATH = REPO_ROOT / ".tools" / "auto_optimizer_learning.json"
+META_PATH = REPO_ROOT / ".tools" / "meta_runs.jsonl"
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _walk_numbers(value: Any) -> Iterable[float]:
+    if isinstance(value, dict):
+        for child in value.values():
+            yield from _walk_numbers(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _walk_numbers(child)
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        if math.isfinite(float(value)):
+            yield float(value)
+
+
+def _check_bounded(label: str, value: Any) -> None:
+    for number in _walk_numbers(value):
+        _check(-1e-12 <= number <= 1.0 + 1e-12, f"{label} contains a score outside 0..1: {number}")
+
+
+def _as_dict(value: Any) -> Dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def test_learning_scores_are_a_consistent_sheaf() -> None:
+    if not LEARNING_PATH.is_file():
+        raise AssertionError("the learning file is missing")
+    learning = json.loads(LEARNING_PATH.read_text(encoding="utf-8"))
+    _check(isinstance(learning, dict), "the learning file root is not an object")
+    _check(learning.get("kind") == "omniopt_auto_optimizer_learning", "unexpected learning file kind")
+    _check(learning.get("score_mode") in {"best_so_far", "final", "both"}, "unknown score mode")
+
+    groups = _as_dict(learning.get("groups"))
+    groups_by_metric = _as_dict(learning.get("groups_by_metric"))
+    for metric, metric_groups in groups_by_metric.items():
+        _check_bounded(f"groups_by_metric[{metric}]", metric_groups)
+    _check_bounded("groups", groups)
+    _check_bounded("case_scores", learning.get("case_scores"))
+    _check_bounded("case_auc_scores", learning.get("case_auc_scores"))
+    _check_bounded("case_stage_scores", learning.get("case_stage_scores"))
+    _check_bounded("stage_groups", learning.get("stage_groups"))
+    _check_bounded("difficulty_model_scores", learning.get("difficulty_model_scores"))
+
+    cases = _as_dict(learning.get("provenance")).get("cases")
+    _check(isinstance(cases, list) and cases, "the learning provenance has no cases")
+    case_auc = _as_dict(learning.get("case_auc_scores"))
+    case_final = _as_dict(learning.get("case_scores"))
+    active_case_scores = case_auc if learning.get("score_mode") != "final" else case_final
+
+    for group, scores in groups.items():
+        _check(isinstance(scores, dict) and scores, f"group {group} has no model scores")
+        expected_values: List[float] = []
+        for case in cases:
+            case_id = str(case.get("case_id", ""))
+            if group not in case.get("auto_groups", []):
+                continue
+            for model, score in _as_dict(active_case_scores.get(case_id)).items():
+                if isinstance(score, (int, float)) and model in scores:
+                    expected_values.append(float(score))
+        _check(bool(expected_values), f"group {group} has no matching case scores")
+        maximum = max(float(value) for value in scores.values() if isinstance(value, (int, float)))
+        declared = _as_dict(learning.get("best_model_by_group")).get(group)
+        _check(declared in scores, f"best model for {group} is not in the group")
+        _check(abs(float(scores[declared]) - maximum) <= 1e-9, f"declared best model for {group} is not the maximum")
+
+    # Recompute group scores from the per-case scores.  This is the key
+    # gluing step: two files that disagree about the same group must fail.
+    for group, scores in groups.items():
+        for model, score in scores.items():
+            values: List[float] = []
+            for case in cases:
+                case_id = str(case.get("case_id", ""))
+                if group not in case.get("auto_groups", []):
+                    continue
+                per_case = _as_dict(active_case_scores.get(case_id))
+                if model in per_case and isinstance(per_case[model], (int, float)):
+                    values.append(float(per_case[model]))
+            if values:
+                expected = statistics.mean(values)
+                _check(
+                    abs(expected - float(score)) <= 1e-4,
+                    f"group score for {group}/{model} disagrees with its case scores: {score} != {expected}",
+                )
+
+    # Evidence is the number of measured runs, not an independent score.
+    evidence = _as_dict(learning.get("group_evidence"))
+    for group, models in evidence.items():
+        for model, count in models.items():
+            actual = 0
+            for case in cases:
+                if group not in case.get("auto_groups", []):
+                    continue
+                model_info = _as_dict(_as_dict(case.get("models")).get(model))
+                runs = model_info.get("runs", [])
+                if isinstance(runs, list):
+                    actual += len(runs)
+            _check(int(count) == actual, f"evidence for {group}/{model} is {count}, but {actual} runs are recorded")
+
+    seen = set()
+    for case in cases:
+        case_id = str(case.get("case_id", ""))
+        for model, model_info in _as_dict(case.get("models")).items():
+            runs = _as_dict(model_info).get("runs", [])
+            if not isinstance(runs, list):
+                continue
+            for run in runs:
+                if not isinstance(run, dict):
+                    continue
+                key = (case_id, model, run.get("seed"), run.get("run_folder"))
+                _check(key not in seen, f"duplicate learning run: {key}")
+                seen.add(key)
+
+    real_runs = learning.get("real_runs", [])
+    if isinstance(real_runs, list):
+        folders = set()
+        for run in real_runs:
+            if not isinstance(run, dict):
+                continue
+            folder = run.get("run_folder")
+            if folder:
+                _check(folder not in folders, f"duplicate real AUTO run folder: {folder}")
+                folders.add(folder)
+            quality = run.get("quality")
+            if isinstance(quality, (int, float)):
+                _check(math.isfinite(float(quality)) and 0.0 <= float(quality) <= 1.0, "real-run quality is outside 0..1")
+
+
+def test_meta_index_is_consistent() -> None:
+    if not META_PATH.is_file():
+        raise AssertionError("the meta-run index is missing")
+    entries = []
+    for line_number, line in enumerate(META_PATH.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        entry = json.loads(line)
+        _check(isinstance(entry, dict), f"meta line {line_number} is not an object")
+        entries.append(entry)
+    _check(bool(entries), "the meta-run index is empty")
+    folders = collections.Counter(
+        str(entry.get("run_folder")) for entry in entries if entry.get("run_folder")
+    )
+    duplicates = [folder for folder, count in folders.items() if count > 1]
+    _check(not duplicates, f"duplicate meta run folders: {duplicates[:3]}")
+    for entry in entries:
+        runtime = entry.get("runtime_seconds")
+        if isinstance(runtime, (int, float)):
+            _check(math.isfinite(float(runtime)) and float(runtime) >= 0.0, "negative or non-finite meta runtime")
+        observations = entry.get("n_observations")
+        if isinstance(observations, (int, float)):
+            _check(float(observations) >= 0.0, "negative meta observation count")
+
+
+def test_learning_and_meta_overlap_has_no_orphan_models() -> None:
+    if not LEARNING_PATH.is_file() or not META_PATH.is_file():
+        raise AssertionError("learning file or meta index is missing")
+    learning = json.loads(LEARNING_PATH.read_text(encoding="utf-8"))
+    known_models = set(str(model) for model in learning.get("models", []) if str(model))
+    scored_models = set()
+    for scores in _as_dict(learning.get("groups")).values():
+        scored_models.update(str(model) for model in _as_dict(scores))
+    for line_number, line in enumerate(META_PATH.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        entry = json.loads(line)
+        model = entry.get("selected_model") or entry.get("model")
+        if not model:
+            continue
+        model = str(model)
+        if model not in known_models:
+            # A historical run may use a model that is no longer a current
+            # AUTO candidate.  That is fine as long as the current learning
+            # scores do not silently keep using the retired model.
+            _check(
+                model not in scored_models,
+                f"meta line {line_number} names a retired model that still has current group scores: {model}",
+            )
+
+
+def main() -> int:
+    tests = [
+        test_learning_scores_are_a_consistent_sheaf,
+        test_meta_index_is_consistent,
+        test_learning_and_meta_overlap_has_no_orphan_models,
+    ]
+    for test in tests:
+        print(f"[auto-consistency] running {test.__name__} ...")
+        test()
+        print(f"[auto-consistency] ok {test.__name__}")
+    print("[auto-consistency] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except AssertionError as error:
+        print(f"[auto-consistency] FAILED: {error}")
+        raise SystemExit(1) from error

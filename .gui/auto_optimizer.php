@@ -6,8 +6,10 @@
 	$meta_file = ao_safe_tools_file("meta_runs.jsonl", $tools_dir);
 	$stats_file = ao_safe_tools_file("meta_run_stats.json", $tools_dir);
 	$defaults_file = ao_safe_tools_file("auto_optimizer_defaults.json", $tools_dir);
+	$learning_file = ao_safe_tools_file("auto_optimizer_learning.json", $tools_dir);
 	$decision_file = ao_safe_tools_file("decision.csv", $tools_dir);
 	$stats = ao_read_json_file($stats_file);
+	$learning = ao_read_json_file($learning_file);
 ?>
 <div class="content_box">
 	<h1>AUTO optimizer runs</h1>
@@ -22,6 +24,18 @@
 	<?php else: ?>
 		<p>No AUTO defaults file was found. Create <code>.tools/auto_optimizer_defaults.json</code> to edit the defaults.</p>
 	<?php endif; ?>
+	<?php if ($learning_file): ?>
+		<p>Measured model knowledge: <code>.tools/auto_optimizer_learning.json</code></p>
+		<?php if (is_array($learning) && isset($learning["best_model_by_group"]) && is_array($learning["best_model_by_group"]) && count($learning["best_model_by_group"])): ?>
+			<ul>
+			<?php foreach ($learning["best_model_by_group"] as $group_name => $model_name): ?>
+				<li><code><?php echo ao_escape($group_name); ?></code>: <strong><?php echo ao_escape($model_name); ?></strong></li>
+			<?php endforeach; ?>
+			</ul>
+		<?php endif; ?>
+	<?php else: ?>
+		<p>No measured AUTO learning file exists yet. The multi-run training phase creates <code>.tools/auto_optimizer_learning.json</code>.</p>
+	<?php endif; ?>
 	<?php if ($decision_file): ?>
 		<p>Decision log: <code>.tools/decision.csv</code></p>
 	<?php endif; ?>
@@ -29,7 +43,7 @@
 	<?php if (!is_array($stats) || !isset($stats["meta_runs"]) || !is_array($stats["meta_runs"]) || !count($stats["meta_runs"])): ?>
 		<p>No meta-run statistics exist yet. Start one with <code>./omniopt_auto_meta</code>.</p>
 	<?php else: ?>
-		<p>The table compares AUTO settings across seeds. Positive improvement is better than the baseline setting.</p>
+		<p>The table compares AUTO settings and measured optimizer classes across seeds. Positive improvement is better than the baseline setting.</p>
 		<table class="display">
 			<thead>
 				<tr>

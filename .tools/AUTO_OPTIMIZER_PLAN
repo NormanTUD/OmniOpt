@@ -382,6 +382,20 @@ Documentation checker regression (2026-12-06)
 [x] create_meta_optimizer now accepts both --seeds 1,2 and repeated --seeds 1
     --seeds 2. It starts the generated run immediately by default; --no-run
     only writes the files. Tests and both tutorials were updated.
+[x] Default seeds are now five unique PRNG values. --seed-count changes the
+    count, --seed-prng makes generated seeds reproducible, and explicit
+    --seeds still wins.
+[x] The training config benchmarks every auto-selectable optimizer class on
+    all selected cases. The catalog now covers min, max, multi-objective,
+    many-objective, noisy, plateau and discrete classes.
+[x] omniopt_auto_meta writes .tools/auto_optimizer_learning.json with measured
+    group/model scores and best_model_by_group. AUTO overlays that file on the
+    hand-written defaults. The GUI and share tab show the learning source.
+[x] AUTO run manifests now include the optimizer class, full ranking,
+    measurements, decision record and decision history for the share tab.
+[x] The live AUTO panel only appears after a successful real model switch.
+    The active model is initialized from the Ax generation node, so it no
+    longer reports a false "none -> BOTORCH_MODULAR" switch after SOBOL.
 [x] pylint on .auto_optimizer.py now passes 10.00/10. Removed the unnecessary
     lambda by using a lazy module function, and used current_model in the
     recommendation records instead of leaving it unused. Re-ran the AUTO metric

@@ -153,6 +153,38 @@ def test_live_progress_writes_gui_snapshot() -> None:
         _check(group["results"]["SCORE"]["count"] == 2, "the live sample count is wrong")
 
 
+def test_learning_scores_cover_max_and_multi_objective() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        config = _make_config(tmp_dir)
+        case = config.cases[0]
+        case.auto_groups = ["multi_objective", "cheap_local"]
+        case.result_specs = [("LOSS", "min"), ("SCORE", "max"), ("DIST", "min")]
+        config.settings[0].model = "BOTORCH_MODULAR"
+        config.settings[1].model = "OPTUNA_NSGAII"
+        entries = [
+            {
+                "case_id": "case",
+                "model": "BOTORCH_MODULAR",
+                "auto_groups": case.auto_groups,
+                "success": True,
+                "best_values": {"LOSS": 10.0, "SCORE": 1.0, "DIST": 5.0},
+            },
+            {
+                "case_id": "case",
+                "model": "OPTUNA_NSGAII",
+                "auto_groups": case.auto_groups,
+                "success": True,
+                "best_values": {"LOSS": 1.0, "SCORE": 10.0, "DIST": 1.0},
+            },
+        ]
+        learning = auto.auto_meta_build_learning(entries, config)
+        scores = learning["groups"]["multi_objective"]
+        _check(scores["OPTUNA_NSGAII"] == 1.0, "the best multi-objective model did not score 1")
+        _check(scores["BOTORCH_MODULAR"] == 0.0, "the weaker multi-objective model did not score 0")
+        _check(learning["best_model_by_group"]["multi_objective"] == "OPTUNA_NSGAII", "the best model was not recorded")
+        _check(learning["case_scores"]["case"]["OPTUNA_NSGAII"] == 1.0, "max and min results were not combined")
+
+
 def test_index_keeps_normal_runs() -> None:
     with tempfile.TemporaryDirectory() as tmp_dir:
         index_path = os.path.join(tmp_dir, "meta_runs.jsonl")
@@ -173,6 +205,7 @@ def main() -> int:
         test_result_reading,
         test_statistics_and_files,
         test_live_progress_writes_gui_snapshot,
+        test_learning_scores_cover_max_and_multi_objective,
         test_index_keeps_normal_runs,
     ]
     for test in tests:

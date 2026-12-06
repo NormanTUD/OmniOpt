@@ -13049,6 +13049,13 @@ def auto_optimizer_current_node_name() -> str:
         print_debug(f"[auto] Could not read the current generation node: {e}")
         return ""
 
+def auto_optimizer_model_from_node_name(node_name: str) -> str:
+    """Extract the optimizer model from an Ax generation node description."""
+    name = str(node_name or "").strip()
+    if name.lower().startswith("auto:"):
+        name = name[5:]
+    return name.split(" for ", 1)[0].strip()
+
 def auto_optimizer_minimum_observations(state: Any) -> int:
     """Read the minimum number of completed trials from the defaults."""
     try:
@@ -13151,6 +13158,12 @@ def auto_optimizer_apply_before_generation() -> None:
         if node_name.lower().startswith("sobol") or node_name.lower().startswith("random"):
             print_debug(f"[auto] Fixed SOBOL phase is still active ({node_name}). No dynamic switch yet.")
             return
+        if not AUTO_OPTIMIZER_CURRENT_MODEL:
+            AUTO_OPTIMIZER_CURRENT_MODEL = auto_optimizer_model_from_node_name(node_name)
+            print_debug(
+                "[auto] Initialized the active model from the generation node: "
+                f"{AUTO_OPTIMIZER_CURRENT_MODEL!r} ({node_name!r})"
+            )
         state = AUTO_OPTIMIZER_STATE
         if state is None:
             auto_optimizer_init_state()

@@ -1,5 +1,5 @@
 {
-  "comment": "Editable default knowledge for OmniOpt's --model AUTO. Scores are 0..1. The runtime only uses these as a starting point and adds measured performance from the current run.",
+  "comment": "Editable default knowledge for OmniOpt's --model AUTO. Scores are 0..1. The runtime overlays measured group/model scores from .tools/auto_optimizer_learning.json when that file exists, and still adds performance from the current run.",
   "default_group_score": 0.3,
   "groups": {
     "cheap_local": {

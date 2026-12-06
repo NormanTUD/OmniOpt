@@ -33,7 +33,7 @@ Generate a tiny local experiment for two problem groups:
     --size tiny
 ```
 
-The generator uses five PRNG seeds by default. Use `--seeds 1,2,3` for exact seeds, `--seed-count 8` for a different PRNG count, or `--seed-prng 42` for reproducible generated seeds. It starts the run immediately after writing the files. Add `--no-run` when you only want to inspect them. The generated folder contains:
+The generator uses five PRNG seeds by default. Use `--seeds 1,2,3` for exact seeds, `--seed-count 8` for a different PRNG count, or `--seed-prng 42` for reproducible generated seeds. Use `--seed-count 1` for a quick smoke test. It starts the run immediately after writing the files. Add `--no-run` when you only want to inspect them. The generated folder contains:
 
 - `meta_optimizer_config.json` with the selected problems, meta parameters, safe budget, detected hardware and warnings.
 - `auto_training_meta.json` with one explicit benchmark setting per auto-selectable optimizer class and the selected min, max and multi-objective cases.

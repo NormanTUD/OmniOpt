@@ -264,6 +264,19 @@ def test_learning_file_overrides_group_scores() -> None:
         _check(defaults["learning"]["meta_run_id"] == "unit_learning", "the learning provenance is missing")
 
 
+def test_active_model_is_initialized_from_generation_node() -> None:
+    content = (REPO_ROOT / "omniopt").read_text(encoding="utf-8")
+    _check("auto_optimizer_model_from_node_name" in content, "the generation node model parser is missing")
+    _check("if not AUTO_OPTIMIZER_CURRENT_MODEL:" in content, "the active model is never initialized")
+    _check(
+        "auto_optimizer_model_from_node_name(node_name)" in content,
+        "the active model is not read from the generation node",
+    )
+    rebuild_position = content.index("if auto_optimizer_rebuild_generation_strategy(decision.selected_model, remaining):")
+    log_position = content.index("auto_optimizer_log_decision(decision)")
+    _check(log_position > rebuild_position, "the switch panel can appear before the rebuild succeeds")
+
+
 def test_defaults_file_is_valid() -> None:
     defaults = auto.auto_load_defaults()
     _check(defaults["version"] == 1, "defaults version is missing")
@@ -280,6 +293,7 @@ def main() -> int:
         test_multi_objective_filtering,
         test_decision_files,
         test_defaults_file_is_valid,
+        test_active_model_is_initialized_from_generation_node,
         test_learning_file_overrides_group_scores,
         test_omniopt_loader_registers_the_module,
         test_dataclass_module_loads_with_registration,

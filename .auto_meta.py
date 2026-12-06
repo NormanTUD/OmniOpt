@@ -1132,6 +1132,7 @@ def auto_meta_main(argv: Optional[Sequence[str]] = None, printer: PrintFunction 
         printer(f"[auto-meta] finished: {success}/{total} individual runs successful")
         printer(f"[auto-meta] stats:    {manifest.get('stats_json', '')}")
         printer(f"[auto-meta] csv:      {manifest.get('stats_csv', '')}")
+        printer(f"[auto-meta] learning: {manifest.get('global_learning_json', '')}")
         printer(f"[auto-meta] index:    {os.path.join(config.tools_dir, META_INDEX_FILENAME)}")
         printer("[auto-meta] GUI:      .gui/auto_optimizer.php")
         return 0 if success == total else 1

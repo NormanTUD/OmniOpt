@@ -33,8 +33,19 @@ def test_omniopt_install_exits_zero() -> bool:
     )
 
 
+def test_dockerfile_copies_auto_optimizer_before_install() -> bool:
+    content = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    copy_index = content.find("COPY ./.auto_optimizer.py")
+    install_index = content.find("RUN ./omniopt --install")
+    return _check(
+        copy_index != -1 and install_index != -1 and copy_index < install_index,
+        "Dockerfile must copy .auto_optimizer.py before RUN ./omniopt --install",
+    )
+
+
 TESTS = [
     test_omniopt_install_exits_zero,
+    test_dockerfile_copies_auto_optimizer_before_install,
 ]
 
 

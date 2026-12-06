@@ -83,6 +83,8 @@ def _generator_checks() -> None:
                 "--size", "tiny",
                 "--name", "catalog_check",
                 "--output-dir", str(output),
+                "--seeds", "1,2",
+                "--no-run",
             ]
         )
         _check(completed.returncode == 0, completed.stderr.strip())
@@ -91,6 +93,7 @@ def _generator_checks() -> None:
         _check((output / "run.sh").stat().st_mode & 0o111, "run.sh is not executable")
         config = _read_json(output / "meta_optimizer_config.json")
         _check(set(config["problems"]) == {"math", "neural_network"}, "the selected problems were not written")
+        _check(config["seeds"] == [1, 2], "comma separated seeds were not parsed")
         _check(config["meta_parameters"]["model"]["omit_if_default"] is True, "default omission is not carried over")
         training = _read_json(output / "auto_training_meta.json")
         programs = [case["run_program"] for case in training["cases"]]

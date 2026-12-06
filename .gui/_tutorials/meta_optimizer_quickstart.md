@@ -88,20 +88,17 @@ Use `llm` as the example. Replace `llm` with any class name from the table.
     --problems llm \
     --size tiny \
     --seeds 1,2
-
-runs/meta_optimizer/llm_tiny/run.sh
 ```
 
-The same pattern works for every class:
+The generator now starts the run immediately after writing the files. The same pattern works for every class:
 
 ```bash
 for problem in math tabular neural_network image_classification image_generation llm simulation_3d simulation_high_dim; do
     .tools/create_meta_optimizer --name "$problem" --problems "$problem" --size tiny --seeds 1,2
-    runs/meta_optimizer/"$problem"/run.sh
 done
 ```
 
-If you only want the files and not the run, stop after `create_meta_optimizer`. Inspect them with:
+If you only want the files and not the run, add `--no-run`. Inspect them with:
 
 ```bash
 find runs/meta_optimizer/llm_tiny -maxdepth 1 -type f -printf '%f\n'
@@ -115,11 +112,9 @@ find runs/meta_optimizer/llm_tiny -maxdepth 1 -type f -printf '%f\n'
     --problems math,tabular,neural_network,image_classification,image_generation,llm,simulation_3d,simulation_high_dim \
     --size tiny \
     --seeds 1,2
-
-runs/meta_optimizer/all_classes/run.sh
 ```
 
-Use this when you want the shared comparison. Use one class per run when you want to inspect that class alone.
+Use this when you want the shared comparison. Add `--no-run` if you only want the files. Use one class per run when you want to inspect that class alone.
 
 ## Inspect before you run
 
@@ -151,11 +146,9 @@ export OMNIOPT_HPC_WORKER_TIMEOUT="7200"
     --size hpc \
     --run-mode slurm \
     --gpus 1
-
-runs/meta_optimizer/llm_hpc/run.sh
 ```
 
-Add site flags such as `--account` or `--qos` in the generated `run.sh`. The generated script already calls the nested wrapper with `--run-mode slurm` and the selected resources.
+This starts the HPC run immediately. Add `--no-run` first if you want to inspect the generated `run.sh` before submitting it. Add site flags such as `--account` or `--qos` in the generated `run.sh`. The generated script already calls the nested wrapper with `--run-mode slurm` and the selected resources.
 
 Without `sbatch`, keep `--run-mode local` and use `--size tiny` or `--size small`. The generator warns when the selected size is too large for the machine, but it does not silently change your hardware settings.
 

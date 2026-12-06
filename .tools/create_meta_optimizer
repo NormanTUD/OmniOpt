@@ -102,10 +102,21 @@ def _split_problems(values: Sequence[str]) -> List[str]:
     return result
 
 
-def _seeds(values: Sequence[int] | None, fallback: Sequence[int]) -> List[int]:
-    if values:
-        return [int(value) for value in values]
-    return [int(value) for value in fallback]
+def _seeds(values: Sequence[str] | None, fallback: Sequence[int]) -> List[int]:
+    if not values:
+        return [int(value) for value in fallback]
+    result: List[int] = []
+    for value in values:
+        for part in str(value).split(","):
+            text = part.strip()
+            if not text:
+                continue
+            seed = int(text)
+            if seed not in result:
+                result.append(seed)
+    if not result:
+        raise ValueError("At least one seed is required.")
+    return result
 
 
 def _safe_numbers(catalog: Dict[str, Any], size_name: str, hardware: Dict[str, Any], mode: str) -> Tuple[Dict[str, int], List[str]]:
@@ -276,14 +287,15 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser.add_argument("--problems", action="append", default=None, help="Problem group or comma separated groups.")
     parser.add_argument("--size", choices=list(catalog["sizes"]), default=defaults["size"], help="Problem size preset.")
     parser.add_argument("--output-dir", default=None, help="Output folder. Default: runs/meta_optimizer/<name>.")
-    parser.add_argument("--seeds", action="append", type=int, default=None, help="Seed, repeat for many seeds.")
+    parser.add_argument("--seeds", action="append", default=None, help="Seed or comma separated seeds, repeat for many seeds.")
     parser.add_argument("--max-eval", type=int, default=None, help="Outer evaluations.")
     parser.add_argument("--num-random-steps", type=int, default=None, help="Outer SOBOL steps.")
     parser.add_argument("--num-parallel-jobs", type=int, default=None, help="Parallel workers.")
     parser.add_argument("--run-mode", choices=("auto", "local", "slurm"), default=defaults["run_mode"], help="Execution mode.")
     parser.add_argument("--gpus", default=None, help="GPUs per worker. Default depends on mode and detection.")
     parser.add_argument("--force", action="store_true", help="Overwrite an existing output folder.")
-    parser.add_argument("--dry-run", action="store_true", help="Print the plan and generated JSON without writing.")
+    parser.add_argument("--dry-run", action="store_true", help="Print the plan and generated JSON without writing or running.")
+    parser.add_argument("--no-run", action="store_true", help="Create the files but do not start the generated run.")
     parser.add_argument("--json", action="store_true", help="Print the generated configuration as JSON.")
     parser.add_argument("--list", action="store_true", help="List catalog groups, sizes and meta parameters.")
     parser.add_argument("--self-check", action="store_true", help="Validate the catalog and run the problem self-check.")
@@ -388,10 +400,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     _write_json(output_dir / "manifest.json", manifest)
     _write_text(output_dir / "run.sh", _run_script(args, numbers, mode, warnings, seeds), mode=0o755)
     print(f"Created {output_dir}")
-    print(f"Run with: {output_dir / 'run.sh'}")
     if warnings:
         print(f"{len(warnings)} warning(s). Read manifest.json before starting a large run.", file=sys.stderr)
-    return 0
+    if args.no_run:
+        print(f"Run with: {output_dir / 'run.sh'}")
+        return 0
+    print(f"Starting: {output_dir / 'run.sh'}", flush=True)
+    started = subprocess.run([str(output_dir / "run.sh")], cwd=str(REPO_ROOT), check=False)
+    return int(started.returncode)
 
 
 if __name__ == "__main__":

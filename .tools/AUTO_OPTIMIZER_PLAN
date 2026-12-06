@@ -376,6 +376,12 @@ Documentation checker regression (2026-12-06)
 [x] The quickstart class table now uses an HTML table with one cell per line,
     matching the other tutorials. The pipe table did not render reliably and
     the markdown typo checker concatenated one-line HTML cells.
+[x] Docker --install failed because the optimized Dockerfile did not copy
+    .auto_optimizer.py before RUN ./omniopt --install. The file is now copied
+    before install and test_omniopt_install has a static order regression check.
+[x] create_meta_optimizer now accepts both --seeds 1,2 and repeated --seeds 1
+    --seeds 2. It starts the generated run immediately by default; --no-run
+    only writes the files. Tests and both tutorials were updated.
 [x] pylint on .auto_optimizer.py now passes 10.00/10. Removed the unnecessary
     lambda by using a lazy module function, and used current_model in the
     recommendation records instead of leaving it unused. Re-ran the AUTO metric

@@ -34,7 +34,7 @@ Generate a tiny local experiment for two problem groups:
     --seeds 1,2
 ```
 
-The generated folder contains:
+The generator starts the run immediately after writing the files. Add `--no-run` when you only want to inspect them. The generated folder contains:
 
 - `meta_optimizer_config.json` with the selected problems, meta parameters, safe budget, detected hardware and warnings.
 - `auto_training_meta.json` in the format used by `omniopt_auto_meta`.

@@ -24,16 +24,57 @@ python3 .tools/meta_problem.py --list | python3 -m json.tool
 
 ## Know what each class represents
 
-| Class | Real problem it models | Real dataset options |
-| --- | --- | --- |
-| `math` | Analytic loss surface | none, generated |
-| `tabular` | Tabular regression | iris, wine, california_housing |
-| `neural_network` | Small neural network training | iris, wine |
-| `image_classification` | Image recognition | mnist, fashion_mnist, cifar10 |
-| `image_generation` | Image reconstruction and generation | mnist, fashion_mnist |
-| `llm` | Language model hyperparameter tuning | tiny_shakespeare, tinystories_tiny |
-| `simulation_3d` | Three dimensional heat simulation | none, generated |
-| `simulation_high_dim` | Sparse high dimensional simulation | none, generated |
+<table>
+    <thead>
+        <tr class="invert_in_dark_mode">
+            <th>Class</th>
+            <th>Real problem it models</th>
+            <th>Real dataset options</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><code>math</code></td>
+            <td>Analytic loss surface</td>
+            <td>none, generated</td>
+        </tr>
+        <tr>
+            <td><code>tabular</code></td>
+            <td>Tabular regression</td>
+            <td>iris, wine, california_housing</td>
+        </tr>
+        <tr>
+            <td><code>neural_network</code></td>
+            <td>Small neural network training</td>
+            <td>iris, wine</td>
+        </tr>
+        <tr>
+            <td><code>image_classification</code></td>
+            <td>Image recognition</td>
+            <td>mnist, fashion_mnist, cifar10</td>
+        </tr>
+        <tr>
+            <td><code>image_generation</code></td>
+            <td>Image reconstruction and generation</td>
+            <td>mnist, fashion_mnist</td>
+        </tr>
+        <tr>
+            <td><code>llm</code></td>
+            <td>Language model hyperparameter tuning</td>
+            <td>tiny_shakespeare, tinystories_tiny</td>
+        </tr>
+        <tr>
+            <td><code>simulation_3d</code></td>
+            <td>Three dimensional heat simulation</td>
+            <td>none, generated</td>
+        </tr>
+        <tr>
+            <td><code>simulation_high_dim</code></td>
+            <td>Sparse high dimensional simulation</td>
+            <td>none, generated</td>
+        </tr>
+    </tbody>
+</table>
 
 The first generated run uses the synthetic run programs from `.tools/meta_problem.py`. That keeps laptops and CI safe. The real dataset names are catalog entries for the opt-in real-data step. They are not downloaded automatically.
 

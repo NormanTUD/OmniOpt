@@ -373,6 +373,9 @@ Documentation checker regression (2026-12-06)
     the real problem each class models and the real dataset names. It also
     states clearly that the generated first run uses the safe synthetic
     run programs.
+[x] The quickstart class table now uses an HTML table with one cell per line,
+    matching the other tutorials. The pipe table did not render reliably and
+    the markdown typo checker concatenated one-line HTML cells.
 [x] pylint on .auto_optimizer.py now passes 10.00/10. Removed the unnecessary
     lambda by using a lazy module function, and used current_model in the
     recommendation records instead of leaving it unused. Re-ran the AUTO metric

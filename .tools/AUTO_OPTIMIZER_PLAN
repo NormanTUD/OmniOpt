@@ -7,7 +7,7 @@ OmniOpt keeps working exactly as before. With --model AUTO the optimizer
 first spends a fixed number of SOBOL jobs, then measures the search space and
 the loss landscape from all completed trials, classifies the problem, chooses
 the next algorithm for the next batch, explains every decision in the log,
-and records the measurements/decisions under .tools/.
+and records the measurements/decisions in the run folder; developer runs use their selected config folder.
 
 Hard constraints
 ----------------

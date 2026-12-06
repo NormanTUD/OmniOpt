@@ -2006,6 +2006,318 @@
       "baseline_setting": "BOTORCH_MODULAR",
       "best_by_case": {
         "loss": {
+          "case_id": "yolo_detection",
+          "improvement": 0.0,
+          "mean": 1.24036566852,
+          "relative_improvement_pct": 0.0,
+          "setting_id": "BO_MIXED"
+        }
+      },
+      "counts": {
+        "cases": 1,
+        "individual_runs": 31,
+        "seeds": 3,
+        "settings": 14,
+        "successful_runs": 29
+      },
+      "generated_at": "2026-12-06T18:25:27Z",
+      "groups": [
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.24036566852,
+              "best": 1.1980833089,
+              "ci95": 0.043594575198742685,
+              "count": 3,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 1.27347717066,
+              "mean": 1.24036566852,
+              "median": 1.249536526,
+              "min": 1.1980833089,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 0.0,
+              "std": 0.03852449958092062,
+              "stderr": 0.022242130203440146
+            }
+          },
+          "setting_id": "BOTORCH_MODULAR",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.24036566852,
+              "best": 1.1980833089,
+              "ci95": 0.043594575198742685,
+              "count": 3,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 1.27347717066,
+              "mean": 1.24036566852,
+              "median": 1.249536526,
+              "min": 1.1980833089,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 0.0,
+              "std": 0.03852449958092062,
+              "stderr": 0.022242130203440146
+            }
+          },
+          "setting_id": "BO_MIXED",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.24036566852,
+              "best": 1.24146648117,
+              "ci95": 0.03151405347855429,
+              "count": 3,
+              "improvement": -0.030844261819999996,
+              "improvement_ci95": 0.06393629328270051,
+              "max": 1.29666746776,
+              "mean": 1.27120993034,
+              "median": 1.27549584209,
+              "min": 1.24146648117,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -2.486707154415461,
+              "std": 0.027848949886376907,
+              "stderr": 0.016078598713548106
+            }
+          },
+          "setting_id": "OPTUNA_BruteForce",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.24036566852,
+              "best": 1.24146648117,
+              "ci95": 0.03151405347855429,
+              "count": 3,
+              "improvement": -0.030844261819999996,
+              "improvement_ci95": 0.06393629328270051,
+              "max": 1.29666746776,
+              "mean": 1.27120993034,
+              "median": 1.27549584209,
+              "min": 1.24146648117,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -2.486707154415461,
+              "std": 0.027848949886376907,
+              "stderr": 0.016078598713548106
+            }
+          },
+          "setting_id": "OPTUNA_CMAES",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.24036566852,
+              "best": 1.24146648117,
+              "ci95": 0.03151405347855429,
+              "count": 3,
+              "improvement": -0.030844261819999996,
+              "improvement_ci95": 0.06393629328270051,
+              "max": 1.29666746776,
+              "mean": 1.27120993034,
+              "median": 1.27549584209,
+              "min": 1.24146648117,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -2.486707154415461,
+              "std": 0.027848949886376907,
+              "stderr": 0.016078598713548106
+            }
+          },
+          "setting_id": "OPTUNA_GP",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.24036566852,
+              "best": 1.24146648117,
+              "ci95": 0.03151405347855429,
+              "count": 3,
+              "improvement": -0.030844261819999996,
+              "improvement_ci95": 0.06393629328270051,
+              "max": 1.29666746776,
+              "mean": 1.27120993034,
+              "median": 1.27549584209,
+              "min": 1.24146648117,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -2.486707154415461,
+              "std": 0.027848949886376907,
+              "stderr": 0.016078598713548106
+            }
+          },
+          "setting_id": "OPTUNA_GRID",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.24036566852,
+              "best": 1.24146648117,
+              "ci95": 0.03151405347855429,
+              "count": 3,
+              "improvement": -0.030844261819999996,
+              "improvement_ci95": 0.06393629328270051,
+              "max": 1.29666746776,
+              "mean": 1.27120993034,
+              "median": 1.27549584209,
+              "min": 1.24146648117,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -2.486707154415461,
+              "std": 0.027848949886376907,
+              "stderr": 0.016078598713548106
+            }
+          },
+          "setting_id": "OPTUNA_QMC",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.24036566852,
+              "best": 1.24146648117,
+              "ci95": 0.03151405347855429,
+              "count": 3,
+              "improvement": -0.030844261819999996,
+              "improvement_ci95": 0.06393629328270051,
+              "max": 1.29666746776,
+              "mean": 1.27120993034,
+              "median": 1.27549584209,
+              "min": 1.24146648117,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -2.486707154415461,
+              "std": 0.027848949886376907,
+              "stderr": 0.016078598713548106
+            }
+          },
+          "setting_id": "OPTUNA_RANDOM",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.24036566852,
+              "best": 1.24146648117,
+              "ci95": 0.03151405347855429,
+              "count": 3,
+              "improvement": -0.030844261819999996,
+              "improvement_ci95": 0.06393629328270051,
+              "max": 1.29666746776,
+              "mean": 1.27120993034,
+              "median": 1.27549584209,
+              "min": 1.24146648117,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -2.486707154415461,
+              "std": 0.027848949886376907,
+              "stderr": 0.016078598713548106
+            }
+          },
+          "setting_id": "OPTUNA_TPE",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.2238099174500001,
+              "best": 1.27204298418,
+              "ci95": 0.005047199459399953,
+              "count": 2,
+              "improvement": -0.05080816849500003,
+              "improvement_ci95": 0.0554713522173999,
+              "max": 1.27719318771,
+              "mean": 1.274618085945,
+              "median": 1.274618085945,
+              "min": 1.27204298418,
+              "mode": "min",
+              "paired_count": 2,
+              "relative_improvement_pct": -4.151638891835982,
+              "std": 0.003641743840553861,
+              "stderr": 0.002575101764999976
+            }
+          },
+          "setting_id": "SAASBO",
+          "success_count": 2,
+          "success_rate": 1.0,
+          "total": 2
+        },
+        {
+          "case_id": "yolo_detection",
+          "results": {
+            "loss": {
+              "baseline_mean": 1.2238099174500001,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "TPE",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 2
+        }
+      ],
+      "meta_run_id": "all_classes_auto_training_20261206_154857_1374961",
+      "meta_run_name": "all_classes_auto_training",
+      "output_dir": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes__20261206T154857540420Z_1374950/auto_training_runs",
+      "version": 1
+    },
+    {
+      "baseline_setting": "BOTORCH_MODULAR",
+      "best_by_case": {
+        "loss": {
           "case_id": "tabular",
           "improvement": 0.04282966753076667,
           "mean": 0.029880243712333332,
@@ -2015,12 +2327,12 @@
       },
       "counts": {
         "cases": 8,
-        "individual_runs": 71,
+        "individual_runs": 72,
         "seeds": 3,
         "settings": 14,
-        "successful_runs": 65
+        "successful_runs": 66
       },
-      "generated_at": "2026-12-06T18:23:50Z",
+      "generated_at": "2026-12-06T18:27:22Z",
       "groups": [
         {
           "case_id": "math",
@@ -2439,6 +2751,32 @@
           "total": 1
         },
         {
+          "case_id": "neural_network",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.100853609742,
+              "best": 0.977204330965,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -0.8763507212230001,
+              "improvement_ci95": 0.0,
+              "max": 0.977204330965,
+              "mean": 0.977204330965,
+              "median": 0.977204330965,
+              "min": 0.977204330965,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -868.9334208907825,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_GRID",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
           "case_id": "tabular",
           "results": {
             "loss": {
@@ -2728,318 +3066,6 @@
       "meta_run_id": "all_classes_auto_training_20261206_143054_1299927",
       "meta_run_name": "all_classes_auto_training",
       "output_dir": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs",
-      "version": 1
-    },
-    {
-      "baseline_setting": "BOTORCH_MODULAR",
-      "best_by_case": {
-        "loss": {
-          "case_id": "yolo_detection",
-          "improvement": 0.0,
-          "mean": 1.24036566852,
-          "relative_improvement_pct": 0.0,
-          "setting_id": "BO_MIXED"
-        }
-      },
-      "counts": {
-        "cases": 1,
-        "individual_runs": 31,
-        "seeds": 3,
-        "settings": 14,
-        "successful_runs": 29
-      },
-      "generated_at": "2026-12-06T18:25:27Z",
-      "groups": [
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.24036566852,
-              "best": 1.1980833089,
-              "ci95": 0.043594575198742685,
-              "count": 3,
-              "improvement": 0.0,
-              "improvement_ci95": 0.0,
-              "max": 1.27347717066,
-              "mean": 1.24036566852,
-              "median": 1.249536526,
-              "min": 1.1980833089,
-              "mode": "min",
-              "paired_count": 3,
-              "relative_improvement_pct": 0.0,
-              "std": 0.03852449958092062,
-              "stderr": 0.022242130203440146
-            }
-          },
-          "setting_id": "BOTORCH_MODULAR",
-          "success_count": 3,
-          "success_rate": 1.0,
-          "total": 3
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.24036566852,
-              "best": 1.1980833089,
-              "ci95": 0.043594575198742685,
-              "count": 3,
-              "improvement": 0.0,
-              "improvement_ci95": 0.0,
-              "max": 1.27347717066,
-              "mean": 1.24036566852,
-              "median": 1.249536526,
-              "min": 1.1980833089,
-              "mode": "min",
-              "paired_count": 3,
-              "relative_improvement_pct": 0.0,
-              "std": 0.03852449958092062,
-              "stderr": 0.022242130203440146
-            }
-          },
-          "setting_id": "BO_MIXED",
-          "success_count": 3,
-          "success_rate": 1.0,
-          "total": 3
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.24036566852,
-              "best": 1.24146648117,
-              "ci95": 0.03151405347855429,
-              "count": 3,
-              "improvement": -0.030844261819999996,
-              "improvement_ci95": 0.06393629328270051,
-              "max": 1.29666746776,
-              "mean": 1.27120993034,
-              "median": 1.27549584209,
-              "min": 1.24146648117,
-              "mode": "min",
-              "paired_count": 3,
-              "relative_improvement_pct": -2.486707154415461,
-              "std": 0.027848949886376907,
-              "stderr": 0.016078598713548106
-            }
-          },
-          "setting_id": "OPTUNA_BruteForce",
-          "success_count": 3,
-          "success_rate": 1.0,
-          "total": 3
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.24036566852,
-              "best": 1.24146648117,
-              "ci95": 0.03151405347855429,
-              "count": 3,
-              "improvement": -0.030844261819999996,
-              "improvement_ci95": 0.06393629328270051,
-              "max": 1.29666746776,
-              "mean": 1.27120993034,
-              "median": 1.27549584209,
-              "min": 1.24146648117,
-              "mode": "min",
-              "paired_count": 3,
-              "relative_improvement_pct": -2.486707154415461,
-              "std": 0.027848949886376907,
-              "stderr": 0.016078598713548106
-            }
-          },
-          "setting_id": "OPTUNA_CMAES",
-          "success_count": 3,
-          "success_rate": 1.0,
-          "total": 3
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.24036566852,
-              "best": 1.24146648117,
-              "ci95": 0.03151405347855429,
-              "count": 3,
-              "improvement": -0.030844261819999996,
-              "improvement_ci95": 0.06393629328270051,
-              "max": 1.29666746776,
-              "mean": 1.27120993034,
-              "median": 1.27549584209,
-              "min": 1.24146648117,
-              "mode": "min",
-              "paired_count": 3,
-              "relative_improvement_pct": -2.486707154415461,
-              "std": 0.027848949886376907,
-              "stderr": 0.016078598713548106
-            }
-          },
-          "setting_id": "OPTUNA_GP",
-          "success_count": 3,
-          "success_rate": 1.0,
-          "total": 3
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.24036566852,
-              "best": 1.24146648117,
-              "ci95": 0.03151405347855429,
-              "count": 3,
-              "improvement": -0.030844261819999996,
-              "improvement_ci95": 0.06393629328270051,
-              "max": 1.29666746776,
-              "mean": 1.27120993034,
-              "median": 1.27549584209,
-              "min": 1.24146648117,
-              "mode": "min",
-              "paired_count": 3,
-              "relative_improvement_pct": -2.486707154415461,
-              "std": 0.027848949886376907,
-              "stderr": 0.016078598713548106
-            }
-          },
-          "setting_id": "OPTUNA_GRID",
-          "success_count": 3,
-          "success_rate": 1.0,
-          "total": 3
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.24036566852,
-              "best": 1.24146648117,
-              "ci95": 0.03151405347855429,
-              "count": 3,
-              "improvement": -0.030844261819999996,
-              "improvement_ci95": 0.06393629328270051,
-              "max": 1.29666746776,
-              "mean": 1.27120993034,
-              "median": 1.27549584209,
-              "min": 1.24146648117,
-              "mode": "min",
-              "paired_count": 3,
-              "relative_improvement_pct": -2.486707154415461,
-              "std": 0.027848949886376907,
-              "stderr": 0.016078598713548106
-            }
-          },
-          "setting_id": "OPTUNA_QMC",
-          "success_count": 3,
-          "success_rate": 1.0,
-          "total": 3
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.24036566852,
-              "best": 1.24146648117,
-              "ci95": 0.03151405347855429,
-              "count": 3,
-              "improvement": -0.030844261819999996,
-              "improvement_ci95": 0.06393629328270051,
-              "max": 1.29666746776,
-              "mean": 1.27120993034,
-              "median": 1.27549584209,
-              "min": 1.24146648117,
-              "mode": "min",
-              "paired_count": 3,
-              "relative_improvement_pct": -2.486707154415461,
-              "std": 0.027848949886376907,
-              "stderr": 0.016078598713548106
-            }
-          },
-          "setting_id": "OPTUNA_RANDOM",
-          "success_count": 3,
-          "success_rate": 1.0,
-          "total": 3
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.24036566852,
-              "best": 1.24146648117,
-              "ci95": 0.03151405347855429,
-              "count": 3,
-              "improvement": -0.030844261819999996,
-              "improvement_ci95": 0.06393629328270051,
-              "max": 1.29666746776,
-              "mean": 1.27120993034,
-              "median": 1.27549584209,
-              "min": 1.24146648117,
-              "mode": "min",
-              "paired_count": 3,
-              "relative_improvement_pct": -2.486707154415461,
-              "std": 0.027848949886376907,
-              "stderr": 0.016078598713548106
-            }
-          },
-          "setting_id": "OPTUNA_TPE",
-          "success_count": 3,
-          "success_rate": 1.0,
-          "total": 3
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.2238099174500001,
-              "best": 1.27204298418,
-              "ci95": 0.005047199459399953,
-              "count": 2,
-              "improvement": -0.05080816849500003,
-              "improvement_ci95": 0.0554713522173999,
-              "max": 1.27719318771,
-              "mean": 1.274618085945,
-              "median": 1.274618085945,
-              "min": 1.27204298418,
-              "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -4.151638891835982,
-              "std": 0.003641743840553861,
-              "stderr": 0.002575101764999976
-            }
-          },
-          "setting_id": "SAASBO",
-          "success_count": 2,
-          "success_rate": 1.0,
-          "total": 2
-        },
-        {
-          "case_id": "yolo_detection",
-          "results": {
-            "loss": {
-              "baseline_mean": 1.2238099174500001,
-              "best": null,
-              "ci95": null,
-              "count": 0,
-              "improvement": null,
-              "improvement_ci95": null,
-              "max": null,
-              "mean": null,
-              "median": null,
-              "min": null,
-              "mode": "min",
-              "paired_count": 0,
-              "relative_improvement_pct": null,
-              "std": null,
-              "stderr": null
-            }
-          },
-          "setting_id": "TPE",
-          "success_count": 0,
-          "success_rate": 0.0,
-          "total": 2
-        }
-      ],
-      "meta_run_id": "all_classes_auto_training_20261206_154857_1374961",
-      "meta_run_name": "all_classes_auto_training",
-      "output_dir": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes__20261206T154857540420Z_1374950/auto_training_runs",
       "version": 1
     }
   ],

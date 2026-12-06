@@ -84,6 +84,18 @@ def _read_json_lines(path: str) -> List[Dict[str, Any]]:
     return rows
 
 
+def _read_auto_json_lines(run_folder: str, filename: str) -> List[Dict[str, Any]]:
+    """Read per-run AUTO files and keep a fallback for developer-mode runs."""
+    for path in (
+        os.path.join(run_folder, filename),
+        os.path.join(run_folder, ".tools", filename),
+    ):
+        rows = _read_json_lines(path)
+        if rows:
+            return rows
+    return []
+
+
 def _parameter_signature(values: Dict[str, Any]) -> str:
     encoded = json.dumps(values, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha1(encoded, usedforsecurity=False).hexdigest()[:16]
@@ -194,8 +206,8 @@ def _run_benchmark(args: argparse.Namespace) -> int:
     run_folder = _latest_run_folder(base, experiment)
     results_path = os.path.join(run_folder, "results.csv")
     best, completed_count, median_runtime = _read_result_file(results_path)
-    decisions = _read_json_lines(os.path.join(run_folder, ".tools", "decision.jsonl"))
-    metrics = _read_json_lines(os.path.join(run_folder, ".tools", "metrics.jsonl"))
+    decisions = _read_auto_json_lines(run_folder, "decision.jsonl")
+    metrics = _read_auto_json_lines(run_folder, "metrics.jsonl")
     successful_decisions = sum(1 for decision in decisions if decision.get("selected_model"))
     score = _score(best, completed_count, median_runtime, successful_decisions)
     payload = {

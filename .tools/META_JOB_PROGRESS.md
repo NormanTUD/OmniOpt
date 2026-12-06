@@ -1,61 +1,58 @@
 # GUI meta-job progress
 
-Stand: 2026-12-06
+Updated: 2026-12-06
 
-## Ziel
+## Goal
 
-Ein normaler OmniOpt-Job aus der GUI kann als **Inner Job** in einen Meta-Job
-gepackt werden. Der äußere OmniOpt-Lauf optimiert ausgewählte OmniOpt-Parameter
-("Meta-Parameter") und startet für jeden äußeren Trial den normalen Inner Job.
-Der Meta-Job bleibt ein normaler OmniOpt-Lauf mit Zusatzdaten; es gibt dafür
-keine eigene `auto_optimizer.php`-Seite.
+A normal OmniOpt job from the GUI can be wrapped as an **inner job** inside a
+meta-job. The outer OmniOpt run tunes selected OmniOpt parameters ("meta
+parameters") and starts the normal inner job for every outer trial. The
+meta-job stays a normal OmniOpt run with extra information; it does not get a
+separate `auto_optimizer.php` page.
 
-Neue Anforderung: Wenn Live-Share aktiv ist, schreiben Meta-Jobs ihre Daten in
-das **normale Share**. Dort werden die vorhandenen Visualisierungen weiter
-genutzt und zusätzliche Tabs für Meta-Optimizer-Daten angeboten. Die
-Meta-Daten sollen wie normale Job-Daten aussehen, nur mit Zusatzinfos.
+Live-share requirement: when live-share is active, meta-jobs write their data
+into the **normal share**. The share page keeps all normal visualizations and
+adds tabs for the extra meta-optimizer data. Meta-jobs should look like
+relatively normal jobs, just with extra information.
 
-## Offene Arbeiten
+## Open work
 
-- [x] GUI-Schaltfläche "Wrap as meta-job" und blauer Rahmen um den Inner Job.
-- [x] Separater Runner `.tools/omniopt_param_meta` (nicht `create_meta_optimizer`).
-- [x] JSON-Download und kopierbarer Befehl im GUI.
-- [x] Seeds: Standard 5 PRNG-Seeds, Komma-Liste, Seed-Zahl/PRNG.
-- [x] Runner-Selbsttest und `.tests/test_omniopt_param_meta`.
-- [x] Normales Live-Share für Meta-Jobs aktivieren.
-  - [x] Äußeren OmniOpt-Lauf mit `--live_share` starten, wenn der normale
-        Live-Share-Schalter gesetzt ist.
-  - [x] Inneren Trials kein eigenes Live-Share geben; nur der äußere Meta-Job
-        wird geteilt.
-  - [x] Meta-Trial-Daten während des Laufs in den normalen Run-Ordner schreiben.
-  - [x] Am Ende Zusammenfassung (`meta_optimizer_meta.json`,
-        `meta_job_summary.json`, `meta_trials.csv`) in den Run-Ordner legen.
-- [x] Share-Integration ohne eigene AUTO/Meta-Seite.
-  - [x] Tab "Meta optimizer" mit Zusammenfassung, bestem Inner-Ergebnis und
-        Trial-Tabelle.
-  - [x] Tab "Meta trials" über die vorhandene CSV-Tabellentechnik.
-  - [x] Live-Version und Upload berücksichtigen Meta-Dateien und
-        `meta_trials/*.json`.
-  - [x] Meta-Tabs in der Share-Navigation gruppieren.
-- [x] Tests für Share-Integration und Meta-Trial-Dateien ergänzen.
-- [x] Doku: Meta-Job, Live-Share und Share-Tabs beschreiben.
-- [ ] Statische Checks: `flake8`, `ruff`, `bandit`, Python-Tests, PHP/JS soweit
-      in der Sandbox möglich.
-- [ ] Host-Validierung: Browser, PHP-Syntax, echter Ax-Lauf, echtes Live-Share.
+- [x] GUI button "Wrap as meta-job" and blue frame around the inner job.
+- [x] Separate runner `.tools/omniopt_param_meta` (not `create_meta_optimizer`).
+- [x] JSON download and copyable command in the GUI.
+- [x] Seeds: default 5 PRNG seeds, comma list, seed count and seed PRNG.
+- [x] Runner self-check and `.tests/test_omniopt_param_meta`.
+- [x] Normal live-share for meta-jobs.
+  - [x] Start the outer OmniOpt run with `--live_share` when the normal
+        live-share switch is enabled.
+  - [x] Prevent inner trials from starting their own live-share; only the outer
+        meta-job is shared.
+  - [x] Write meta-trial data into the normal run folder while the run is
+        active.
+  - [x] At the end write `meta_optimizer_meta.json`,
+        `meta_job_summary.json` and `meta_trials.csv` into the run folder.
+- [x] Share integration without a separate AUTO/meta page.
+  - [x] "Meta optimizer" tab with summary, best inner result and trial table.
+  - [x] "Meta trials" tab through the existing CSV table support.
+  - [x] Live version and upload include meta files and `meta_trials/*.json`.
+  - [x] Group the meta tabs in the share navigation.
+- [x] Tests for share integration and meta-trial files.
+- [x] Docs for meta-job, live-share and share tabs.
+- [ ] Static checks: `flake8`, `ruff`, `bandit`, Python tests, PHP/JS where the
+      sandbox allows it.
+- [ ] Host validation: browser, PHP syntax, real Ax run, real live-share.
 
-## Aktueller Stand / Entscheidungen
+## Current state and decisions
 
-- `meta_trials.csv` bekommt feste Spalten: Zeit, Signatur, Score,
-  Inner-Completed, Inner-Laufzeit, `inner_best_*`, `param_*`, Run-Ordner,
-  Status und Exit-Code. Damit funktioniert die vorhandene CSV-Tabellentechnik.
-  Die normalen Outer-Ergebnisse nutzen weiterhin alle vorhandenen
-  Visualisierungen (Landscape, Scatter, Pareto, Statistiken usw.).
-- Zusätzlich schreibt jeder Worker ein kleines `meta_trials/trial_*.json`.
-  Das vermeidet Schreibkonflikte bei parallelen Trials und dient als
-  vollständige Quelle für die Zusammenfassung.
-- Der äußere OmniOpt-Run behält seine normalen `results.csv`-Daten. Die
-  vorhandenen Ergebnis-, Scatter-, Pareto- und Statistik-Tabs bleiben nutzbar.
-- `meta_optimizer_meta.json` und `meta_job_summary.json` liegen im äußeren
-  Run-Ordner und werden dadurch vom normalen Share mitgenommen.
-- Die Share-Integration liest nur kleine JSON-Dateien mit Größenlimit und
-  escaped alle Ausgaben.
+- `meta_trials.csv` has fixed columns: timestamp, signature, score,
+  inner-completed, inner runtime, `inner_best_*`, `param_*`, run folder, status
+  and exit code. This works with the existing CSV table support. Normal outer
+  results still use all existing visualizations (landscape, scatter, Pareto,
+  statistics, and so on).
+- Every worker also writes a small `meta_trials/trial_*.json`. This avoids write
+  conflicts for parallel trials and is the complete source for the summary.
+- The outer OmniOpt run keeps its normal `results.csv` data.
+- `meta_optimizer_meta.json` and `meta_job_summary.json` live in the outer run
+  folder and are therefore shared by the normal share workflow.
+- The share integration only reads small JSON files with a size limit and
+  escapes all output.

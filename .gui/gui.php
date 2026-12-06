@@ -539,6 +539,13 @@
 			border: 1px solid #9db3cf;
 			border-radius: 5px;
 		}
+		#meta_job_params_scroll {
+			max-height: 460px;
+			overflow: auto;
+			border: 1px solid #cbd5e1;
+			border-radius: 8px;
+			background: #fff;
+		}
 		#meta_job_params_table {
 			width: 100%;
 			border-collapse: collapse;
@@ -608,6 +615,7 @@
 </div>
 
 <input type="hidden" id="inner_raw_command" value="" />
+<textarea id="meta_job_runner_source_b64" style="display: none"><?php echo htmlspecialchars(base64_encode((string)file_get_contents(__DIR__ . "/../.tools/omniopt_param_meta")), ENT_QUOTES, "UTF-8"); ?></textarea>
 <div id="site" style="display: none">
 	<div id="meta_job_button_bar">
 		<button type="button" id="meta_job_toggle_button" onclick="toggle_meta_job()">Wrap as meta-job</button>
@@ -656,22 +664,21 @@
 			</label>
 		</div>
 		<h3>OmniOpt parameters the meta-job may tune</h3>
+		<p>
+			All numeric, choice and on/off parameters from this GUI are listed below. Check the ones the outer
+			meta-optimizer may vary. The inner <code>seed</code> stays fixed so every inner run uses the same
+			first random/Sobol points.
+		</p>
+		<div id="meta_job_params_scroll">
 		<table id="meta_job_params_table">
 			<thead>
-				<tr><th>Tune</th><th>OmniOpt parameter</th><th>Min / values</th><th>Max</th></tr>
+				<tr><th>Tune</th><th>OmniOpt parameter</th><th>Min / values</th><th>Max</th><th>Type</th></tr>
 			</thead>
-			<tbody>
-				<tr><td><input type="checkbox" id="meta_tune_model" checked onchange="update_meta_job_preview()" /></td><td><code>model</code></td><td colspan="2">all normal optimizer classes</td></tr>
-				<tr><td><input type="checkbox" id="meta_tune_max_eval" checked onchange="update_meta_job_preview()" /></td><td><code>max_eval</code></td><td><input type="number" id="meta_min_max_eval" value="4" onchange="update_meta_job_preview()" /></td><td><input type="number" id="meta_max_max_eval" value="32" onchange="update_meta_job_preview()" /></td></tr>
-				<tr><td><input type="checkbox" id="meta_tune_num_random_steps" onchange="update_meta_job_preview()" /></td><td><code>num_random_steps</code></td><td><input type="number" id="meta_min_num_random_steps" value="1" onchange="update_meta_job_preview()" /></td><td><input type="number" id="meta_max_num_random_steps" value="12" onchange="update_meta_job_preview()" /></td></tr>
-				<tr><td><input type="checkbox" id="meta_tune_auto_optimizer_min_observations" onchange="update_meta_job_preview()" /></td><td><code>auto_optimizer_min_observations</code></td><td><input type="number" id="meta_min_auto_optimizer_min_observations" value="1" onchange="update_meta_job_preview()" /></td><td><input type="number" id="meta_max_auto_optimizer_min_observations" value="10" onchange="update_meta_job_preview()" /></td></tr>
-				<tr><td><input type="checkbox" id="meta_tune_auto_optimizer_performance_bonus" onchange="update_meta_job_preview()" /></td><td><code>auto_optimizer_performance_bonus</code></td><td><input type="number" step="any" id="meta_min_auto_optimizer_performance_bonus" value="0" onchange="update_meta_job_preview()" /></td><td><input type="number" step="any" id="meta_max_auto_optimizer_performance_bonus" value="1" onchange="update_meta_job_preview()" /></td></tr>
-				<tr><td><input type="checkbox" id="meta_tune_auto_optimizer_hysteresis_margin" onchange="update_meta_job_preview()" /></td><td><code>auto_optimizer_hysteresis_margin</code></td><td><input type="number" step="any" id="meta_min_auto_optimizer_hysteresis_margin" value="0" onchange="update_meta_job_preview()" /></td><td><input type="number" step="any" id="meta_max_auto_optimizer_hysteresis_margin" value="0.2" onchange="update_meta_job_preview()" /></td></tr>
-				<tr><td><input type="checkbox" id="meta_tune_auto_optimizer_exploration_jitter" onchange="update_meta_job_preview()" /></td><td><code>auto_optimizer_exploration_jitter</code></td><td><input type="number" step="any" id="meta_min_auto_optimizer_exploration_jitter" value="0" onchange="update_meta_job_preview()" /></td><td><input type="number" step="any" id="meta_max_auto_optimizer_exploration_jitter" value="0.2" onchange="update_meta_job_preview()" /></td></tr>
-			</tbody>
+			<tbody></tbody>
 		</table>
+		</div>
 		<h3>Meta-job output</h3>
-		<p>Download the JSON, or copy the self-contained command. The command writes the JSON into <code>runs/meta_jobs/&lt;name&gt;/</code> and starts the outer OmniOpt run.</p>
+		<p>Download the JSON, or copy the self-contained install-and-run command. The command installs OmniOpt like a normal job, starts the outer meta-optimizer and writes its runs below <code>runs/meta_jobs/&lt;name&gt;/</code>.</p>
 		<div id="meta_job_command_box"></div>
 		<p>
 			<button type="button" id="meta_job_copy_button" onclick="copy_meta_job_command()">Copy meta-job command</button>

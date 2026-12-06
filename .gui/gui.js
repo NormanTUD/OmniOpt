@@ -4061,40 +4061,118 @@ function meta_job_result_specs() {
 	});
 }
 
-function meta_job_add_range(specs, name, valueType) {
-	if (!$("#meta_tune_" + name).is(":checked")) return;
-	var minValue = $("#meta_min_" + name).val();
-	var maxValue = $("#meta_max_" + name).val();
-	if (minValue === "" || maxValue === "") {
-		throw new Error("Missing min/max for " + name);
-	}
-	specs.push({
-		name: name,
-		type: "range",
-		min: minValue,
-		max: maxValue,
-		value_type: valueType,
-		flag: "--" + name
+function meta_job_parameter_items() {
+	var seen = Object.create(null);
+	var items = [];
+	(tableData || []).concat(hiddenTableData || []).forEach(function(item) {
+		if (!item || !item.id || item.use_in_curl_bash) return;
+		if (item.id === "seed" || item.id === "run_program" || item.id === "formula") return;
+		if (["number", "select", "checkbox"].indexOf(item.type) < 0) return;
+		if (seen[item.id]) return;
+		seen[item.id] = true;
+		items.push(item);
 	});
+	return items;
+}
+
+function meta_job_default_range(item) {
+	var current = parseFloat($("#" + item.id).val());
+	var minValue = item.min !== undefined ? parseFloat(item.min) : (isFinite(current) ? (current > 0 ? 0 : current * 2) : 0);
+	var maxValue = item.max !== undefined ? parseFloat(item.max) : (isFinite(current) ? (current === 0 ? 1 : Math.abs(current) * 2) : 1);
+	if (!isFinite(minValue)) minValue = 0;
+	if (!isFinite(maxValue) || maxValue <= minValue) maxValue = minValue + 1;
+	var valueType = isFinite(current) && Math.floor(current) === current ? "int" : "float";
+	return {min: minValue, max: maxValue, valueType: valueType};
+}
+
+function meta_job_render_parameter_table() {
+	var $tbody = $("#meta_job_params_table tbody");
+	if (!$tbody.length || $tbody.data("rendered") === true) return;
+	$tbody.data("rendered", true);
+	meta_job_parameter_items().forEach(function(item) {
+		var id = item.id;
+		var $row = $("<tr>").attr("data-param", id);
+		var $check = $("<input type='checkbox'>")
+			.addClass("meta_job_param_checkbox")
+			.attr("id", "meta_tune_" + id)
+			.attr("data-param", id)
+			.on("change", update_meta_job_preview);
+		if (id === "model" || id === "max_eval" || id === "num_random_steps") {
+			$check.prop("checked", id !== "num_random_steps");
+		}
+		var $name = $("<td>").append($check).append(" ");
+		$name.append($("<code>").text(id));
+		var $value = $("<td>");
+		var $max = $("<td>");
+		var $type = $("<td>").text(item.type);
+		if (item.type === "number") {
+			var range = meta_job_default_range(item);
+			$row.attr("data-kind", "range").attr("data-value-type", range.valueType);
+			$type.text(range.valueType + " range");
+			$value.append($("<input type='number'>").attr({id: "meta_min_" + id, step: range.valueType === "int" ? "1" : "any", value: range.min}).on("change", update_meta_job_preview));
+			$max.append($("<input type='number'>").attr({id: "meta_max_" + id, step: range.valueType === "int" ? "1" : "any", value: range.max}).on("change", update_meta_job_preview));
+		} else if (item.type === "select") {
+			var values = [];
+			if (id === "model") {
+				values = (valid_models || []).filter(function(name) { return name !== "AUTO"; });
+			} else {
+				values = $("#" + id).find("option").map(function() { return $(this).val(); }).get();
+				if (!values.length) {
+					values = (item.options || []).map(function(option) { return option.value; });
+				}
+			}
+			$row.attr("data-kind", "choice");
+			$type.text("choice");
+			$value.append($("<input type='text'>").attr({id: "meta_values_" + id, value: values.join(",")}).on("change", update_meta_job_preview));
+		} else {
+			$row.attr("data-kind", "flag");
+			$type.text("on/off");
+			$value.append($("<span>").text("on / off"));
+		}
+		$row.append($("<td>").append($check), $name, $value, $max, $type);
+		$tbody.append($row);
+	});
+}
+
+function meta_job_collect_specs() {
+	var specs = [];
+	$("#meta_job_params_table .meta_job_param_checkbox:checked").each(function() {
+		var id = $(this).attr("data-param");
+		var $row = $(this).closest("tr");
+		var kind = $row.attr("data-kind");
+		if (kind === "range") {
+			var minValue = $("#meta_min_" + id).val();
+			var maxValue = $("#meta_max_" + id).val();
+			if (minValue === "" || maxValue === "") {
+				throw new Error("Missing min/max for " + id);
+			}
+			specs.push({
+				name: id,
+				type: "range",
+				min: minValue,
+				max: maxValue,
+				value_type: $row.attr("data-value-type") || "float",
+				flag: "--" + id
+			});
+		} else if (kind === "choice") {
+			var values = ($("#meta_values_" + id).val() || "").split(",").map(function(value) {
+				return value.trim();
+			}).filter(Boolean);
+			if (values.length === 0) {
+				throw new Error("Missing values for " + id);
+			}
+			specs.push({name: id, type: "choice", values: values, flag: "--" + id});
+		} else if (kind === "flag") {
+			specs.push({name: id, type: "flag", flag: "--" + id});
+		}
+	});
+	return specs;
 }
 
 function build_meta_job_config() {
 	var name = ($("#meta_job_name").val() || "meta_job").trim().replace(/[^a-zA-Z0-9_.-]+/g, "_");
-	var specs = [];
-	if ($("#meta_tune_model").is(":checked")) {
-		specs.push({
-			name: "model",
-			type: "choice",
-			values: (valid_models || []).filter(function(item) { return item !== "AUTO"; }),
-			flag: "--model"
-		});
-	}
-	meta_job_add_range(specs, "max_eval", "int");
-	meta_job_add_range(specs, "num_random_steps", "int");
-	meta_job_add_range(specs, "auto_optimizer_min_observations", "int");
-	meta_job_add_range(specs, "auto_optimizer_performance_bonus", "float");
-	meta_job_add_range(specs, "auto_optimizer_hysteresis_margin", "float");
-	meta_job_add_range(specs, "auto_optimizer_exploration_jitter", "float");
+	meta_job_render_parameter_table();
+	var specs = meta_job_collect_specs();
 	if (specs.length === 0) {
 		throw new Error("Select at least one OmniOpt parameter to tune.");
 	}
@@ -4135,6 +4213,7 @@ function build_meta_job_config() {
 		inner: {
 			experiment_name: name + "_inner",
 			base_command: rawCommand,
+			seed: (($("#seed").val() || "").trim() || "1"),
 			result_names: resultSpecs.map(function(item) { return item.name + "=" + item.mode; }),
 			timeout: 1800,
 			keep_runs: false
@@ -4152,16 +4231,58 @@ function meta_job_json_text(config) {
 	return JSON.stringify(config, null, 2) + "\n";
 }
 
+function meta_job_install_base_url() {
+	var base_url = location.protocol + "//" + location.host + "/" + location.pathname + "/";
+	base_url = base_url.replaceAll(/\/+/g, "/");
+	base_url = base_url.replace(/^http:\//, "http://");
+	base_url = base_url.replace(/^https:\//, "https://");
+	base_url = base_url.replace(/^file:\//, "file://");
+	var curl_or_cat = "curl";
+	if (base_url.startsWith("file://")) {
+		curl_or_cat = "cat";
+		var filename = location.pathname.substring(location.pathname.lastIndexOf("/") + 1);
+		base_url = base_url.replace(new RegExp(filename + "/?$"), "");
+		base_url = base_url.replace(/^file:\//, "/");
+		base_url = base_url.replace(/^\/\//, "/");
+	}
+	base_url = base_url.replace(/\/index(?:.php)?/, "");
+	base_url = base_url.replace(/\/gui(?:.php)?/, "");
+	return {baseUrl: base_url, curlOrCat: curl_or_cat};
+}
+
+function meta_job_bootstrap_code(runnerB64, configB64) {
+	return [
+		"import base64, os, pathlib, shutil, subprocess, sys",
+		"base = pathlib.Path(os.environ.get(\"OMNIAX_ORIGINAL_CWD\") or os.getcwd()).resolve()",
+		"root = pathlib.Path(os.environ.get(\"HOME\") or pathlib.Path.home()) / \".omniopt_meta_jobs\"",
+		"root.mkdir(parents=True, exist_ok=True)",
+		"runner = root / \"omniopt_param_meta\"",
+		"config = root / (\"meta_job_\" + str(os.getpid()) + \".json\")",
+		"runner.write_bytes(base64.b64decode(\"" + runnerB64 + "\"))",
+		"config.write_bytes(base64.b64decode(\"" + configB64 + "\"))",
+		"os.environ[\"OMNIOPT_META_BASE_DIR\"] = str(base)",
+		"os.environ[\"OMNIAX_ORIGINAL_CWD\"] = str(base)",
+		"os.environ[\"OMNIOPT_BIN\"] = shutil.which(\"omniopt\") or os.path.abspath(\"omniopt\")",
+		"os.environ[\"OMNIOPT_SHARE_BIN\"] = shutil.which(\"omniopt_share\") or os.path.abspath(\"omniopt_share\")",
+		"os.environ[\"OMNIOPT_PARAM_META_RUNNER\"] = str(runner)",
+		"sys.exit(subprocess.call([sys.executable, str(runner), \"--config\", str(config)]))"
+	].join("\n");
+}
+
 function meta_job_shell_command(config, jsonText) {
-	var encoded = btoa(unescape(encodeURIComponent(jsonText)));
-	var path = "runs/meta_jobs/" + config.name + "/meta_job.json";
-	return "python3 - <<'PY'\n" +
-		"import base64, pathlib, subprocess, sys\n" +
-		"path = pathlib.Path(" + JSON.stringify(path) + ")\n" +
-		"path.parent.mkdir(parents=True, exist_ok=True)\n" +
-		"path.write_bytes(base64.b64decode(" + JSON.stringify(encoded) + "))\n" +
-		"sys.exit(subprocess.call([sys.executable, '.tools/omniopt_param_meta', '--config', str(path)]))\n" +
-		"PY";
+	var runnerB64 = ($("#meta_job_runner_source_b64").val() || "").replace(/\s+/g, "");
+	if (!runnerB64) {
+		throw new Error("The meta-job runner source is missing from the GUI.");
+	}
+	var configB64 = btoa(unescape(encodeURIComponent(jsonText)));
+	var bootstrapB64 = btoa(unescape(encodeURIComponent(meta_job_bootstrap_code(runnerB64, configB64))));
+	var launcher = "python3 -c exec(__import__('base64').b64decode('" + bootstrapB64 + "').decode())";
+	var startCommandB64 = btoa(unescape(encodeURIComponent(launcher)));
+	var install = meta_job_install_base_url();
+	var method = $("#installation_method").val() || "clone";
+	var redirect = install.curlOrCat === "curl" ? " 2>/dev/null" : "";
+	return install.curlOrCat + " " + install.baseUrl + "install_omniax.sh" + redirect +
+		" | bash -l -s -- \"" + startCommandB64 + "\" --installation_method=" + method;
 }
 
 function update_meta_job_preview() {
@@ -4225,6 +4346,7 @@ function run_when_document_ready () {
 	meta_job_initialize_controls();
 
 	update_partition_options();
+	meta_job_render_parameter_table();
 
 	setup_formula_editor();
 

@@ -216,6 +216,7 @@ def test_gui_hooks() -> None:
     _check('id="inner_raw_command"' in php, "the raw inner command field is missing")
     _check(".tools/omniopt_param_meta" in js, "the GUI does not call the meta-job runner")
     _check("meta_job_shell_command" in js and "download_meta_job_json" in js, "the GUI output actions are missing")
+    _check('live_share: $("#live_share").is(":checked")' in js, "the GUI does not forward the live-share option")
 
 
 def main() -> int:

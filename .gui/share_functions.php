@@ -4669,8 +4669,8 @@ $onclick_string
 		}
 		if(count($trials)) {
 			usort($trials, function($a, $b) {
-				$left = is_array($a) && is_numeric($a["score"] ?? null) ? (float)$a["score"] : INF;
-				$right = is_array($b) && is_numeric($b["score"] ?? null) ? (float)$b["score"] : INF;
+				$left = is_array($a) && is_numeric($a["score"] ?? null) ? (float)$a["score"] : 1.0e308;
+				$right = is_array($b) && is_numeric($b["score"] ?? null) ? (float)$b["score"] : 1.0e308;
 				return $left <=> $right;
 			});
 			$parameter_names = [];

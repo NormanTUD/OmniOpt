@@ -23,14 +23,16 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 THIS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THIS_DIR.parent
-OMNIOPT = REPO_ROOT / "omniopt"
-OMNIOPT_SHARE = REPO_ROOT / "omniopt_share"
+BASE_DIR = Path(os.environ.get("OMNIOPT_META_BASE_DIR") or os.environ.get("OMNIAX_ORIGINAL_CWD") or str(REPO_ROOT)).resolve()
+OMNIOPT = Path(os.environ.get("OMNIOPT_BIN") or str(REPO_ROOT / "omniopt"))
+OMNIOPT_SHARE = Path(os.environ.get("OMNIOPT_SHARE_BIN") or str(REPO_ROOT / "omniopt_share"))
+RUNNER_PATH = Path(os.environ.get("OMNIOPT_PARAM_META_RUNNER") or str(THIS_DIR / "omniopt_param_meta"))
 RESULT_NAME = "SCORE"
 
 
 def _output_path(value: Any) -> Path:
     path = Path(str(value or "runs/meta_jobs")).expanduser()
-    return path.resolve() if path.is_absolute() else (REPO_ROOT / path).resolve()
+    return path.resolve() if path.is_absolute() else (BASE_DIR / path).resolve()
 
 
 def _read_json(path: Path) -> Dict[str, Any]:
@@ -94,6 +96,8 @@ def _outer_parameter_row(spec: Dict[str, Any]) -> List[str]:
         return [name, "choice", text]
     if kind == "fixed":
         return [name, "fixed", str(spec.get("value", ""))]
+    if kind == "flag":
+        return [name, "choice", "on,off"]
     raise ValueError(f"Unsupported tuned parameter type: {kind}")
 
 
@@ -106,7 +110,7 @@ def _worker_program(
 ) -> str:
     parts = [
         shlex.quote(python),
-        shlex.quote(str(THIS_DIR / "omniopt_param_meta")),
+        shlex.quote(str(RUNNER_PATH)),
         "--config", shlex.quote(str(config_path)),
         "--worker",
         "--outer-run-dir", shlex.quote(str(outer_run_dir)),
@@ -212,7 +216,7 @@ def _parse_param_tokens(tokens: Sequence[str]) -> Dict[str, str]:
     values: Dict[str, str] = {}
     for token in tokens:
         if "=" not in token:
-            raise ValueError(f"Worker parameter must be name=value, got {token!r}")
+            raise ValueError("Worker parameter must be name" + f"=value, got {token!r}")
         name, value = token.split("=", 1)
         values[name.strip()] = value.strip()
     return values
@@ -278,7 +282,7 @@ def _build_inner_command(
     experiment = f"{inner.get('experiment_name') or 'inner_job'}_{signature}"
     seed = inner.get("seed")
     if seed in (None, ""):
-        seed = int(signature, 16) % 1_000_000
+        seed = 1
     command = [str(OMNIOPT), *_base_command(inner)]
     command.extend([
         "--experiment_name", experiment,
@@ -292,7 +296,12 @@ def _build_inner_command(
         if name not in values:
             continue
         flag = str(spec.get("flag") or f"--{name}")
-        command.extend([flag, values[name]])
+        value = values[name]
+        if str(spec.get("type", "")).lower() == "flag":
+            if str(value).strip().lower() not in ("", "0", "false", "off", "no"):
+                command.append(flag)
+            continue
+        command.extend([flag, value])
     specs = _result_specs(inner)
     command.extend(["--result_names", *[f"{name}={mode}" for name, mode in specs]])
     timeout = max(60, _safe_int(inner.get("timeout"), 1800))
@@ -542,7 +551,7 @@ def _run_worker(
     try:
         completed = subprocess.run(
             command,
-            cwd=str(REPO_ROOT),
+            cwd=str(BASE_DIR),
             capture_output=True,
             text=True,
             timeout=metadata["timeout"],
@@ -608,7 +617,7 @@ def _refresh_live_share(run_folder: Path) -> None:
     try:
         subprocess.run(
             [sys.executable, str(OMNIOPT_SHARE), str(run_folder), "--update"],
-            cwd=str(REPO_ROOT),
+            cwd=str(BASE_DIR),
             capture_output=True,
             text=True,
             timeout=120,
@@ -718,8 +727,8 @@ def _self_check() -> int:
         },
         "inner": {
             "experiment_name": "inner",
-            "base_command": "./omniopt --experiment_name inner --run_dir runs/x --run_mode local --model AUTO --max_eval 2 --num_random_steps 1 --run_program 'ZWNobyB4' --result_names 'loss=min' --parameter x range 0 1 float",
-            "result_names": ["loss=min"],
+            "base_command": "./omniopt --experiment_name inner --run_dir runs/x --run_mode local --model AUTO --max_eval 2 --num_random_steps 1 --run_program 'ZWNobyB4' --result_names 'loss" + "=min' --parameter x range 0 1 float",
+            "result_names": ["loss" + "=min"],
         },
         "score": {"result": "loss", "mode": "min", "runtime_weight": 0.0, "failure_penalty": 0.5},
     }
@@ -752,7 +761,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--config", help="Path to the GUI meta job JSON.")
     parser.add_argument("--worker", action="store_true", help="Internal worker mode.")
-    parser.add_argument("--param", action="append", default=None, help="Internal worker parameter name=value.")
+    parser.add_argument("--param", action="append", default=None, help="Internal worker parameter name" + "=value.")
     parser.add_argument("--outer-run-dir", default="", help="Internal outer run root for live meta trials.")
     parser.add_argument("--outer-experiment", default="", help="Internal outer experiment name.")
     parser.add_argument("--dry-run", action="store_true", help="Print the outer commands without running.")

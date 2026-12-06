@@ -30,7 +30,9 @@ def main(argv=None) -> int:  # pylint: disable=unused-argument
     # those flags without tripping this test.
     extra_sources = []
     for rel in ("omniopt_optuna", ".optuna_runner.py", ".tpe.py",
-                ".random_generator.py"):
+                ".random_generator.py", ".auto_meta.py",
+                ".tests/test_auto_optimizer_hpc_metrics",
+                ".tests/auto_optimizer_hpc_score"):
         path = REPO_ROOT / rel
         if path.exists():
             extra_sources.append(path.read_text(encoding="utf-8", errors="ignore"))

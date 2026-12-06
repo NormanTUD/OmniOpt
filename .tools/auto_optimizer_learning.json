@@ -1,21 +1,21 @@
 {
   "best_model_by_group": {
     "cheap_local": "BOTORCH_MODULAR",
-    "expensive_hpc": "BO_MIXED",
-    "neural_network_training": "BO_MIXED",
+    "expensive_hpc": "OPTUNA_BruteForce",
+    "neural_network_training": "OPTUNA_BruteForce",
     "smooth_low_dimensional": "BOTORCH_MODULAR"
   },
   "case_auc_scores": {
     "yolo_detection": {
-      "BOTORCH_MODULAR": 0.42802711451873715,
-      "BO_MIXED": 0.42802711451873715,
+      "BOTORCH_MODULAR": 0.3469017282854674,
+      "BO_MIXED": 0.3469017282854674,
       "OPTUNA_BruteForce": 1.0,
       "OPTUNA_CMAES": 1.0,
-      "OPTUNA_GP": 1.0,
-      "OPTUNA_GRID": 1.0,
-      "OPTUNA_QMC": 1.0,
-      "OPTUNA_RANDOM": 1.0,
-      "OPTUNA_TPE": 1.0,
+      "OPTUNA_GP": 0.8104667123145106,
+      "OPTUNA_GRID": 0.8104667123145106,
+      "OPTUNA_QMC": 0.8104667123145106,
+      "OPTUNA_RANDOM": 0.8104667123145106,
+      "OPTUNA_TPE": 0.8104667123145106,
       "SAASBO": 0.0
     }
   },
@@ -23,8 +23,8 @@
     "yolo_detection": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.0,
-      "OPTUNA_CMAES": 0.0,
+      "OPTUNA_BruteForce": 0.3253068730323518,
+      "OPTUNA_CMAES": 0.3253068730323518,
       "OPTUNA_GP": 0.0,
       "OPTUNA_GRID": 0.0,
       "OPTUNA_QMC": 0.0,
@@ -38,8 +38,8 @@
       "yolo_detection": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 1.0,
-        "OPTUNA_CMAES": 1.0,
+        "OPTUNA_BruteForce": 7.397774641683375e-10,
+        "OPTUNA_CMAES": 7.397774641683375e-10,
         "OPTUNA_GP": 1.0,
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
@@ -52,8 +52,8 @@
       "yolo_detection": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 1.0,
-        "OPTUNA_CMAES": 1.0,
+        "OPTUNA_BruteForce": 0.7519474788330422,
+        "OPTUNA_CMAES": 0.7519474788330422,
         "OPTUNA_GP": 1.0,
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
@@ -64,15 +64,15 @@
     },
     "30-60": {
       "yolo_detection": {
-        "BOTORCH_MODULAR": 1.0,
-        "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.5850143195817382,
-        "OPTUNA_CMAES": 0.5850143195817382,
-        "OPTUNA_GP": 0.5850143195817382,
-        "OPTUNA_GRID": 0.5850143195817382,
-        "OPTUNA_QMC": 0.5850143195817382,
-        "OPTUNA_RANDOM": 0.5850143195817382,
-        "OPTUNA_TPE": 0.5850143195817382,
+        "BOTORCH_MODULAR": 0.6350956413263212,
+        "BO_MIXED": 0.6350956413263212,
+        "OPTUNA_BruteForce": 1.0,
+        "OPTUNA_CMAES": 1.0,
+        "OPTUNA_GP": 0.37154004447984545,
+        "OPTUNA_GRID": 0.37154004447984545,
+        "OPTUNA_QMC": 0.37154004447984545,
+        "OPTUNA_RANDOM": 0.37154004447984545,
+        "OPTUNA_TPE": 0.37154004447984545,
         "SAASBO": 0.0
       }
     },
@@ -80,8 +80,8 @@
       "yolo_detection": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_BruteForce": 0.3253068730323518,
+        "OPTUNA_CMAES": 0.3253068730323518,
         "OPTUNA_GP": 0.0,
         "OPTUNA_GRID": 0.0,
         "OPTUNA_QMC": 0.0,
@@ -95,8 +95,8 @@
     "costly": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.0,
-      "OPTUNA_CMAES": 0.0,
+      "OPTUNA_BruteForce": 0.3253,
+      "OPTUNA_CMAES": 0.3253,
       "OPTUNA_GP": 0.0,
       "OPTUNA_GRID": 0.0,
       "OPTUNA_QMC": 0.0,
@@ -105,103 +105,103 @@
       "SAASBO": 0.2508
     }
   },
-  "generated_at": "2026-12-06T18:01:36Z",
+  "generated_at": "2026-12-06T18:08:31Z",
   "group_evidence": {
     "cheap_local": {
-      "BOTORCH_MODULAR": 12,
-      "BO_MIXED": 12,
-      "OPTUNA_BruteForce": 12,
-      "OPTUNA_CMAES": 12,
-      "OPTUNA_GP": 12,
-      "OPTUNA_GRID": 12,
-      "OPTUNA_QMC": 12,
-      "OPTUNA_RANDOM": 12,
-      "OPTUNA_TPE": 11,
-      "SAASBO": 10
+      "BOTORCH_MODULAR": 6,
+      "BO_MIXED": 6,
+      "OPTUNA_BruteForce": 6,
+      "OPTUNA_CMAES": 6,
+      "OPTUNA_GP": 6,
+      "OPTUNA_GRID": 6,
+      "OPTUNA_QMC": 6,
+      "OPTUNA_RANDOM": 6,
+      "OPTUNA_TPE": 6,
+      "SAASBO": 6
     },
     "expensive_hpc": {
-      "BOTORCH_MODULAR": 6,
-      "BO_MIXED": 5,
-      "OPTUNA_BruteForce": 4,
-      "OPTUNA_CMAES": 4,
-      "OPTUNA_GP": 4,
-      "OPTUNA_GRID": 4,
-      "OPTUNA_QMC": 4,
-      "OPTUNA_RANDOM": 4,
-      "OPTUNA_TPE": 4,
-      "SAASBO": 4
+      "BOTORCH_MODULAR": 3,
+      "BO_MIXED": 3,
+      "OPTUNA_BruteForce": 3,
+      "OPTUNA_CMAES": 3,
+      "OPTUNA_GP": 2,
+      "OPTUNA_GRID": 2,
+      "OPTUNA_QMC": 2,
+      "OPTUNA_RANDOM": 2,
+      "OPTUNA_TPE": 2,
+      "SAASBO": 2
     },
     "neural_network_training": {
-      "BOTORCH_MODULAR": 6,
-      "BO_MIXED": 5,
-      "OPTUNA_BruteForce": 4,
-      "OPTUNA_CMAES": 4,
-      "OPTUNA_GP": 4,
-      "OPTUNA_GRID": 4,
-      "OPTUNA_QMC": 4,
-      "OPTUNA_RANDOM": 4,
-      "OPTUNA_TPE": 4,
-      "SAASBO": 4
+      "BOTORCH_MODULAR": 3,
+      "BO_MIXED": 3,
+      "OPTUNA_BruteForce": 3,
+      "OPTUNA_CMAES": 3,
+      "OPTUNA_GP": 2,
+      "OPTUNA_GRID": 2,
+      "OPTUNA_QMC": 2,
+      "OPTUNA_RANDOM": 2,
+      "OPTUNA_TPE": 2,
+      "SAASBO": 2
     },
     "smooth_low_dimensional": {
-      "BOTORCH_MODULAR": 12,
-      "BO_MIXED": 12,
-      "OPTUNA_BruteForce": 12,
-      "OPTUNA_CMAES": 12,
-      "OPTUNA_GP": 12,
-      "OPTUNA_GRID": 12,
-      "OPTUNA_QMC": 12,
-      "OPTUNA_RANDOM": 12,
-      "OPTUNA_TPE": 11,
-      "SAASBO": 10
+      "BOTORCH_MODULAR": 6,
+      "BO_MIXED": 6,
+      "OPTUNA_BruteForce": 6,
+      "OPTUNA_CMAES": 6,
+      "OPTUNA_GP": 6,
+      "OPTUNA_GRID": 6,
+      "OPTUNA_QMC": 6,
+      "OPTUNA_RANDOM": 6,
+      "OPTUNA_TPE": 6,
+      "SAASBO": 6
     }
   },
   "groups": {
     "cheap_local": {
-      "BOTORCH_MODULAR": 0.74555,
-      "BO_MIXED": 0.74555,
-      "OPTUNA_BruteForce": 0.01195,
-      "OPTUNA_CMAES": 0.01195,
-      "OPTUNA_GP": 0.01195,
-      "OPTUNA_GRID": 0.01195,
-      "OPTUNA_QMC": 0.01195,
-      "OPTUNA_RANDOM": 0.01195,
+      "BOTORCH_MODULAR": 0.7186,
+      "BO_MIXED": 0.7186,
+      "OPTUNA_BruteForce": 0.0,
+      "OPTUNA_CMAES": 0.0,
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
       "OPTUNA_TPE": 0.0,
       "SAASBO": 0.5498
     },
     "expensive_hpc": {
-      "BOTORCH_MODULAR": 0.27205,
-      "BO_MIXED": 0.6568,
-      "OPTUNA_BruteForce": 0.6356,
-      "OPTUNA_CMAES": 0.6356,
-      "OPTUNA_GP": 0.6356,
-      "OPTUNA_GRID": 0.6356,
-      "OPTUNA_QMC": 0.6356,
-      "OPTUNA_RANDOM": 0.6356,
-      "OPTUNA_TPE": 0.6356,
+      "BOTORCH_MODULAR": 0.3469,
+      "BO_MIXED": 0.3469,
+      "OPTUNA_BruteForce": 1.0,
+      "OPTUNA_CMAES": 1.0,
+      "OPTUNA_GP": 0.8105,
+      "OPTUNA_GRID": 0.8105,
+      "OPTUNA_QMC": 0.8105,
+      "OPTUNA_RANDOM": 0.8105,
+      "OPTUNA_TPE": 0.8105,
       "SAASBO": 0.0
     },
     "neural_network_training": {
-      "BOTORCH_MODULAR": 0.27205,
-      "BO_MIXED": 0.6568,
-      "OPTUNA_BruteForce": 0.6356,
-      "OPTUNA_CMAES": 0.6356,
-      "OPTUNA_GP": 0.6356,
-      "OPTUNA_GRID": 0.6356,
-      "OPTUNA_QMC": 0.6356,
-      "OPTUNA_RANDOM": 0.6356,
-      "OPTUNA_TPE": 0.6356,
+      "BOTORCH_MODULAR": 0.3469,
+      "BO_MIXED": 0.3469,
+      "OPTUNA_BruteForce": 1.0,
+      "OPTUNA_CMAES": 1.0,
+      "OPTUNA_GP": 0.8105,
+      "OPTUNA_GRID": 0.8105,
+      "OPTUNA_QMC": 0.8105,
+      "OPTUNA_RANDOM": 0.8105,
+      "OPTUNA_TPE": 0.8105,
       "SAASBO": 0.0
     },
     "smooth_low_dimensional": {
-      "BOTORCH_MODULAR": 0.74555,
-      "BO_MIXED": 0.74555,
-      "OPTUNA_BruteForce": 0.01195,
-      "OPTUNA_CMAES": 0.01195,
-      "OPTUNA_GP": 0.01195,
-      "OPTUNA_GRID": 0.01195,
-      "OPTUNA_QMC": 0.01195,
-      "OPTUNA_RANDOM": 0.01195,
+      "BOTORCH_MODULAR": 0.7186,
+      "BO_MIXED": 0.7186,
+      "OPTUNA_BruteForce": 0.0,
+      "OPTUNA_CMAES": 0.0,
+      "OPTUNA_GP": 0.0,
+      "OPTUNA_GRID": 0.0,
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0,
       "OPTUNA_TPE": 0.0,
       "SAASBO": 0.5498
     }
@@ -209,53 +209,53 @@
   "groups_by_metric": {
     "best_so_far": {
       "expensive_hpc": {
-        "BOTORCH_MODULAR": 0.428,
-        "BO_MIXED": 0.428,
+        "BOTORCH_MODULAR": 0.3469,
+        "BO_MIXED": 0.3469,
         "OPTUNA_BruteForce": 1.0,
         "OPTUNA_CMAES": 1.0,
-        "OPTUNA_GP": 1.0,
-        "OPTUNA_GRID": 1.0,
-        "OPTUNA_QMC": 1.0,
-        "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 1.0,
+        "OPTUNA_GP": 0.8105,
+        "OPTUNA_GRID": 0.8105,
+        "OPTUNA_QMC": 0.8105,
+        "OPTUNA_RANDOM": 0.8105,
+        "OPTUNA_TPE": 0.8105,
         "SAASBO": 0.0
       },
       "neural_network_training": {
-        "BOTORCH_MODULAR": 0.428,
-        "BO_MIXED": 0.428,
+        "BOTORCH_MODULAR": 0.3469,
+        "BO_MIXED": 0.3469,
         "OPTUNA_BruteForce": 1.0,
         "OPTUNA_CMAES": 1.0,
-        "OPTUNA_GP": 1.0,
-        "OPTUNA_GRID": 1.0,
-        "OPTUNA_QMC": 1.0,
-        "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 1.0,
+        "OPTUNA_GP": 0.8105,
+        "OPTUNA_GRID": 0.8105,
+        "OPTUNA_QMC": 0.8105,
+        "OPTUNA_RANDOM": 0.8105,
+        "OPTUNA_TPE": 0.8105,
         "SAASBO": 0.0
       }
     },
     "combined": {
       "expensive_hpc": {
-        "BOTORCH_MODULAR": 0.714,
-        "BO_MIXED": 0.714,
-        "OPTUNA_BruteForce": 0.5,
-        "OPTUNA_CMAES": 0.5,
-        "OPTUNA_GP": 0.5,
-        "OPTUNA_GRID": 0.5,
-        "OPTUNA_QMC": 0.5,
-        "OPTUNA_RANDOM": 0.5,
-        "OPTUNA_TPE": 0.5,
+        "BOTORCH_MODULAR": 0.6734,
+        "BO_MIXED": 0.6734,
+        "OPTUNA_BruteForce": 0.6626,
+        "OPTUNA_CMAES": 0.6626,
+        "OPTUNA_GP": 0.4052,
+        "OPTUNA_GRID": 0.4052,
+        "OPTUNA_QMC": 0.4052,
+        "OPTUNA_RANDOM": 0.4052,
+        "OPTUNA_TPE": 0.4052,
         "SAASBO": 0.1254
       },
       "neural_network_training": {
-        "BOTORCH_MODULAR": 0.714,
-        "BO_MIXED": 0.714,
-        "OPTUNA_BruteForce": 0.5,
-        "OPTUNA_CMAES": 0.5,
-        "OPTUNA_GP": 0.5,
-        "OPTUNA_GRID": 0.5,
-        "OPTUNA_QMC": 0.5,
-        "OPTUNA_RANDOM": 0.5,
-        "OPTUNA_TPE": 0.5,
+        "BOTORCH_MODULAR": 0.6734,
+        "BO_MIXED": 0.6734,
+        "OPTUNA_BruteForce": 0.6626,
+        "OPTUNA_CMAES": 0.6626,
+        "OPTUNA_GP": 0.4052,
+        "OPTUNA_GRID": 0.4052,
+        "OPTUNA_QMC": 0.4052,
+        "OPTUNA_RANDOM": 0.4052,
+        "OPTUNA_TPE": 0.4052,
         "SAASBO": 0.1254
       }
     },
@@ -263,8 +263,8 @@
       "expensive_hpc": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_BruteForce": 0.3253,
+        "OPTUNA_CMAES": 0.3253,
         "OPTUNA_GP": 0.0,
         "OPTUNA_GRID": 0.0,
         "OPTUNA_QMC": 0.0,
@@ -275,8 +275,8 @@
       "neural_network_training": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_BruteForce": 0.3253,
+        "OPTUNA_CMAES": 0.3253,
         "OPTUNA_GP": 0.0,
         "OPTUNA_GRID": 0.0,
         "OPTUNA_QMC": 0.0,
@@ -313,7 +313,7 @@
           "neural_network_training",
           "expensive_hpc"
         ],
-        "average_runtime_seconds": 358.3030120892958,
+        "average_runtime_seconds": 345.720827092727,
         "case_id": "yolo_detection",
         "description": "YOLO object detection",
         "difficulty": "costly",
@@ -961,6 +961,9 @@
               ],
               [
                 1.29666746776
+              ],
+              [
+                1.3173788751125
               ]
             ],
             "best_parameters": [
@@ -982,6 +985,16 @@
                   "learning_rate": 0.00048215709031990546,
                   "mosaic": 0.442281037569046,
                   "weight_decay": 0.006753646731376648
+                }
+              ],
+              [
+                {
+                  "batch_size": 5.0,
+                  "epochs": 28.0,
+                  "imgsz": 81.0,
+                  "learning_rate": 0.001527253345454194,
+                  "mosaic": 0.5066255927085876,
+                  "weight_decay": 0.0012231257557868958
                 }
               ]
             ],
@@ -1083,6 +1096,55 @@
                     1.54021809354
                   ]
                 }
+              ],
+              [
+                {
+                  "auc": 1.3173788751125,
+                  "best_so_far": [
+                    1.4781621379,
+                    1.4781621379,
+                    1.37537431925,
+                    1.24146648117,
+                    1.24146648117,
+                    1.24146648117,
+                    1.24146648117,
+                    1.24146648117
+                  ],
+                  "final_best": 1.24146648117,
+                  "improvement": 0.23669565673000004,
+                  "mode": "min",
+                  "shape": {
+                    "abs_max": 2.01902899937,
+                    "abs_median": 1.45565892232,
+                    "count": 8,
+                    "max": 2.01902899937,
+                    "mean": 1.55061109623625,
+                    "median": 1.45565892232,
+                    "min": 1.24146648117,
+                    "near_zero_fraction": 0.0,
+                    "negative_fraction": 0.0,
+                    "positive_fraction": 1.0,
+                    "span": 0.7775625182000001,
+                    "std": 0.24962898472653933,
+                    "unique_ratio": 1.0
+                  },
+                  "stages": {
+                    "0-10": 1.4781621379,
+                    "10-30": 1.37537431925,
+                    "30-60": 1.24146648117,
+                    "60-100": 1.24146648117
+                  },
+                  "values": [
+                    1.4781621379,
+                    2.01902899937,
+                    1.37537431925,
+                    1.24146648117,
+                    1.35999289454,
+                    1.84591821508,
+                    1.65179001584,
+                    1.43315570674
+                  ]
+                }
               ]
             ],
             "final": [
@@ -1091,6 +1153,9 @@
               ],
               [
                 1.29666746776
+              ],
+              [
+                1.24146648117
               ]
             ],
             "result_modes": [
@@ -1128,11 +1193,28 @@
                 "runtime_seconds": 179.0430121421814,
                 "seed": 5,
                 "success": true
+              },
+              {
+                "best_parameters": [
+                  {
+                    "batch_size": 5.0,
+                    "epochs": 28.0,
+                    "imgsz": 81.0,
+                    "learning_rate": 0.001527253345454194,
+                    "mosaic": 0.5066255927085876,
+                    "weight_decay": 0.0012231257557868958
+                  }
+                ],
+                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes__20261206T154857540420Z_1374950/auto_training_runs/runs/all_classes_auto_training_20261206_154857_1374961_yolo_detection_OPTUNA_BruteForce_s3/0",
+                "runtime_seconds": 194.34917330741882,
+                "seed": 3,
+                "success": true
               }
             ],
             "seeds": [
               1,
-              5
+              5,
+              3
             ],
             "stages": {
               "0-10": [
@@ -1141,6 +1223,9 @@
                 ],
                 [
                   1.29666746776
+                ],
+                [
+                  1.4781621379
                 ]
               ],
               "10-30": [
@@ -1149,6 +1234,9 @@
                 ],
                 [
                   1.29666746776
+                ],
+                [
+                  1.37537431925
                 ]
               ],
               "30-60": [
@@ -1157,6 +1245,9 @@
                 ],
                 [
                   1.29666746776
+                ],
+                [
+                  1.24146648117
                 ]
               ],
               "60-100": [
@@ -1165,6 +1256,9 @@
                 ],
                 [
                   1.29666746776
+                ],
+                [
+                  1.24146648117
                 ]
               ]
             }
@@ -1176,6 +1270,9 @@
               ],
               [
                 1.29666746776
+              ],
+              [
+                1.3173788751125
               ]
             ],
             "best_parameters": [
@@ -1197,6 +1294,16 @@
                   "learning_rate": 0.00048215709031990546,
                   "mosaic": 0.442281037569046,
                   "weight_decay": 0.006753646731376648
+                }
+              ],
+              [
+                {
+                  "batch_size": 5.0,
+                  "epochs": 28.0,
+                  "imgsz": 81.0,
+                  "learning_rate": 0.001527253345454194,
+                  "mosaic": 0.5066255927085876,
+                  "weight_decay": 0.0012231257557868958
                 }
               ]
             ],
@@ -1298,6 +1405,55 @@
                     1.54021809354
                   ]
                 }
+              ],
+              [
+                {
+                  "auc": 1.3173788751125,
+                  "best_so_far": [
+                    1.4781621379,
+                    1.4781621379,
+                    1.37537431925,
+                    1.24146648117,
+                    1.24146648117,
+                    1.24146648117,
+                    1.24146648117,
+                    1.24146648117
+                  ],
+                  "final_best": 1.24146648117,
+                  "improvement": 0.23669565673000004,
+                  "mode": "min",
+                  "shape": {
+                    "abs_max": 2.01902899937,
+                    "abs_median": 1.45565892232,
+                    "count": 8,
+                    "max": 2.01902899937,
+                    "mean": 1.55061109623625,
+                    "median": 1.45565892232,
+                    "min": 1.24146648117,
+                    "near_zero_fraction": 0.0,
+                    "negative_fraction": 0.0,
+                    "positive_fraction": 1.0,
+                    "span": 0.7775625182000001,
+                    "std": 0.24962898472653933,
+                    "unique_ratio": 1.0
+                  },
+                  "stages": {
+                    "0-10": 1.4781621379,
+                    "10-30": 1.37537431925,
+                    "30-60": 1.24146648117,
+                    "60-100": 1.24146648117
+                  },
+                  "values": [
+                    1.4781621379,
+                    2.01902899937,
+                    1.37537431925,
+                    1.24146648117,
+                    1.35999289454,
+                    1.84591821508,
+                    1.65179001584,
+                    1.43315570674
+                  ]
+                }
               ]
             ],
             "final": [
@@ -1306,6 +1462,9 @@
               ],
               [
                 1.29666746776
+              ],
+              [
+                1.24146648117
               ]
             ],
             "result_modes": [
@@ -1343,11 +1502,28 @@
                 "runtime_seconds": 196.26501607894897,
                 "seed": 5,
                 "success": true
+              },
+              {
+                "best_parameters": [
+                  {
+                    "batch_size": 5.0,
+                    "epochs": 28.0,
+                    "imgsz": 81.0,
+                    "learning_rate": 0.001527253345454194,
+                    "mosaic": 0.5066255927085876,
+                    "weight_decay": 0.0012231257557868958
+                  }
+                ],
+                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes__20261206T154857540420Z_1374950/auto_training_runs/runs/all_classes_auto_training_20261206_154857_1374961_yolo_detection_OPTUNA_CMAES_s3/0",
+                "runtime_seconds": 220.28441095352173,
+                "seed": 3,
+                "success": true
               }
             ],
             "seeds": [
               1,
-              5
+              5,
+              3
             ],
             "stages": {
               "0-10": [
@@ -1356,6 +1532,9 @@
                 ],
                 [
                   1.29666746776
+                ],
+                [
+                  1.4781621379
                 ]
               ],
               "10-30": [
@@ -1364,6 +1543,9 @@
                 ],
                 [
                   1.29666746776
+                ],
+                [
+                  1.37537431925
                 ]
               ],
               "30-60": [
@@ -1372,6 +1554,9 @@
                 ],
                 [
                   1.29666746776
+                ],
+                [
+                  1.24146648117
                 ]
               ],
               "60-100": [
@@ -1380,6 +1565,9 @@
                 ],
                 [
                   1.29666746776
+                ],
+                [
+                  1.24146648117
                 ]
               ]
             }
@@ -2749,16 +2937,16 @@
   ],
   "stage_best_model_by_group": {
     "0-10": {
-      "expensive_hpc": "OPTUNA_BruteForce",
-      "neural_network_training": "OPTUNA_BruteForce"
+      "expensive_hpc": "OPTUNA_GP",
+      "neural_network_training": "OPTUNA_GP"
     },
     "10-30": {
-      "expensive_hpc": "OPTUNA_BruteForce",
-      "neural_network_training": "OPTUNA_BruteForce"
+      "expensive_hpc": "OPTUNA_GP",
+      "neural_network_training": "OPTUNA_GP"
     },
     "30-60": {
-      "expensive_hpc": "BOTORCH_MODULAR",
-      "neural_network_training": "BOTORCH_MODULAR"
+      "expensive_hpc": "OPTUNA_BruteForce",
+      "neural_network_training": "OPTUNA_BruteForce"
     },
     "60-100": {
       "expensive_hpc": "BOTORCH_MODULAR",
@@ -2770,8 +2958,8 @@
       "expensive_hpc": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 1.0,
-        "OPTUNA_CMAES": 1.0,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
         "OPTUNA_GP": 1.0,
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
@@ -2782,8 +2970,8 @@
       "neural_network_training": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 1.0,
-        "OPTUNA_CMAES": 1.0,
+        "OPTUNA_BruteForce": 0.0,
+        "OPTUNA_CMAES": 0.0,
         "OPTUNA_GP": 1.0,
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
@@ -2796,8 +2984,8 @@
       "expensive_hpc": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 1.0,
-        "OPTUNA_CMAES": 1.0,
+        "OPTUNA_BruteForce": 0.7519,
+        "OPTUNA_CMAES": 0.7519,
         "OPTUNA_GP": 1.0,
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
@@ -2808,8 +2996,8 @@
       "neural_network_training": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 1.0,
-        "OPTUNA_CMAES": 1.0,
+        "OPTUNA_BruteForce": 0.7519,
+        "OPTUNA_CMAES": 0.7519,
         "OPTUNA_GP": 1.0,
         "OPTUNA_GRID": 1.0,
         "OPTUNA_QMC": 1.0,
@@ -2820,27 +3008,27 @@
     },
     "30-60": {
       "expensive_hpc": {
-        "BOTORCH_MODULAR": 1.0,
-        "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.585,
-        "OPTUNA_CMAES": 0.585,
-        "OPTUNA_GP": 0.585,
-        "OPTUNA_GRID": 0.585,
-        "OPTUNA_QMC": 0.585,
-        "OPTUNA_RANDOM": 0.585,
-        "OPTUNA_TPE": 0.585,
+        "BOTORCH_MODULAR": 0.6351,
+        "BO_MIXED": 0.6351,
+        "OPTUNA_BruteForce": 1.0,
+        "OPTUNA_CMAES": 1.0,
+        "OPTUNA_GP": 0.3715,
+        "OPTUNA_GRID": 0.3715,
+        "OPTUNA_QMC": 0.3715,
+        "OPTUNA_RANDOM": 0.3715,
+        "OPTUNA_TPE": 0.3715,
         "SAASBO": 0.0
       },
       "neural_network_training": {
-        "BOTORCH_MODULAR": 1.0,
-        "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.585,
-        "OPTUNA_CMAES": 0.585,
-        "OPTUNA_GP": 0.585,
-        "OPTUNA_GRID": 0.585,
-        "OPTUNA_QMC": 0.585,
-        "OPTUNA_RANDOM": 0.585,
-        "OPTUNA_TPE": 0.585,
+        "BOTORCH_MODULAR": 0.6351,
+        "BO_MIXED": 0.6351,
+        "OPTUNA_BruteForce": 1.0,
+        "OPTUNA_CMAES": 1.0,
+        "OPTUNA_GP": 0.3715,
+        "OPTUNA_GRID": 0.3715,
+        "OPTUNA_QMC": 0.3715,
+        "OPTUNA_RANDOM": 0.3715,
+        "OPTUNA_TPE": 0.3715,
         "SAASBO": 0.0
       }
     },
@@ -2848,8 +3036,8 @@
       "expensive_hpc": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_BruteForce": 0.3253,
+        "OPTUNA_CMAES": 0.3253,
         "OPTUNA_GP": 0.0,
         "OPTUNA_GRID": 0.0,
         "OPTUNA_QMC": 0.0,
@@ -2860,8 +3048,8 @@
       "neural_network_training": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
+        "OPTUNA_BruteForce": 0.3253,
+        "OPTUNA_CMAES": 0.3253,
         "OPTUNA_GP": 0.0,
         "OPTUNA_GRID": 0.0,
         "OPTUNA_QMC": 0.0,

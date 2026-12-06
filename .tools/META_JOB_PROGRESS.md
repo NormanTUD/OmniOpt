@@ -138,6 +138,12 @@ next to it and uses the same measurement-first style.
 - [x] Added selection-plausibility tests for representative problem classes,
       multi-objective viability, hysteresis boundaries, safety fallback, and
       250 randomized ranking scenarios.
+- [x] Added pipeline-plausibility tests for cheap-local, sparse, expensive,
+      multi-objective and discrete toy problems. The expected optimizer is
+      computed by an independent implementation from the defaults JSON, and the
+      emitted explanation is checked for groups, evidence, choice reasons,
+      model switches and runners-up.
+- [x] Registered the new AUTO test scripts in the normal smoke-test list.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary

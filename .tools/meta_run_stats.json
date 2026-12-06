@@ -2007,20 +2007,20 @@
       "best_by_case": {
         "loss": {
           "case_id": "tabular",
-          "improvement": 0.06424450131465,
-          "mean": 0.0298802437,
-          "relative_improvement_pct": 68.25463517022085,
+          "improvement": 0.04282966753076667,
+          "mean": 0.029880243712333332,
+          "relative_improvement_pct": 58.904854645701555,
           "setting_id": "SAASBO"
         }
       },
       "counts": {
         "cases": 8,
-        "individual_runs": 64,
+        "individual_runs": 66,
         "seeds": 3,
         "settings": 14,
-        "successful_runs": 59
+        "successful_runs": 60
       },
-      "generated_at": "2026-12-06T17:59:08Z",
+      "generated_at": "2026-12-06T18:06:32Z",
       "groups": [
         {
           "case_id": "math",
@@ -2546,33 +2546,33 @@
           "case_id": "tabular",
           "results": {
             "loss": {
-              "baseline_mean": 0.09412474501465,
+              "baseline_mean": 0.0727099112431,
               "best": 0.0298802437,
-              "ci95": 0.0,
-              "count": 2,
-              "improvement": 0.06424450131465,
-              "improvement_ci95": 0.12472061215528597,
-              "max": 0.0298802437,
-              "mean": 0.0298802437,
+              "ci95": 2.417333352007963e-11,
+              "count": 3,
+              "improvement": 0.04282966753076667,
+              "improvement_ci95": 0.0833475613998762,
+              "max": 0.029880243737,
+              "mean": 0.029880243712333332,
               "median": 0.0298802437,
               "min": 0.0298802437,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": 68.25463517022085,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 3,
+              "relative_improvement_pct": 58.904854645701555,
+              "std": 2.136196012504374e-11,
+              "stderr": 1.2333333428612056e-11
             }
           },
           "setting_id": "SAASBO",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "tabular",
           "results": {
             "loss": {
-              "baseline_mean": 0.09412474501465,
+              "baseline_mean": 0.0727099112431,
               "best": null,
               "ci95": null,
               "count": 0,
@@ -2592,7 +2592,7 @@
           "setting_id": "TPE",
           "success_count": 0,
           "success_rate": 0.0,
-          "total": 2
+          "total": 3
         }
       ],
       "meta_run_id": "all_classes_auto_training_20261206_143054_1299927",
@@ -2613,12 +2613,12 @@
       },
       "counts": {
         "cases": 1,
-        "individual_runs": 24,
+        "individual_runs": 26,
         "seeds": 3,
         "settings": 14,
-        "successful_runs": 22
+        "successful_runs": 24
       },
-      "generated_at": "2026-12-06T18:01:36Z",
+      "generated_at": "2026-12-06T18:08:31Z",
       "groups": [
         {
           "case_id": "yolo_detection",
@@ -2676,53 +2676,53 @@
           "case_id": "yolo_detection",
           "results": {
             "loss": {
-              "baseline_mean": 1.2238099174500001,
-              "best": 1.27549584209,
-              "ci95": 0.02074819315660008,
-              "count": 2,
-              "improvement": -0.06227173747500003,
-              "improvement_ci95": 0.02967595960139987,
+              "baseline_mean": 1.24036566852,
+              "best": 1.24146648117,
+              "ci95": 0.03151405347855429,
+              "count": 3,
+              "improvement": -0.030844261819999996,
+              "improvement_ci95": 0.06393629328270051,
               "max": 1.29666746776,
-              "mean": 1.286081654925,
-              "median": 1.286081654925,
-              "min": 1.27549584209,
+              "mean": 1.27120993034,
+              "median": 1.27549584209,
+              "min": 1.24146648117,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -5.088350452720056,
-              "std": 0.014970600080000241,
-              "stderr": 0.010585812835000041
+              "paired_count": 3,
+              "relative_improvement_pct": -2.486707154415461,
+              "std": 0.027848949886376907,
+              "stderr": 0.016078598713548106
             }
           },
           "setting_id": "OPTUNA_BruteForce",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "yolo_detection",
           "results": {
             "loss": {
-              "baseline_mean": 1.2238099174500001,
-              "best": 1.27549584209,
-              "ci95": 0.02074819315660008,
-              "count": 2,
-              "improvement": -0.06227173747500003,
-              "improvement_ci95": 0.02967595960139987,
+              "baseline_mean": 1.24036566852,
+              "best": 1.24146648117,
+              "ci95": 0.03151405347855429,
+              "count": 3,
+              "improvement": -0.030844261819999996,
+              "improvement_ci95": 0.06393629328270051,
               "max": 1.29666746776,
-              "mean": 1.286081654925,
-              "median": 1.286081654925,
-              "min": 1.27549584209,
+              "mean": 1.27120993034,
+              "median": 1.27549584209,
+              "min": 1.24146648117,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -5.088350452720056,
-              "std": 0.014970600080000241,
-              "stderr": 0.010585812835000041
+              "paired_count": 3,
+              "relative_improvement_pct": -2.486707154415461,
+              "std": 0.027848949886376907,
+              "stderr": 0.016078598713548106
             }
           },
           "setting_id": "OPTUNA_CMAES",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "yolo_detection",

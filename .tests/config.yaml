@@ -837,6 +837,13 @@ tests:
     wanted_exit_code: 0
     tags: [suite:auto_optimizer, quick:no]
 
+  - id: auto_optimizer_pipeline_plausibility
+    class: auto_optimizer_meta
+    name: "AUTO small-problem detection with independent selection and explanations"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_pipeline_plausibility"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
   - id: auto_optimizer_runtime
     class: auto_optimizer_runtime
     name: "AUTO end to end decision log"
@@ -1017,6 +1024,10 @@ smoke_tests:
   - test_optuna_integration
   - test_lmod_modules_and_venv
   - state_files
+  - test_auto_optimizer_metrics
+  - test_auto_optimizer_stage_fallback
+  - test_auto_optimizer_selection_plausibility
+  - test_auto_optimizer_pipeline_plausibility
   - php_unit_tests
   - php_gui_localhost
   - js_gui_unit_tests

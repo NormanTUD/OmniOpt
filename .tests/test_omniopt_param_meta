@@ -6,6 +6,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,10 @@ parser.add_argument("--experiment_name", required=True)
 parser.add_argument("--run_dir", required=True)
 parser.add_argument("--seed", default="1")
 args, _unknown = parser.parse_known_args()
+cwd_file = os.environ.get("FAKE_CWD_FILE")
+if cwd_file:
+    with open(cwd_file, "w", encoding="utf-8") as stream:
+        stream.write(os.getcwd())
 run_folder = os.path.join(os.path.abspath(args.run_dir), args.experiment_name, "0")
 os.makedirs(run_folder, exist_ok=True)
 with open(os.path.join(run_folder, "results.csv"), "w", encoding="utf-8", newline="") as stream:
@@ -172,6 +177,35 @@ def test_worker_end_to_end() -> None:
         _check(payload["parameters"]["max_eval"] == "3", "the outer parameter was not stored")
 
 
+def test_outer_run_uses_base_dir() -> None:
+    with tempfile.TemporaryDirectory(prefix="param_meta_cwd_") as tmp:
+        fake = Path(tmp) / "fake_omniopt"
+        fake.write_text(FAKE_OMNIOPT, encoding="utf-8")
+        fake.chmod(0o755)
+        cwd_file = Path(tmp) / "cwd.txt"
+        config = _config(tmp)
+        config["outer"]["seeds"] = [1]
+        path = Path(tmp) / "meta_job.json"
+        runner._write_json(path, config)
+        old_omniopt = runner.OMNIOPT
+        old_base = runner.BASE_DIR
+        old_cwd_file = os.environ.get("FAKE_CWD_FILE")
+        runner.OMNIOPT = fake
+        runner.BASE_DIR = Path(tmp)
+        os.environ["FAKE_CWD_FILE"] = str(cwd_file)
+        try:
+            code = runner._run_outer(path, False)
+        finally:
+            runner.OMNIOPT = old_omniopt
+            runner.BASE_DIR = old_base
+            if old_cwd_file is None:
+                os.environ.pop("FAKE_CWD_FILE", None)
+            else:
+                os.environ["FAKE_CWD_FILE"] = old_cwd_file
+        _check(code == 0, "outer run failed")
+        _check(cwd_file.read_text(encoding="utf-8") == str(Path(tmp).resolve()), "outer run did not use BASE_DIR")
+
+
 def test_live_share_and_inner_isolation() -> None:
     with tempfile.TemporaryDirectory(prefix="param_meta_live_") as tmp:
         config = _config(tmp)
@@ -265,6 +299,7 @@ def main() -> int:
         test_outer_and_inner_commands,
         test_flag_parameters,
         test_worker_end_to_end,
+        test_outer_run_uses_base_dir,
         test_live_share_and_inner_isolation,
         test_worker_writes_meta_share_files,
         test_gui_hooks,

@@ -4255,7 +4255,7 @@ function meta_job_bootstrap_code(runnerB64, configB64) {
 		"base = pathlib.Path(os.environ.get(\"OMNIAX_ORIGINAL_CWD\") or os.getcwd()).resolve()",
 		"root = pathlib.Path(os.environ.get(\"HOME\") or pathlib.Path.home()) / \".omniopt_meta_jobs\"",
 		"root.mkdir(parents=True, exist_ok=True)",
-		"runner = root / \"omniopt_param_meta\"",
+		"runner = root / (\"omniopt_param_meta_\" + str(os.getpid()))",
 		"config = root / (\"meta_job_\" + str(os.getpid()) + \".json\")",
 		"runner.write_bytes(base64.b64decode(\"" + runnerB64 + "\"))",
 		"config.write_bytes(base64.b64decode(\"" + configB64 + "\"))",
@@ -4305,6 +4305,7 @@ function toggle_meta_job() {
 		$("#meta_job_seeds").val(meta_job_random_seeds(5).join(","));
 	}
 	$outer.toggle(opening);
+	meta_job_render_parameter_table();
 	$("#meta_job_inner_frame").toggleClass("meta_job_active", opening);
 	$("#meta_job_toggle_button").text(opening ? "Hide meta-job layer" : "Wrap as meta-job");
 	$("#meta_job_state").text(opening ? "Outer meta-job active around the inner job" : "Normal single job");
@@ -4345,7 +4346,6 @@ function run_when_document_ready () {
 	meta_job_initialize_controls();
 
 	update_partition_options();
-	meta_job_render_parameter_table();
 
 	setup_formula_editor();
 

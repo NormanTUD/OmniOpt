@@ -701,7 +701,7 @@ def _run_outer(config_path: Path, dry_run: bool) -> int:
     for command, seed_dir, experiment in commands:
         started = time.time()
         print(f"[param-meta] starting {experiment}", flush=True)
-        proc = subprocess.run(command, cwd=str(REPO_ROOT), check=False)
+        proc = subprocess.run(command, cwd=str(BASE_DIR), check=False)
         run_folder = _latest_run_folder(seed_dir, experiment)
         score, completed = _read_best_score(os.path.join(run_folder, "results.csv")) if run_folder else (None, 0)
         row = {

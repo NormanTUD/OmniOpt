@@ -17,11 +17,14 @@
 				continue;
 			}
 			$catalog_group = $catalog["problem_groups"][$case_id];
-			if ((!isset($case_to_enrich["formula"]) || trim((string)$case_to_enrich["formula"]) === "") && isset($catalog_group["formula"])) {
+			if (isset($catalog_group["formula"]) && trim((string)$catalog_group["formula"]) !== "") {
 				$case_to_enrich["formula"] = $catalog_group["formula"];
 			}
-			if ((!isset($case_to_enrich["examples"]) || !is_array($case_to_enrich["examples"]) || !count($case_to_enrich["examples"])) && isset($catalog_group["examples"]) && is_array($catalog_group["examples"])) {
+			if (isset($catalog_group["examples"]) && is_array($catalog_group["examples"]) && count($catalog_group["examples"])) {
 				$case_to_enrich["examples"] = $catalog_group["examples"];
+			}
+			if (isset($catalog_group["formula_symbols"]) && is_array($catalog_group["formula_symbols"]) && count($catalog_group["formula_symbols"])) {
+				$case_to_enrich["formula_symbols"] = $catalog_group["formula_symbols"];
 			}
 			if ((!isset($case_to_enrich["description"]) || trim((string)$case_to_enrich["description"]) === "") && isset($catalog_group["title"])) {
 				$case_to_enrich["description"] = $catalog_group["title"];
@@ -220,6 +223,33 @@
 		return "ao_l_plot_" . trim((string)$safe, "_");
 	}
 
+	function ao_l_curve_mean_median(array $curves): array {
+		$max_length = 0;
+		foreach ($curves as $curve) {
+			if (isset($curve["values"]) && is_array($curve["values"])) {
+				$max_length = max($max_length, count($curve["values"]));
+			}
+		}
+		$mean = array();
+		$median = array();
+		for ($index = 0; $index < $max_length; $index++) {
+			$values = array();
+			foreach ($curves as $curve) {
+				if (isset($curve["values"][$index]) && is_numeric($curve["values"][$index]) && is_finite((float)$curve["values"][$index])) {
+					$values[] = (float)$curve["values"][$index];
+				}
+			}
+			if (!count($values)) {
+				continue;
+			}
+			$mean[] = array_sum($values) / count($values);
+			sort($values, SORT_NUMERIC);
+			$middle = (int)floor(count($values) / 2);
+			$median[] = count($values) % 2 === 0 ? ($values[$middle - 1] + $values[$middle]) / 2.0 : $values[$middle];
+		}
+		return array("mean" => $mean, "median" => $median);
+	}
+
 	function ao_l_plot_payload(array $case, array $models): array {
 		$palette = array("#0ea5e9", "#8b5cf6", "#f97316", "#10b981", "#ef4444", "#64748b", "#eab308", "#ec4899");
 		$traces = array();
@@ -232,6 +262,7 @@
 				$model_index += 1;
 				continue;
 			}
+			$color = $palette[$model_index % count($palette)];
 			foreach ($curves as $run_index => $curve) {
 				$values = $curve["values"];
 				if (isset($curve["mode"]) && trim((string)$curve["mode"]) !== "") {
@@ -244,14 +275,47 @@
 				$traces[] = array(
 					"type" => "scatter",
 					"mode" => "lines",
-					"name" => $model,
+					"name" => $model . " · run " . ($run_index + 1),
 					"x" => $x,
 					"y" => $values,
 					"legendgroup" => $model,
-					"showlegend" => $run_index === 0,
-					"opacity" => $run_index === 0 ? 1.0 : 0.28,
-					"line" => array("color" => $palette[$model_index % count($palette)], "width" => 2.6),
-					"hovertemplate" => "%{y:.6g}<extra>" . ao_l_escape($model) . "</extra>",
+					"showlegend" => false,
+					"opacity" => 0.18,
+					"line" => array("color" => $color, "width" => 1.2),
+					"hovertemplate" => "%{y:.6g}<extra>" . ao_l_escape($model) . " run " . ($run_index + 1) . "</extra>",
+					"meta" => array("kind" => "run", "model" => $model),
+				);
+			}
+			$stats = ao_l_curve_mean_median($curves);
+			$x = array();
+			for ($index = 0; $index < count($stats["mean"]); $index++) {
+				$x[] = $index + 1;
+			}
+			if (count($stats["mean"])) {
+				$traces[] = array(
+					"type" => "scatter",
+					"mode" => "lines",
+					"name" => $model . " · mean",
+					"x" => $x,
+					"y" => $stats["mean"],
+					"legendgroup" => $model,
+					"showlegend" => true,
+					"line" => array("color" => $color, "width" => 3.0),
+					"hovertemplate" => "%{y:.6g}<extra>" . ao_l_escape($model) . " mean</extra>",
+					"meta" => array("kind" => "mean", "model" => $model),
+				);
+				$traces[] = array(
+					"type" => "scatter",
+					"mode" => "lines",
+					"name" => $model . " · median",
+					"x" => $x,
+					"y" => $stats["median"],
+					"legendgroup" => $model . "|median",
+					"showlegend" => true,
+					"visible" => "legendonly",
+					"line" => array("color" => $color, "width" => 2.0, "dash" => "dash"),
+					"hovertemplate" => "%{y:.6g}<extra>" . ao_l_escape($model) . " median</extra>",
+					"meta" => array("kind" => "median", "model" => $model),
 				);
 			}
 			$model_index += 1;
@@ -597,12 +661,12 @@
 	}
 ?>
 <style>
-	.ao_l_page { max-width: 1500px; }
+	.ao_l_page { max-width: 1900px; }
 	.ao_l_hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 22px 0 30px; }
 	.ao_l_stat { padding: 16px 18px; border-radius: 16px; background: linear-gradient(145deg, #0f172a, #1e293b); color: #e2e8f0; box-shadow: 0 10px 28px rgba(15, 23, 42, .18); }
 	.ao_l_stat span { display: block; color: #93c5fd; font-size: 11px; letter-spacing: .11em; text-transform: uppercase; }
 	.ao_l_stat strong { display: block; margin-top: 6px; font-size: 24px; color: #fff; }
-	.ao_l_grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 22px; }
+	.ao_l_grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(780px, 1fr)); gap: 22px; }
 	.ao_l_card { position: relative; overflow: hidden; padding: 22px; border-radius: 20px; background: linear-gradient(180deg, #ffffff, #f8fafc); border: 1px solid #e2e8f0; box-shadow: 0 12px 34px rgba(15, 23, 42, .09); }
 	.ao_l_card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, #38bdf8, #818cf8, #f472b6); }
 	.ao_l_card h3 { margin: 4px 0 2px; font-size: 22px; color: #0f172a; }
@@ -618,7 +682,7 @@
 	.ao_l_bar_row code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.ao_l_bar { height: 9px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
 	.ao_l_bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0ea5e9, #6366f1); }
-	.ao_l_formula { padding: 12px 14px; border-radius: 14px; background: #f8fafc; border: 1px dashed #cbd5e1; overflow-x: auto; }
+	.ao_l_formula { margin: 8px 0 12px; overflow-x: auto; }
 	.ao_l_formula h4 { margin: 0 0 7px; color: #475569; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
 	.ao_l_formula .ao_l_math { color: #0f172a; font-size: 15px; overflow-x: auto; }
 	.ao_l_plot_section { margin-top: 18px; padding-top: 14px; border-top: 1px solid #e2e8f0; }
@@ -626,12 +690,15 @@
 	.ao_l_plot_head h4 { margin: 0; color: #0f172a; font-size: 15px; }
 	.ao_l_plot_head span { display: block; margin-top: 2px; color: #64748b; font-size: 11px; }
 	.ao_l_plot_badge { flex: none; padding: 3px 8px; border-radius: 999px; background: #ecfeff; color: #155e75; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+	.ao_l_plot_controls { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 8px; }
+	.ao_l_plot_controls label { display: inline-flex; align-items: center; gap: 5px; color: #334155; font-size: 11px; cursor: pointer; }
+	.ao_l_plot_controls input { accent-color: #0ea5e9; }
 	.ao_l_plot { width: 100%; min-height: 330px; }
 	.ao_l_plot .plot-container { border-radius: 12px; }
 	.ao_l_examples { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-	.ao_l_example { margin: 0; width: 228px; padding: 9px; border-radius: 12px; background: #ffffff !important; border: 1px solid #cbd5e1; color: #0f172a !important; }
-	.ao_l_example img { display: block; width: 100%; height: 132px; object-fit: contain; border-radius: 9px; background: #ffffff !important; border: 1px solid #e2e8f0; box-sizing: border-box; }
-	.ao_l_example pre { margin: 0; max-height: 132px; overflow: auto; white-space: pre-wrap; font-size: 10px; line-height: 1.45; color: #0f172a !important; background: #f8fafc !important; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px; box-sizing: border-box; }
+	.ao_l_example { margin: 0; width: 250px; padding: 9px; border-radius: 12px; background: #ffffff !important; border: 1px solid #cbd5e1; color: #0f172a !important; }
+	.ao_l_example img { display: block; width: 100%; height: auto; max-height: 180px; object-fit: contain; border-radius: 9px; background: #ffffff !important; border: 1px solid #e2e8f0; box-sizing: border-box; }
+	.ao_l_example pre { margin: 0; max-height: 180px; overflow: auto; white-space: pre-wrap; font-size: 10px; line-height: 1.45; color: #0f172a !important; background: #f8fafc !important; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px; box-sizing: border-box; }
 	.ao_l_example figcaption { margin-top: 7px; font-size: 10px; color: #475569 !important; }
 	.ao_l_example figcaption strong { display: block; color: #0f172a !important; font-size: 11px; }
 	.ao_l_case_anatomy { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #cbd5e1; }
@@ -639,7 +706,10 @@
 	.ao_l_case_head h3 { margin: 0; color: #0f172a; font-size: 15px; }
 	.ao_l_case_head span { color: #64748b; font-size: 11px; }
 	.ao_l_case_formula { margin: 8px 0 12px; }
-	.ao_l_anatomy_pair { display: grid; grid-template-columns: minmax(300px, .95fr) minmax(0, 1.4fr); gap: 12px; align-items: start; }
+	.ao_l_formula_symbols { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 4px 0 6px; }
+	.ao_l_formula_symbols span { color: #334155; font-size: 11px; }
+	.ao_l_formula_symbols strong { color: #0f172a; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+	.ao_l_anatomy_pair { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, 1.45fr); gap: 14px; align-items: start; }
 	.ao_l_anatomy { margin-top: 0; padding: 12px; border-radius: 14px; background: #ffffff; border: 1px solid #e2e8f0; min-width: 0; }
 	.ao_l_anatomy h4 { margin: 0 0 9px; color: #475569; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
 	.ao_l_summary_wrap { overflow-x: auto; }
@@ -656,9 +726,9 @@
 	.ao_l_param_table th, .ao_l_param_table td { padding: 7px 8px; vertical-align: middle; }
 	.ao_l_param_table thead th { background: #0f172a !important; color: #f8fafc !important; border-bottom: 0; text-transform: none; letter-spacing: 0; vertical-align: top; min-width: 120px; }
 	.ao_l_param_table thead th:first-child { min-width: 142px; }
-	.ao_l_param_header code { display: block; color: #f8fafc; font-size: 11px; }
-	.ao_l_param_header_bounds { display: block; margin-top: 3px; color: #cbd5e1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; font-weight: 400; white-space: normal; }
-	.ao_l_param_header .ao_l_param_kind { color: #93c5fd; }
+	.ao_l_param_header code { display: block; color: #ffffff; font-size: 11px; font-weight: 700; }
+	.ao_l_param_header_bounds { display: block; margin-top: 3px; color: #e2e8f0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; font-weight: 500; white-space: normal; }
+	.ao_l_param_header .ao_l_param_kind { color: #bfdbfe; }
 	.ao_l_param_kind { display: block; margin-top: 2px; color: #64748b; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
 	.ao_l_model_cell { background: #f8fafc; border-right: 1px solid #e2e8f0; min-width: 142px; }
 	.ao_l_model_cell code { display: block; font-size: 11px; }
@@ -668,20 +738,11 @@
 	.ao_l_param_value { display: block; color: #0f172a; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 700; }
 	.ao_l_meter { position: relative; display: block; height: 7px; margin-top: 4px; border-radius: 999px; background: linear-gradient(90deg, #e2e8f0, #cbd5e1); }
 	.ao_l_meter i { position: absolute; top: -2px; width: 3px; height: 11px; border-radius: 2px; background: #0ea5e9; box-shadow: 0 0 0 1px #ffffff; transform: translateX(-50%); }
-	.ao_l_details { margin: 14px 0; border: 1px solid #e2e8f0; border-radius: 14px; background: #ffffff; }
-	.ao_l_details > summary { cursor: pointer; padding: 10px 13px; color: #0f172a; font-size: 12px; font-weight: 700; list-style: none; }
-	.ao_l_details > summary::-webkit-details-marker { display: none; }
-	.ao_l_details > summary::before { content: "▸"; display: inline-block; width: 16px; color: #64748b; }
-	.ao_l_details[open] > summary::before { content: "▾"; }
-	.ao_l_details > *:not(summary) { margin-left: 13px; margin-right: 13px; }
-	.ao_l_details > *:last-child { margin-bottom: 13px; }
-	.ao_l_details .ao_l_examples { margin-left: 0; margin-right: 0; }
-	.ao_l_more { margin-top: 26px; }
-	.ao_l_more > summary { font-size: 15px; }
 	.ao_l_table { width: 100%; border-collapse: collapse; margin-top: 10px; }
 	.ao_l_table th { text-align: left; background: #0f172a !important; color: #f8fafc !important; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; border-bottom: 0; padding: 8px; }
 	.ao_l_table td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; color: #1e293b; font-size: 12px; }
-	.ao_l_table code { color: #0f172a; }
+	.ao_l_table tbody code { color: #0f172a; }
+	.ao_l_param_table thead th code { color: #f8fafc; }
 	.ao_l_muted { color: #94a3b8; font-size: 12px; }
 	.ao_l_note { color: #475569; max-width: 920px; }
 	@media (max-width: 900px) {
@@ -759,13 +820,11 @@
 			<div class="ao_l_stat"><span>Score mode</span><strong style="font-size:17px"><?php echo ao_l_escape($score_mode); ?></strong></div>
 		</div>
 
-		<details class="ao_l_details">
-			<summary>How the selection score is calculated · <?php echo ao_l_escape($score_mode); ?></summary>
-			<div class="ao_l_formula">
-				<h4>Applied once to every measured problem class</h4>
-				<div class="ao_l_math"><?php echo ao_l_escape("\\[" . $score_formula . "\\]"); ?></div>
-			</div>
-		</details>
+		<h2>Selection score</h2>
+		<div class="ao_l_formula">
+			<h4>Applied once to every measured problem class · <?php echo ao_l_escape($score_mode); ?></h4>
+			<div class="ao_l_math"><?php echo ao_l_escape("\\[" . $score_formula . "\\]"); ?></div>
+		</div>
 
 		<h2>Problem classes</h2>
 		<div class="ao_l_grid">
@@ -862,6 +921,14 @@
 							<h3><?php echo ao_l_escape(isset($case_for_anatomy["case_id"]) ? $case_for_anatomy["case_id"] : "Case"); ?></h3>
 							<span><?php echo ao_l_escape(isset($case_for_anatomy["description"]) ? $case_for_anatomy["description"] : ""); ?></span>
 						</div>
+						<?php if (isset($case_for_anatomy["formula_symbols"]) && is_array($case_for_anatomy["formula_symbols"]) && count($case_for_anatomy["formula_symbols"])): ?>
+							<div class="ao_l_formula_symbols">
+								<?php foreach ($case_for_anatomy["formula_symbols"] as $formula_symbol): ?>
+									<?php if (!is_array($formula_symbol) || !isset($formula_symbol["symbol"], $formula_symbol["name"])) { continue; } ?>
+									<span><strong><?php echo ao_l_escape($formula_symbol["symbol"]); ?></strong> = <?php echo ao_l_escape($formula_symbol["name"]); ?></span>
+								<?php endforeach; ?>
+							</div>
+						<?php endif; ?>
 						<?php if (isset($case_for_anatomy["formula"]) && trim((string)$case_for_anatomy["formula"]) !== ""): ?>
 							<div class="ao_l_formula ao_l_case_formula">
 								<div class="ao_l_math"><?php echo ao_l_escape("\\[" . $case_for_anatomy["formula"] . "\\]"); ?></div>
@@ -900,9 +967,14 @@
 							<div class="ao_l_plot_head">
 								<div>
 									<h4>Best so far · <?php echo ao_l_escape($plot_case_id); ?></h4>
-									<span>Click a model in the legend to hide it. Hover for exact values.</span>
+									<span>Faint lines are individual runs; bold lines are the mean; dashed lines are the median. Click a model in the legend to hide it.</span>
 								</div>
 								<span class="ao_l_plot_badge">Plotly</span>
+							</div>
+							<div class="ao_l_plot_controls" data-plot-controls="<?php echo ao_l_escape($plot_id); ?>">
+								<label><input type="checkbox" data-kind="run" checked> Individual runs</label>
+								<label><input type="checkbox" data-kind="mean" checked> Mean</label>
+								<label><input type="checkbox" data-kind="median"> Median</label>
 							</div>
 							<div class="ao_l_plot" id="<?php echo ao_l_escape($plot_id); ?>" data-plot="<?php echo ao_l_escape($plot_json); ?>"></div>
 						</div>
@@ -919,32 +991,21 @@
 					}
 				?>
 				<?php if (count($example_cases)): ?>
-					<details class="ao_l_details">
-						<summary>Examples and dataset</summary>
-						<div class="ao_l_examples">
-							<?php foreach ($example_cases as $case_for_examples): ?>
-								<?php ao_l_examples($case_for_examples); ?>
-							<?php endforeach; ?>
-						</div>
-					</details>
+					<div class="ao_l_examples">
+						<?php foreach ($example_cases as $case_for_examples): ?>
+							<?php ao_l_examples($case_for_examples); ?>
+						<?php endforeach; ?>
+					</div>
 				<?php endif; ?>
 			</article>
 		<?php endforeach; ?>
 		</div>
 
 		<?php
-			$measured_case_ids = array();
-			if (is_array($learning) && isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"])) {
-				foreach ($learning["provenance"]["cases"] as $measured_case) {
-					if (is_array($measured_case) && isset($measured_case["case_id"])) {
-						$measured_case_ids[(string)$measured_case["case_id"]] = true;
-					}
-				}
-			}
 			$preview_groups = array();
 			if (isset($catalog["problem_groups"]) && is_array($catalog["problem_groups"])) {
 				foreach ($catalog["problem_groups"] as $preview_id => $preview_group) {
-					if (!is_array($preview_group) || isset($measured_case_ids[(string)$preview_id])) {
+					if (!is_array($preview_group) || isset($case_primary_group[(string)$preview_id])) {
 						continue;
 					}
 					$has_image_example = false;
@@ -963,10 +1024,9 @@
 			}
 		?>
 		<?php if (count($preview_groups)): ?>
-			<details class="ao_l_details ao_l_more">
-				<summary>Problem catalog previews · <?php echo ao_l_escape((string)count($preview_groups)); ?> not measured yet</summary>
-				<p class="ao_l_muted">These image-based families are available in the catalog but are not part of the measured learning file yet.</p>
-				<div class="ao_l_grid">
+			<h2>Problem catalog preview</h2>
+			<p class="ao_l_muted">These catalog families have visual examples. Run them to populate measured curves and model scores.</p>
+			<div class="ao_l_grid">
 				<?php foreach ($preview_groups as $preview_id => $preview_group): ?>
 					<?php
 						$preview_parameters = isset($preview_group["parameters"]) ? ao_l_parameters_from_catalog($preview_group["parameters"]) : array();
@@ -981,6 +1041,7 @@
 							"case_id" => $preview_id,
 							"description" => isset($preview_group["title"]) ? (string)$preview_group["title"] : $preview_id,
 							"formula" => isset($preview_group["formula"]) ? (string)$preview_group["formula"] : "",
+							"formula_symbols" => isset($preview_group["formula_symbols"]) && is_array($preview_group["formula_symbols"]) ? $preview_group["formula_symbols"] : array(),
 							"auto_groups" => isset($preview_group["auto_groups"]) && is_array($preview_group["auto_groups"]) ? $preview_group["auto_groups"] : array(),
 							"parameter_features" => array("n_parameters" => count($preview_parameters), "parameters" => $preview_parameters),
 							"result_behavior" => array("n_objectives" => count($preview_modes), "modes" => $preview_modes),
@@ -1004,6 +1065,14 @@
 								<h3><?php echo ao_l_escape($preview_id); ?></h3>
 								<span><?php echo ao_l_escape(isset($preview_group["title"]) ? $preview_group["title"] : ""); ?></span>
 							</div>
+							<?php if (isset($preview_case["formula_symbols"]) && is_array($preview_case["formula_symbols"]) && count($preview_case["formula_symbols"])): ?>
+								<div class="ao_l_formula_symbols">
+									<?php foreach ($preview_case["formula_symbols"] as $formula_symbol): ?>
+										<?php if (!is_array($formula_symbol) || !isset($formula_symbol["symbol"], $formula_symbol["name"])) { continue; } ?>
+										<span><strong><?php echo ao_l_escape($formula_symbol["symbol"]); ?></strong> = <?php echo ao_l_escape($formula_symbol["name"]); ?></span>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
 							<?php if (isset($preview_case["formula"]) && trim((string)$preview_case["formula"]) !== ""): ?>
 								<div class="ao_l_formula ao_l_case_formula">
 									<div class="ao_l_math"><?php echo ao_l_escape("\[" . $preview_case["formula"] . "\]"); ?></div>
@@ -1013,19 +1082,13 @@
 								<?php ao_l_render_model_structure($preview_case); ?>
 								<?php ao_l_render_parameter_space($preview_case, array()); ?>
 							</div>
-							<details class="ao_l_details">
-								<summary>Examples and dataset</summary>
-								<div class="ao_l_examples"><?php ao_l_examples($preview_case); ?></div>
-							</details>
+							<div class="ao_l_examples"><?php ao_l_examples($preview_case); ?></div>
 						</div>
 					</article>
 				<?php endforeach; ?>
-				</div>
-			</details>
+			</div>
 		<?php endif; ?>
 
-		<details class="ao_l_details ao_l_more">
-			<summary>Difficulty classes and stage winners</summary>
 		<h2>Difficulty classes</h2>
 		<?php $difficulty_scores = ao_l_difficulty_scores($learning); ?>
 		<?php if (!count($difficulty_scores)): ?>
@@ -1070,10 +1133,8 @@
 				</tbody>
 			</table>
 		<?php endif; ?>
-		</details>
 
-		<details class="ao_l_details ao_l_more">
-			<summary>Recent real AUTO measurements</summary>
+		<h2>Recent real AUTO measurements</h2>
 		<?php if (!count($real_runs)): ?>
 			<?php if (count($cases_all)): ?>
 				<p class="ao_l_muted">No real AUTO runs yet. Showing the measured training cases that already contributed to this learning file.</p>
@@ -1126,7 +1187,6 @@
 				</tbody>
 			</table>
 		<?php endif; ?>
-		</details>
 	<?php endif; ?>
 </div>
 <?php js("libs/plotly-latest.min.js"); ?>
@@ -1170,6 +1230,31 @@
 				layout.paper_bgcolor = "rgba(0,0,0,0)";
 				layout.plot_bgcolor = "#ffffff";
 				layout.font = {color: "#334155", size: 12};
+				var applyControls = function () {
+					var controls = document.querySelector('[data-plot-controls="' + node.id + '"]');
+					if (!controls) {
+						return;
+					}
+					var boxes = Array.prototype.slice.call(controls.querySelectorAll("input[data-kind]"));
+					var update = function () {
+						var enabled = {run: true, mean: true, median: false};
+						boxes.forEach(function (box) {
+							enabled[box.getAttribute("data-kind")] = box.checked;
+						});
+						var visible = payload.traces.map(function (trace) {
+							var kind = trace.meta && trace.meta.kind ? trace.meta.kind : "run";
+							if (kind === "median") {
+								return enabled.median ? true : "legendonly";
+							}
+							return !!enabled[kind];
+						});
+						Plotly.restyle(node, {visible: visible});
+					};
+					boxes.forEach(function (box) {
+						box.addEventListener("change", update);
+					});
+					update();
+				};
 				try {
 					var plotted = Plotly.newPlot(node, payload.traces, layout, {
 						responsive: true,
@@ -1179,12 +1264,14 @@
 					if (plotted && typeof plotted.then === "function") {
 						plotted.then(function () {
 							node.dataset.plotRendered = "1";
+							applyControls();
 						}).catch(function (error) {
 							console.warn("AUTO learning Plotly render failed:", error);
 							node.textContent = "Could not render this Plotly chart.";
 						});
 					} else {
 						node.dataset.plotRendered = "1";
+						applyControls();
 					}
 				} catch (error) {
 					console.warn("AUTO learning Plotly render failed:", error);

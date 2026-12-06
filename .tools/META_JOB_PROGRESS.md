@@ -109,6 +109,12 @@ next to it and uses the same measurement-first style.
 - [x] Formula rendering through the locally shipped MathJax (`tex-mml-chtml.js`)
       for selection-score and test-problem formulas. The selection score is
       shown once at the top; test formulas include data and model-family notes.
+- [x] Real MNIST, Fashion-MNIST and CIFAR-10 CNN families (`mnist_cnn`,
+      `fashion_mnist_cnn`, `cifar10_cnn`) with cached downloads, a configurable
+      `conv_layers` hyperparameter and a synthetic fallback when data or torch
+      is unavailable.
+- [x] Animated 3D heat-field example and a generated 4x4 image-generation
+      target pattern on the learning page.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary
@@ -136,8 +142,9 @@ next to it and uses the same measurement-first style.
       observed parameter values and a `model.summary()`-style table. Case
       details are shown only once across overlapping AUTO groups; parameters are
       columns and models are rows. Curves use real Plotly charts with a
-      right-side legend, hover values and click-to-hide model groups. Secondary
-      tables, formulas and examples are collapsed by default.
+      right-side legend, individual runs, mean and median traces plus
+      checkboxes for each trace kind. Examples stay visible; page width and
+      card width were increased for the wide parameter tables.
 - [x] Added `smooth_quadratic_5d`, `smooth_quadratic_10d` and
       `smooth_quadratic_20d` for smoother dimensionality coverage.
 - [x] Added `--append`/`--parallel` for non-overwriting parallel runs and

@@ -9,13 +9,31 @@ sizes are opt-in and are meant for GPU or Slurm runs.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import math
 import os
+import pickle
+import shutil
 import sys
+import tarfile
+import urllib.request
 from typing import Any, Callable, Dict, Sequence, Tuple
 
+import importlib.util
+
 import numpy as np
+
+try:
+    from meta_real_datasets import evaluate_real_image
+except Exception:
+    _real_dataset_spec = importlib.util.spec_from_file_location(
+        "meta_real_datasets",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "meta_real_datasets.py"),
+    )
+    _real_dataset_module = importlib.util.module_from_spec(_real_dataset_spec)
+    _real_dataset_spec.loader.exec_module(_real_dataset_module)
+    evaluate_real_image = _real_dataset_module.evaluate_real_image
 
 SIZES = ("tiny", "small", "medium", "large", "hpc")
 
@@ -73,6 +91,24 @@ def _families() -> Dict[str, Dict[str, Any]]:
                 _float("weight_decay", 0.0, 0.0, 0.1),
             ],
             "evaluate": _eval_image_classification,
+        },
+        "mnist_cnn": {
+            "title": "MNIST CNN classification",
+            "auto_groups": ["neural_network_training", "real_image_classification"],
+            "parameters": _real_cnn_parameters(),
+            "evaluate": _eval_mnist_cnn,
+        },
+        "fashion_mnist_cnn": {
+            "title": "Fashion-MNIST CNN classification",
+            "auto_groups": ["neural_network_training", "real_image_classification"],
+            "parameters": _real_cnn_parameters(),
+            "evaluate": _eval_fashion_mnist_cnn,
+        },
+        "cifar10_cnn": {
+            "title": "CIFAR-10 CNN classification",
+            "auto_groups": ["neural_network_training", "real_image_classification", "expensive_hpc"],
+            "parameters": _real_cnn_parameters(),
+            "evaluate": _eval_cifar10_cnn,
         },
         "image_generation": {
             "title": "Small image generation",
@@ -312,6 +348,57 @@ def _eval_image_classification(params: Dict[str, Any], size: str, seed: int) -> 
     labels = (images[:, :, :4].sum(axis=(1, 2)) > images[:, :, 4:].sum(axis=(1, 2))).astype(float)
     x = images.reshape(scale["samples"], 64) / 8.0
     return {"loss": _train_mlp(x, labels, params, size, seed)}
+
+
+def _real_cnn_parameters() -> list[Dict[str, Any]]:
+    return [
+        _int("conv_layers", 2, 1, 4),
+        _int("filters", 16, 4, 128),
+        _float("learning_rate", 0.001, 0.00001, 0.1, True),
+        _int("epochs", 4, 1, 30),
+        _int("batch_size", 32, 8, 256),
+        _float("dropout", 0.1, 0.0, 0.8),
+        _float("weight_decay", 0.0, 0.0, 0.01),
+    ]
+
+
+def _eval_real_image_cnn(dataset: str, params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    if os.environ.get("OMNIOPT_DATASET_MODE", "real").lower() == "synthetic":
+        synthetic_params = {
+            "hidden": max(1, int(params["filters"])),
+            "learning_rate": params["learning_rate"],
+            "epochs": params["epochs"],
+            "dropout": params["dropout"],
+            "weight_decay": params["weight_decay"],
+        }
+        return _eval_image_classification(synthetic_params, size, seed)
+    try:
+        return evaluate_real_image(dataset, params, size, seed)
+    except Exception as error:
+        print(
+            f"warning: real dataset {dataset!r} unavailable ({error}); using the synthetic image fallback",
+            file=sys.stderr,
+        )
+        synthetic_params = {
+            "hidden": max(1, int(params["filters"])),
+            "learning_rate": params["learning_rate"],
+            "epochs": params["epochs"],
+            "dropout": params["dropout"],
+            "weight_decay": params["weight_decay"],
+        }
+        return _eval_image_classification(synthetic_params, size, seed)
+
+
+def _eval_mnist_cnn(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    return _eval_real_image_cnn("mnist", params, size, seed)
+
+
+def _eval_fashion_mnist_cnn(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    return _eval_real_image_cnn("fashion_mnist", params, size, seed)
+
+
+def _eval_cifar10_cnn(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    return _eval_real_image_cnn("cifar10", params, size, seed)
 
 
 def _eval_image_generation(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
@@ -700,6 +787,29 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
                 {"title": "Model summary", "kind": "model_summary", "text": "Input: 8x8 grayscale\nFlatten: 64\nHidden: configurable\nOutput: binary class"},
             ],
         },
+        "mnist_cnn": {
+            "formula": r"\begin{aligned}\min_{\theta}\;&\frac{1}{n}\sum_i\mathrm{CE}(f_\theta(I_i),y_i)+\lambda\|\theta\|_2^2\\\text{data: }&\text{real MNIST images }I_i\in\mathbb{R}^{28\times28\times1},\ y_i\in\{0,\dots,9\}\\\text{model: }&\text{CNN with configurable conv layers, filters, dropout and batch size}\end{aligned}",
+            "examples": [
+                {"title": "Real MNIST sample 0", "kind": "image", "url": "imgs/meta_example_mnist_0.svg"},
+                {"title": "Real MNIST sample 1", "kind": "image", "url": "imgs/meta_example_mnist_1.svg"},
+                {"title": "Dataset", "kind": "dataset", "text": "Real MNIST is downloaded once and cached in ~/.cache/omniopt_datasets. If the download is unavailable, the family falls back to the synthetic image classifier so the run still completes."},
+                {"title": "Model summary", "kind": "model_summary", "text": "CNN\nInput: 28x28x1\nConv layers: configurable\nFilters: configurable\nPooling: 2x2 after every conv layer\nHead: global average pool, dropout, dense 10\nLoss: cross-entropy"},
+            ],
+        },
+        "fashion_mnist_cnn": {
+            "formula": r"\begin{aligned}\min_{\theta}\;&\frac{1}{n}\sum_i\mathrm{CE}(f_\theta(I_i),y_i)+\lambda\|\theta\|_2^2\\\text{data: }&\text{real Fashion-MNIST images }I_i\in\mathbb{R}^{28\times28\times1},\ y_i\in\{0,\dots,9\}\\\text{model: }&\text{CNN with configurable conv layers and filters}\end{aligned}",
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Real Fashion-MNIST is downloaded once from Zalando and cached in ~/.cache/omniopt_datasets. If the download is unavailable, the family falls back to the synthetic image classifier."},
+                {"title": "Model summary", "kind": "model_summary", "text": "CNN\nInput: 28x28x1\nConv layers: configurable\nFilters: configurable\nHead: global average pool, dropout, dense 10\nLoss: cross-entropy"},
+            ],
+        },
+        "cifar10_cnn": {
+            "formula": r"\begin{aligned}\min_{\theta}\;&\frac{1}{n}\sum_i\mathrm{CE}(f_\theta(I_i),y_i)+\lambda\|\theta\|_2^2\\\text{data: }&\text{real CIFAR-10 images }I_i\in\mathbb{R}^{32\times32\times3},\ y_i\in\{0,\dots,9\}\\\text{model: }&\text{CNN with configurable conv layers and filters}\end{aligned}",
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Real CIFAR-10 is downloaded once from the University of Toronto and cached in ~/.cache/omniopt_datasets. If the download is unavailable, the family falls back to the synthetic image classifier."},
+                {"title": "Model summary", "kind": "model_summary", "text": "CNN\nInput: 32x32x3\nConv layers: configurable\nFilters: configurable\nHead: global average pool, dropout, dense 10\nLoss: cross-entropy"},
+            ],
+        },
         "image_generation": {
             "formula": r"\begin{aligned}\min_{L,D}\;&\|LD-T\|_F^2+\nu\|L\|_F^2\\\text{data: }&T\in\mathbb{R}^{n\times16}\text{ synthetic image targets},\ L\in\mathbb{R}^{n\times k}\\\text{real option: }&\text{MNIST / Fashion-MNIST}\end{aligned}",
             "examples": [
@@ -716,7 +826,10 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
         },
         "simulation_3d": {
             "formula": r"\begin{aligned}\min_{\kappa,\Delta t,S,c}\;&(\|\nabla T\|_2^2-0.02)^2+0.01\|T\|_2^2\\&T_{t+1}=T_t+\kappa\Delta t\nabla^2T_t-c\Delta tT_t+S\\\text{data: }&\text{synthetic 3D heat field}\end{aligned}",
-            "examples": [{"title": "3D heat field", "kind": "text", "text": "Finite-difference field with source and cooling."}],
+            "examples": [
+                {"title": "Internal heat field (animated)", "kind": "image", "url": "imgs/meta_example_simulation_3d_v2.gif"},
+                {"title": "What moves and why", "kind": "text", "text": "A short heat pulse is injected in the centre every 12 steps. Between pulses the Laplacian term spreads heat to neighbouring cells and the cooling term removes energy, so you can watch the hot region grow and fade. The 3D view also rotates. Left: XY slice through the centre. Middle: XZ slice. Right: voxels above the hot threshold."},
+            ],
         },
         "simulation_high_dim": {
             "formula": r"\begin{aligned}\min_{x\in[-5,5]^{12}}\;&\sum_{i\in\{0,3,7,11\}}x_i^2+0.5x_0x_3\\\text{data: }&\text{12-dimensional synthetic sparse objective}\end{aligned}",
@@ -774,10 +887,18 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
         },
         "yolo_detection": {
             "formula": r"\begin{aligned}\min_{\eta,E,B,S,\lambda,M}\;&\mathcal{L}_{\mathrm{YOLO}}(\eta,E,B,S,\lambda,M)\\\text{data: }&\text{license-free synthetic 320x320 images with YOLO boxes}\\\text{model: }&\text{YOLO detector with CSP backbone, PAN neck and detect head}\end{aligned}",
+            "formula_symbols": [
+                {"symbol": "η", "name": "learning rate"},
+                {"symbol": "E", "name": "epochs"},
+                {"symbol": "B", "name": "batch size"},
+                {"symbol": "S", "name": "image size"},
+                {"symbol": "λ", "name": "weight decay"},
+                {"symbol": "M", "name": "mosaic"},
+            ],
             "examples": [
                 {"title": "Training sample with YOLO boxes", "kind": "image", "url": "imgs/meta_example_yolo_detection.png"},
                 {"title": "Dataset", "kind": "dataset", "text": "License-free synthetic shapes generated locally. No external image download is required. Larger sizes can train a real Ultralytics YOLO detector when the optional package and a GPU are available."},
-                {"title": "Model summary", "kind": "model_summary", "text": "YOLO detector\nInput: 320x320 RGB\nBackbone: CSPDarknet\nNeck: PAN-FPN\nHead: anchor-free detect\nClasses: circle / square / triangle\nLearning rate: configurable\nEpochs: configurable\nBatch size: configurable\nImage size: configurable\nWeight decay: configurable\nMosaic: configurable"},
+                {"title": "Model summary", "kind": "model_summary", "text": "YOLO detector\nInput: 320x320 RGB\nBackbone: CSPDarknet\nNeck: PAN-FPN\nHead: anchor-free detect\nClasses: circle / square / triangle"},
             ],
         },
     }
@@ -793,6 +914,7 @@ def _describe() -> Dict[str, Any]:
             "auto_groups": family["auto_groups"],
             "parameters": family["parameters"],
             "formula": extra.get("formula", ""),
+            "formula_symbols": extra.get("formula_symbols", []),
             "examples": extra.get("examples", []),
         }
     return result
@@ -819,6 +941,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(_describe(), indent=2, sort_keys=True))
         return 0
     if args.self_check:
+        os.environ["OMNIOPT_DATASET_MODE"] = "synthetic"
         for family in _families():
             specs = _families()[family]["parameters"]
             values = {str(spec["name"]): spec["default"] for spec in specs}

@@ -645,9 +645,14 @@
       "formula": "\\begin{aligned}\\min_{\\kappa,\\Delta t,S,c}\\;&(\\|\\nabla T\\|_2^2-0.02)^2+0.01\\|T\\|_2^2\\\\&T_{t+1}=T_t+\\kappa\\Delta t\\nabla^2T_t-c\\Delta tT_t+S\\\\\\text{data: }&\\text{synthetic 3D heat field}\\end{aligned}",
       "examples": [
         {
-          "title": "3D heat field",
+          "title": "Internal heat field (animated)",
+          "kind": "image",
+          "url": "imgs/meta_example_simulation_3d_v2.gif"
+        },
+        {
+          "title": "What moves and why",
           "kind": "text",
-          "text": "Finite-difference field with source and cooling."
+          "text": "A short heat pulse is injected in the centre every 12 steps. Between pulses the Laplacian term spreads heat to neighbouring cells and the cooling term removes energy, so you can watch the hot region grow and fade. The 3D view also rotates. Left: XY slice through the centre. Middle: XZ slice. Right: voxels above the hot threshold."
         }
       ]
     },
@@ -1620,7 +1625,308 @@
         {
           "title": "Model summary",
           "kind": "model_summary",
-          "text": "YOLO detector\nInput: 320x320 RGB\nBackbone: CSPDarknet\nNeck: PAN-FPN\nHead: anchor-free detect\nClasses: circle / square / triangle\nLearning rate: configurable\nEpochs: configurable\nBatch size: configurable\nImage size: configurable\nWeight decay: configurable\nMosaic: configurable"
+          "text": "YOLO detector\nInput: 320x320 RGB\nBackbone: CSPDarknet\nNeck: PAN-FPN\nHead: anchor-free detect\nClasses: circle / square / triangle"
+        }
+      ],
+      "formula_symbols": [
+        {
+          "symbol": "\u03b7",
+          "name": "learning rate"
+        },
+        {
+          "symbol": "E",
+          "name": "epochs"
+        },
+        {
+          "symbol": "B",
+          "name": "batch size"
+        },
+        {
+          "symbol": "S",
+          "name": "image size"
+        },
+        {
+          "symbol": "\u03bb",
+          "name": "weight decay"
+        },
+        {
+          "symbol": "M",
+          "name": "mosaic"
+        }
+      ]
+    },
+    "mnist_cnn": {
+      "title": "MNIST CNN classification",
+      "family": "mnist_cnn",
+      "auto_groups": [
+        "neural_network_training",
+        "real_image_classification"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family mnist_cnn --size %(size) --conv_layers %(conv_layers) --filters %(filters) --learning_rate %(learning_rate) --epochs %(epochs) --batch_size %(batch_size) --dropout %(dropout) --weight_decay %(weight_decay)",
+      "parameters": [
+        [
+          "conv_layers",
+          "range",
+          "1",
+          "4",
+          "int"
+        ],
+        [
+          "filters",
+          "range",
+          "4",
+          "128",
+          "int"
+        ],
+        [
+          "learning_rate",
+          "range",
+          "1e-05",
+          "0.1",
+          "float"
+        ],
+        [
+          "epochs",
+          "range",
+          "1",
+          "30",
+          "int"
+        ],
+        [
+          "batch_size",
+          "range",
+          "8",
+          "256",
+          "int"
+        ],
+        [
+          "dropout",
+          "range",
+          "0.0",
+          "0.8",
+          "float"
+        ],
+        [
+          "weight_decay",
+          "range",
+          "0.0",
+          "0.01",
+          "float"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "real_mnist",
+        "downloaded": true
+      },
+      "real_datasets": [
+        "MNIST"
+      ],
+      "formula": "\\begin{aligned}\\min_{\\theta}\\;&\\frac{1}{n}\\sum_i\\mathrm{CE}(f_\\theta(I_i),y_i)+\\lambda\\|\\theta\\|_2^2\\\\\\text{data: }&\\text{real MNIST images }I_i\\in\\mathbb{R}^{28\\times28\\times1},\\ y_i\\in\\{0,\\dots,9\\}\\\\\\text{model: }&\\text{CNN with configurable conv layers, filters, dropout and batch size}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Real MNIST sample 0",
+          "kind": "image",
+          "url": "imgs/meta_example_mnist_0.svg"
+        },
+        {
+          "title": "Real MNIST sample 1",
+          "kind": "image",
+          "url": "imgs/meta_example_mnist_1.svg"
+        },
+        {
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "Real MNIST is downloaded once and cached in ~/.cache/omniopt_datasets. If the download is unavailable, the family falls back to the synthetic image classifier so the run still completes."
+        },
+        {
+          "title": "Model summary",
+          "kind": "model_summary",
+          "text": "CNN\nInput: 28x28x1\nConv layers: configurable\nFilters: configurable\nPooling: 2x2 after every conv layer\nHead: global average pool, dropout, dense 10\nLoss: cross-entropy"
+        }
+      ]
+    },
+    "fashion_mnist_cnn": {
+      "title": "Fashion-MNIST CNN classification",
+      "family": "fashion_mnist_cnn",
+      "auto_groups": [
+        "neural_network_training",
+        "real_image_classification"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family fashion_mnist_cnn --size %(size) --conv_layers %(conv_layers) --filters %(filters) --learning_rate %(learning_rate) --epochs %(epochs) --batch_size %(batch_size) --dropout %(dropout) --weight_decay %(weight_decay)",
+      "parameters": [
+        [
+          "conv_layers",
+          "range",
+          "1",
+          "4",
+          "int"
+        ],
+        [
+          "filters",
+          "range",
+          "4",
+          "128",
+          "int"
+        ],
+        [
+          "learning_rate",
+          "range",
+          "1e-05",
+          "0.1",
+          "float"
+        ],
+        [
+          "epochs",
+          "range",
+          "1",
+          "30",
+          "int"
+        ],
+        [
+          "batch_size",
+          "range",
+          "8",
+          "256",
+          "int"
+        ],
+        [
+          "dropout",
+          "range",
+          "0.0",
+          "0.8",
+          "float"
+        ],
+        [
+          "weight_decay",
+          "range",
+          "0.0",
+          "0.01",
+          "float"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "real_fashion_mnist",
+        "downloaded": true
+      },
+      "real_datasets": [
+        "Fashion-MNIST"
+      ],
+      "formula": "\\begin{aligned}\\min_{\\theta}\\;&\\frac{1}{n}\\sum_i\\mathrm{CE}(f_\\theta(I_i),y_i)+\\lambda\\|\\theta\\|_2^2\\\\\\text{data: }&\\text{real Fashion-MNIST images }I_i\\in\\mathbb{R}^{28\\times28\\times1},\\ y_i\\in\\{0,\\dots,9\\}\\\\\\text{model: }&\\text{CNN with configurable conv layers and filters}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "Real Fashion-MNIST is downloaded once from Zalando and cached in ~/.cache/omniopt_datasets. If the download is unavailable, the family falls back to the synthetic image classifier."
+        },
+        {
+          "title": "Model summary",
+          "kind": "model_summary",
+          "text": "CNN\nInput: 28x28x1\nConv layers: configurable\nFilters: configurable\nHead: global average pool, dropout, dense 10\nLoss: cross-entropy"
+        }
+      ]
+    },
+    "cifar10_cnn": {
+      "title": "CIFAR-10 CNN classification",
+      "family": "cifar10_cnn",
+      "auto_groups": [
+        "neural_network_training",
+        "real_image_classification",
+        "expensive_hpc"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family cifar10_cnn --size %(size) --conv_layers %(conv_layers) --filters %(filters) --learning_rate %(learning_rate) --epochs %(epochs) --batch_size %(batch_size) --dropout %(dropout) --weight_decay %(weight_decay)",
+      "parameters": [
+        [
+          "conv_layers",
+          "range",
+          "1",
+          "4",
+          "int"
+        ],
+        [
+          "filters",
+          "range",
+          "4",
+          "128",
+          "int"
+        ],
+        [
+          "learning_rate",
+          "range",
+          "1e-05",
+          "0.1",
+          "float"
+        ],
+        [
+          "epochs",
+          "range",
+          "1",
+          "30",
+          "int"
+        ],
+        [
+          "batch_size",
+          "range",
+          "8",
+          "256",
+          "int"
+        ],
+        [
+          "dropout",
+          "range",
+          "0.0",
+          "0.8",
+          "float"
+        ],
+        [
+          "weight_decay",
+          "range",
+          "0.0",
+          "0.01",
+          "float"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "real_cifar10",
+        "downloaded": true
+      },
+      "real_datasets": [
+        "CIFAR-10"
+      ],
+      "formula": "\\begin{aligned}\\min_{\\theta}\\;&\\frac{1}{n}\\sum_i\\mathrm{CE}(f_\\theta(I_i),y_i)+\\lambda\\|\\theta\\|_2^2\\\\\\text{data: }&\\text{real CIFAR-10 images }I_i\\in\\mathbb{R}^{32\\times32\\times3},\\ y_i\\in\\{0,\\dots,9\\}\\\\\\text{model: }&\\text{CNN with configurable conv layers and filters}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "Real CIFAR-10 is downloaded once from the University of Toronto and cached in ~/.cache/omniopt_datasets. If the download is unavailable, the family falls back to the synthetic image classifier."
+        },
+        {
+          "title": "Model summary",
+          "kind": "model_summary",
+          "text": "CNN\nInput: 32x32x3\nConv layers: configurable\nFilters: configurable\nHead: global average pool, dropout, dense 10\nLoss: cross-entropy"
         }
       ]
     }

@@ -1,25 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="320" height="320" role="img" aria-label="Synthetic generated image example">
-  <defs>
-    <radialGradient id="a" cx=".3" cy=".3" r=".85">
-      <stop offset="0" stop-color="#f472b6"/>
-      <stop offset=".5" stop-color="#6366f1"/>
-      <stop offset="1" stop-color="#020617"/>
-    </radialGradient>
-    <linearGradient id="b" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#22d3ee" stop-opacity=".95"/>
-      <stop offset="1" stop-color="#a78bfa" stop-opacity=".15"/>
-    </linearGradient>
-    <filter id="glow">
-      <feGaussianBlur stdDeviation="4" result="blur"/>
-      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-  </defs>
-  <rect width="160" height="160" rx="14" fill="url(#a)"/>
-  <g filter="url(#glow)">
-    <circle cx="54" cy="58" r="28" fill="url(#b)"/>
-    <circle cx="108" cy="94" r="34" fill="#38bdf8" opacity=".45"/>
-    <circle cx="82" cy="120" r="18" fill="#f472b6" opacity=".55"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360" role="img" aria-label="Generated 4 by 4 target pattern">
+  <rect width="360" height="360" rx="16" fill="#f8fafc"/>
+  <text x="20" y="28" fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">generated target · 4×4</text>
+  <g transform="translate(28 46)">
+    <rect x="0" y="0" width="264" height="264" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+    <g shape-rendering="crispEdges">
+      <rect x="8" y="8" width="60" height="60" fill="#0ea5e9"/><rect x="70" y="8" width="60" height="60" fill="#bae6fd"/><rect x="132" y="8" width="60" height="60" fill="#f8fafc"/><rect x="194" y="8" width="60" height="60" fill="#7dd3fc"/>
+      <rect x="8" y="70" width="60" height="60" fill="#38bdf8"/><rect x="70" y="70" width="60" height="60" fill="#f0f9ff"/><rect x="132" y="70" width="60" height="60" fill="#f97316"/><rect x="194" y="70" width="60" height="60" fill="#fdba74"/>
+      <rect x="8" y="132" width="60" height="60" fill="#e0f2fe"/><rect x="70" y="132" width="60" height="60" fill="#f97316"/><rect x="132" y="132" width="60" height="60" fill="#fb923c"/><rect x="194" y="132" width="60" height="60" fill="#fff7ed"/>
+      <rect x="8" y="194" width="60" height="60" fill="#f8fafc"/><rect x="70" y="194" width="60" height="60" fill="#fdba74"/><rect x="132" y="194" width="60" height="60" fill="#fff7ed"/><rect x="194" y="194" width="60" height="60" fill="#fef3c7"/>
+    </g>
+    <g stroke="#ffffff" stroke-width="1">
+      <path d="M68 8v246M130 8v246M192 8v246M8 68h246M8 130h246M8 192h246"/>
+    </g>
+    <g fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" text-anchor="middle">
+      <text x="38" y="43">1.00</text><text x="100" y="43">0.42</text><text x="162" y="43">0.02</text><text x="224" y="43">0.71</text>
+      <text x="38" y="105">0.84</text><text x="100" y="105">0.18</text><text x="162" y="105">0.95</text><text x="224" y="105">0.58</text>
+      <text x="38" y="167">0.31</text><text x="100" y="167">0.91</text><text x="162" y="167">0.77</text><text x="224" y="167">0.12</text>
+      <text x="38" y="229">0.05</text><text x="100" y="229">0.66</text><text x="162" y="229">0.24</text><text x="224" y="229">0.39</text>
+    </g>
   </g>
-  <path d="M14 130 C40 96 54 148 82 112 S124 66 148 84" fill="none" stroke="#e2e8f0" stroke-opacity=".65" stroke-width="2"/>
-  <text x="10" y="153" fill="#e2e8f0" font-family="monospace" font-size="8">latent sample</text>
+  <g transform="translate(308 58)" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">
+    <rect x="0" y="0" width="12" height="12" rx="3" fill="#0ea5e9"/><text x="18" y="10">high</text>
+    <rect x="0" y="24" width="12" height="12" rx="3" fill="#f8fafc" stroke="#cbd5e1"/><text x="18" y="34">low</text>
+    <text x="0" y="62">actual</text><text x="0" y="76">decoder</text><text x="0" y="90">output</text>
+  </g>
+  <text x="28" y="340" fill="#475569" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">16 scalar latent pixels · colour and number are the same value</text>
 </svg>

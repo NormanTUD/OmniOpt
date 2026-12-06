@@ -45,8 +45,11 @@ def _catalog_checks() -> None:
         _check(parameter.get("type") in ("int", "float", "choice", "string"), f"{name} has an unknown type")
         _check("default" in parameter, f"{name} has no default")
         _check(parameter.get("omit_if_default") is True, f"{name} must omit its default from commands")
-    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete", "yolo_detection", "smooth_quadratic_5d", "smooth_quadratic_10d", "smooth_quadratic_20d"):
+    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete", "yolo_detection", "smooth_quadratic_5d", "smooth_quadratic_10d", "smooth_quadratic_20d", "mnist_cnn", "fashion_mnist_cnn", "cifar10_cnn"):
         _check(required in catalog["problem_groups"], f"the {required} problem class is missing")
+    for real_dataset in ("mnist_cnn", "fashion_mnist_cnn", "cifar10_cnn"):
+        _check(catalog["problem_groups"][real_dataset].get("real_datasets"), f"{real_dataset} has no real dataset name")
+        _check("conv_layers" in [row[0] for row in catalog["problem_groups"][real_dataset]["parameters"]], f"{real_dataset} is missing the conv_layers parameter")
     _check(len(catalog["problem_groups"]["smooth_quadratic_10d"]["parameters"]) == 10, "the 10D smooth case does not have ten parameters")
     yolo_examples = catalog["problem_groups"]["yolo_detection"].get("examples", [])
     yolo_images = [item for item in yolo_examples if isinstance(item, dict) and item.get("kind") == "image"]

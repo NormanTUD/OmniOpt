@@ -2195,7 +2195,7 @@ elif _returncode != 0:
     console.print(_pad(""))
     console.print(_pad("[dim]hint: re-run with --debug or set "
                         "PIP_VERBOSE=1 to get a full pip traceback.[/dim]"))
-    sys.exit(proc.returncode)
+    sys.exit(_returncode)
 sys.exit(0)
 '''
     try:

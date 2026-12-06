@@ -9,7 +9,7 @@ numpy
 python-dateutil
 tqdm
 ax-platform
-botorch[fully_bayesian]
+botorch[fully-bayesian]
 tzlocal
 Rich
 sixel

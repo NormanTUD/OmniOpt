@@ -130,6 +130,11 @@ next to it and uses the same measurement-first style.
       shows measured group score, rank, early/late stage and run evidence.
 - [x] Best-observed tables are full width, stacked, and aggregate-only classes
       show score/evidence instead of empty dash tables.
+- [x] AUTO next-batch selection audited. Stage-specific scores are merged over
+      the base group map, so a stage that lacks a group no longer hides that
+      group's measured/default scores.
+- [x] Added a regression test for stage-score fallback, base-score preservation
+      and hysteresis.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary

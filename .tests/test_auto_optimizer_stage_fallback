@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Check learned stage scores merge with base groups instead of hiding them."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MODULE_PATH = REPO_ROOT / ".auto_optimizer.py"
+
+
+def _load_module():
+    spec = importlib.util.spec_from_file_location("auto_optimizer_stage_test", MODULE_PATH)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def main() -> int:
+    auto = _load_module()
+    model_info = {"auto_select": True, "multi_objective": True, "cost": "medium", "high_dim": 0.5}
+    defaults = {
+        "models": {"BOTORCH_MODULAR": dict(model_info), "OPTUNA_TPE": dict(model_info)},
+        "groups": {"expensive_hpc": {"BOTORCH_MODULAR": 1.0, "OPTUNA_TPE": 0.5}},
+        "default_group_score": 0.3,
+        "selection": {
+            "exploration_jitter": 0.0,
+            "hysteresis_margin": 0.0,
+            "fallback_model": "BOTORCH_MODULAR",
+            "performance_bonus": 0.0,
+        },
+        "learning": {
+            "stage_groups": {
+                "10-30": {
+                    "cheap_local": {"BOTORCH_MODULAR": 0.0, "OPTUNA_TPE": 1.0}
+                }
+            }
+        },
+    }
+    metrics = {
+        "n_parameters": 6,
+        "n_objectives": 1,
+        "parameter_metrics": {"unique_ratio": 1.0, "kinds": {"range": 6}},
+        "algorithm_performance": {},
+    }
+    expensive = {"groups": {"expensive_hpc": 1.0}, "labels": ["expensive_hpc"], "top_group": "expensive_hpc"}
+    recommendations = auto.auto_recommend_algorithms(
+        metrics,
+        expensive,
+        defaults,
+        current_model="BOTORCH_MODULAR",
+        batch_index=2,
+        site_signature="stage-fallback",
+        progress_fraction=0.2,
+    )
+    by_model = {entry["model"]: entry for entry in recommendations}
+    _check(by_model["BOTORCH_MODULAR"]["base_score"] == 1.0, "the base expensive_hpc group was lost when stage scores were merged")
+    _check(by_model["OPTUNA_TPE"]["base_score"] == 0.5, "the base expensive_hpc model score was not preserved")
+    chosen, _ = auto.auto_pick_recommendation(recommendations, "BOTORCH_MODULAR", defaults)
+    _check(chosen["model"] == "BOTORCH_MODULAR", "the merged base score did not select the measured best expensive_hpc model")
+
+    cheap = {"groups": {"cheap_local": 1.0}, "labels": ["cheap_local"], "top_group": "cheap_local"}
+    stage_recommendations = auto.auto_recommend_algorithms(
+        metrics,
+        cheap,
+        defaults,
+        current_model="BOTORCH_MODULAR",
+        batch_index=2,
+        site_signature="stage-fallback",
+        progress_fraction=0.2,
+    )
+    stage_chosen, _ = auto.auto_pick_recommendation(stage_recommendations, "BOTORCH_MODULAR", defaults)
+    _check(stage_chosen["model"] == "OPTUNA_TPE", "learned stage scores did not override the base score for a measured group")
+
+    hysteresis_defaults = dict(defaults)
+    hysteresis_defaults["selection"] = dict(defaults["selection"])
+    hysteresis_defaults["selection"]["hysteresis_margin"] = 0.2
+    tied = [
+        {"model": "OPTUNA_TPE", "score": 0.70},
+        {"model": "BOTORCH_MODULAR", "score": 0.60},
+    ]
+    kept, reasons = auto.auto_pick_recommendation(tied, "BOTORCH_MODULAR", hysteresis_defaults)
+    _check(kept["model"] == "BOTORCH_MODULAR", "hysteresis did not keep a current model inside the margin")
+    _check(bool(reasons), "hysteresis produced no explanation")
+    print("[auto-stage-fallback] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

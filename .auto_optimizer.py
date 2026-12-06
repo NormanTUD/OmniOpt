@@ -1626,6 +1626,23 @@ def auto_stage_label(progress_fraction: float) -> str:
     return AO_STAGE_BUCKETS[-1][0]
 
 
+def _ao_merge_group_maps(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+    """Overlay learned stage scores on the base group map without losing groups."""
+    merged: Dict[str, Any] = {}
+    for group, model_scores in base.items():
+        merged[str(group)] = dict(model_scores) if isinstance(model_scores, dict) else model_scores
+    for group, model_scores in override.items():
+        key = str(group)
+        if isinstance(model_scores, dict):
+            target = merged.get(key)
+            target = dict(target) if isinstance(target, dict) else {}
+            target.update(model_scores)
+            merged[key] = target
+        else:
+            merged[key] = model_scores
+    return merged
+
+
 def auto_recommend_algorithms(
     metrics: Dict[str, Any],
     classification: Dict[str, Any],
@@ -1645,7 +1662,7 @@ def auto_recommend_algorithms(
     if isinstance(stage_groups, dict):
         learned_stage_map = stage_groups.get(stage)
         if isinstance(learned_stage_map, dict) and learned_stage_map:
-            group_map = learned_stage_map
+            group_map = _ao_merge_group_maps(group_map, learned_stage_map)
     default_score = float(config.get("default_group_score", 0.3))
     settings = config.get("selection", {})
     amount = float(settings.get("exploration_jitter", 0.03))

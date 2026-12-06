@@ -494,17 +494,27 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
         "image_classification": {
             "formula": r"\min_\theta\ \frac{1}{n}\sum_i(\mathrm{MLP}_\theta(x_i)-y_i)^2",
             "examples": [
+                {"title": "MNIST-like sample 0", "kind": "image", "url": "imgs/meta_example_mnist_0.svg"},
+                {"title": "MNIST-like sample 1", "kind": "image", "url": "imgs/meta_example_mnist_1.svg"},
+                {"title": "MNIST-like sample 2", "kind": "image", "url": "imgs/meta_example_mnist_2.svg"},
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic 8x8 image patches by default. Real options: MNIST, Fashion-MNIST, CIFAR-10."},
                 {"title": "8x8 synthetic image", "kind": "image", "url": "imgs/meta_example_image_classification.svg"},
                 {"title": "Model summary", "kind": "model_summary", "text": "Input: 8x8 grayscale\nFlatten: 64\nHidden: configurable\nOutput: binary class"},
             ],
         },
         "image_generation": {
             "formula": r"\min_{L,D}\ \|LD-T\|_F^2+\nu\|L\|_F^2",
-            "examples": [{"title": "Generated 4x4 pattern", "kind": "image", "url": "imgs/meta_example_image_generation.svg"}],
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic 4x4 target patterns by default. Real options: MNIST and Fashion-MNIST."},
+                {"title": "Generated 4x4 pattern", "kind": "image", "url": "imgs/meta_example_image_generation.svg"},
+            ],
         },
         "llm": {
             "formula": r"\min_{\ell,b,w,d,s,L,T}\ \mathcal{L}_{\mathrm{surrogate}}(\ell,b,w,d,s,L,T)",
-            "examples": [{"title": "Model summary", "kind": "model_summary", "text": "LLM surrogate\nLayers: configurable\nSequence length: configurable\nOptimizer: AdamW"}],
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic language-model surrogate by default. The same interface can point at a small text corpus."},
+                {"title": "Model summary", "kind": "model_summary", "text": "LLM surrogate\nLayers: configurable\nSequence length: configurable\nOptimizer: AdamW"},
+            ],
         },
         "simulation_3d": {
             "formula": r"\min\ (\|\nabla T\|^2-0.02)^2+0.01\|T\|^2",
@@ -540,11 +550,17 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
         },
         "text_classification": {
             "formula": r"\min_\theta\ -\frac{1}{n}\sum_i\log\mathrm{softmax}(W\phi(x_i))_{y_i}",
-            "examples": [{"title": "Sample text", "kind": "text", "text": "A short synthetic sentence with a binary label."}],
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic short sentences with binary labels by default. Can be replaced by a small labelled text corpus."},
+                {"title": "Sample text", "kind": "text", "text": "A short synthetic sentence with a binary label."},
+            ],
         },
         "model_summary": {
             "formula": r"\min\ 0.7\,s(\mathrm{precision},\mathrm{pruning},\mathrm{layers})+0.8\,a(\mathrm{distillation},\mathrm{pruning})",
-            "examples": [{"title": "Compressed model summary", "kind": "model_summary", "text": "Precision: fp16/bf16/fp32/fp64\nPruning: 0..0.95\nDistillation: 0..1\nLayers: 1..64"}],
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic compressed-model summaries by default; no external download is required."},
+                {"title": "Compressed model summary", "kind": "model_summary", "text": "Precision: fp16/bf16/fp32/fp64\nPruning: 0..0.95\nDistillation: 0..1\nLayers: 1..64"},
+            ],
         },
     }
 

@@ -87,8 +87,8 @@ relatively normal jobs, just with extra information.
 This file started as the GUI meta-job tracker. The AUTO learning work now lives
 next to it and uses the same measurement-first style.
 
-- [x] Exact SOBOL fork: one seed run per case/seed, then every optimizer
-      continues the same initial points.
+- [x] Exact SOBOL comparison: every optimizer uses the same seed and SOBOL
+      phase, so all runs start from identical points without Ax continuation.
 - [x] `--profile quick` (1 seed) and `--profile full` (5 seeds), still
       overridable with `--seeds`.
 - [x] `--score-mode final`, `best_so_far` or `both`.
@@ -102,9 +102,19 @@ next to it and uses the same measurement-first style.
 - [x] New AUTO learning lab page:
       `.gui/auto_optimizer_learning.php`, linked from
       `.gui/auto_optimizer.php`.
-- [x] Temml rendering for selection-score and test-problem formulas.
-- [x] Example media/text/model-summary support for problem classes.
+- [x] Formula rendering through the locally shipped MathJax (`tex-mml-chtml.js`)
+      for selection-score and test-problem formulas.
+- [x] Example media/text/model-summary/dataset support for problem classes,
+      including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary
       families, formulas and examples.
+- [x] `FACTORIAL` and `RANDOMFOREST` are no longer auto-selectable; explicit
+      use still works. `FACTORIAL` range cases are skipped with a reason.
+- [x] Removed fragile Ax continuation from AUTO benchmark runs; shared SOBOL
+      points now come from the same seed and SOBOL phase.
+- [x] Fixed imported-job counting in continuations (`TrialStatus.__repr__()`),
+      which had made `transition_to` validation fail.
+- [x] Learning page derives difficulty, stage winners and training case rows
+      when older learning files lack the newer aggregate fields.
 - [ ] Host validation: PHP syntax, browser rendering, real `omniopt_auto_meta`
-      run with Ax, and large HPC learning runs.
+      run with Ax, exact shared-SOBOL comparison, and large HPC learning runs.

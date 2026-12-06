@@ -48,6 +48,81 @@
 		return $cases;
 	}
 
+	function ao_l_difficulty_scores($learning): array {
+		$scores = isset($learning["difficulty_model_scores"]) && is_array($learning["difficulty_model_scores"]) ? $learning["difficulty_model_scores"] : array();
+		if (count($scores)) {
+			return $scores;
+		}
+		$cases = isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"]) ? $learning["provenance"]["cases"] : array();
+		$case_scores = isset($learning["case_scores"]) && is_array($learning["case_scores"]) ? $learning["case_scores"] : array();
+		if (!count($case_scores) && isset($learning["case_auc_scores"]) && is_array($learning["case_auc_scores"])) {
+			$case_scores = $learning["case_auc_scores"];
+		}
+		$raw = array();
+		foreach ($cases as $case) {
+			if (!is_array($case) || !isset($case["case_id"], $case["difficulty"])) {
+				continue;
+			}
+			$case_id = (string)$case["case_id"];
+			$difficulty = (string)$case["difficulty"];
+			if (!isset($case_scores[$case_id]) || !is_array($case_scores[$case_id])) {
+				continue;
+			}
+			foreach ($case_scores[$case_id] as $model => $score) {
+				if (is_int($score) || is_float($score)) {
+					$raw[$difficulty][(string)$model][] = (float)$score;
+				}
+			}
+		}
+		foreach ($raw as $difficulty => $models) {
+			foreach ($models as $model => $values) {
+				$scores[$difficulty][$model] = array_sum($values) / count($values);
+			}
+		}
+		return $scores;
+	}
+
+	function ao_l_stage_scores($learning): array {
+		$stages = isset($learning["stage_groups"]) && is_array($learning["stage_groups"]) ? $learning["stage_groups"] : array();
+		if (count($stages)) {
+			return $stages;
+		}
+		$case_stages = isset($learning["case_stage_scores"]) && is_array($learning["case_stage_scores"]) ? $learning["case_stage_scores"] : array();
+		$cases = isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"]) ? $learning["provenance"]["cases"] : array();
+		$groups_by_case = array();
+		foreach ($cases as $case) {
+			if (is_array($case) && isset($case["case_id"], $case["auto_groups"]) && is_array($case["auto_groups"])) {
+				$groups_by_case[(string)$case["case_id"]] = $case["auto_groups"];
+			}
+		}
+		$raw = array();
+		foreach ($case_stages as $stage => $case_scores) {
+			if (!is_array($case_scores)) {
+				continue;
+			}
+			foreach ($case_scores as $case_id => $model_scores) {
+				if (!is_array($model_scores) || !isset($groups_by_case[(string)$case_id])) {
+					continue;
+				}
+				foreach ($groups_by_case[(string)$case_id] as $group) {
+					foreach ($model_scores as $model => $score) {
+						if (is_int($score) || is_float($score)) {
+							$raw[$stage][(string)$group][(string)$model][] = (float)$score;
+						}
+					}
+				}
+			}
+		}
+		foreach ($raw as $stage => $group_scores) {
+			foreach ($group_scores as $group => $models) {
+				foreach ($models as $model => $values) {
+					$stages[$stage][$group][$model] = array_sum($values) / count($values);
+				}
+			}
+		}
+		return $stages;
+	}
+
 	function ao_l_svg_curve($values, string $mode = "min", int $width = 240, int $height = 58): string {
 		if (!is_array($values) || !count($values)) {
 			return "<span class='ao_l_muted'>no curve</span>";
@@ -105,7 +180,7 @@
 		}
 		$shown = 0;
 		foreach ($case["examples"] as $example) {
-			if (!is_array($example) || $shown >= 3) {
+			if (!is_array($example) || $shown >= 6) {
 				continue;
 			}
 			$shown += 1;
@@ -150,7 +225,7 @@
 	.ao_l_formula_grid { display: grid; gap: 10px; margin-top: 18px; }
 	.ao_l_formula { padding: 12px 14px; border-radius: 14px; background: #f8fafc; border: 1px dashed #cbd5e1; overflow-x: auto; }
 	.ao_l_formula h4 { margin: 0 0 7px; color: #475569; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
-	.ao_l_formula .temml-formula { color: #0f172a; font-size: 15px; }
+	.ao_l_formula .ao_l_math { color: #0f172a; font-size: 15px; overflow-x: auto; }
 	.ao_l_curves { display: grid; gap: 7px; margin-top: 17px; }
 	.ao_l_curve_row { display: grid; grid-template-columns: minmax(100px, 1fr) 240px; gap: 10px; align-items: center; font-size: 11px; }
 	.ao_l_spark { width: 240px; height: 50px; border-radius: 8px; background: #0f172a; padding: 3px; box-sizing: border-box; }
@@ -180,14 +255,21 @@
 		learning features.
 	</p>
 	<p><a href="auto_optimizer">← Back to AUTO runs</a></p>
-	<?php if (!is_array($learning) || !isset($learning["groups"]) || !is_array($learning["groups"]) || !count($learning["groups"])): ?>
+	<?php
+		$has_learning = is_array($learning) && (
+			(isset($learning["groups"]) && is_array($learning["groups"]) && count($learning["groups"]))
+			|| (isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"]) && count($learning["provenance"]["cases"]))
+			|| (isset($learning["difficulty_model_scores"]) && is_array($learning["difficulty_model_scores"]) && count($learning["difficulty_model_scores"]))
+		);
+	?>
+	<?php if (!$has_learning): ?>
 		<div class="ao_l_formula">
 			<p><strong>No learning data yet.</strong> Start a quick training run with <code>./omniopt_auto_meta --profile quick</code>.
 			AUTO runs also append their measurements automatically.</p>
 		</div>
 	<?php else: ?>
 		<?php
-			$groups = $learning["groups"];
+			$groups = isset($learning["groups"]) && is_array($learning["groups"]) ? $learning["groups"] : array();
 			$best_by_group = isset($learning["best_model_by_group"]) && is_array($learning["best_model_by_group"]) ? $learning["best_model_by_group"] : array();
 			$cases_all = isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"]) ? $learning["provenance"]["cases"] : array();
 			$real_runs = isset($learning["real_runs"]) && is_array($learning["real_runs"]) ? $learning["real_runs"] : array();
@@ -264,6 +346,27 @@
 						<span class="ao_l_chip"><?php echo ao_l_escape($difficulty); ?></span>
 					<?php endforeach; ?>
 					<span class="ao_l_chip"><?php echo ao_l_escape((string)count($cases)); ?> case<?php echo count($cases) === 1 ? "" : "s"; ?></span>
+					<?php
+						$group_runs = 0;
+						$group_seeds = array();
+						foreach ($cases as $case_for_counts) {
+							if (!isset($case_for_counts["models"]) || !is_array($case_for_counts["models"])) {
+								continue;
+							}
+							foreach ($case_for_counts["models"] as $model_for_counts) {
+								if (is_array($model_for_counts) && isset($model_for_counts["runs"]) && is_array($model_for_counts["runs"])) {
+									$group_runs += count($model_for_counts["runs"]);
+								}
+								if (is_array($model_for_counts) && isset($model_for_counts["seeds"]) && is_array($model_for_counts["seeds"])) {
+									foreach ($model_for_counts["seeds"] as $seed_for_counts) {
+										$group_seeds[(string)$seed_for_counts] = true;
+									}
+								}
+							}
+						}
+					?>
+					<span class="ao_l_chip alt"><?php echo ao_l_escape((string)$group_runs); ?> runs</span>
+					<span class="ao_l_chip alt"><?php echo ao_l_escape((string)count($group_seeds)); ?> seed<?php echo count($group_seeds) === 1 ? "" : "s"; ?></span>
 				</div>
 				<div class="ao_l_bars">
 					<?php foreach ($top_models as $row): ?>
@@ -277,13 +380,13 @@
 				<div class="ao_l_formula_grid">
 					<div class="ao_l_formula">
 						<h4>Selection score</h4>
-						<div class="temml-formula"><?php echo ao_l_escape($score_formula); ?></div>
+						<div class="ao_l_math"><?php echo ao_l_escape("\\[" . $score_formula . "\\]"); ?></div>
 					</div>
 					<?php $formula_shown = 0; foreach ($cases as $case_for_formula): ?>
 						<?php if ($formula_shown >= 2 || !isset($case_for_formula["formula"]) || trim((string)$case_for_formula["formula"]) === "") { continue; } $formula_shown += 1; ?>
 						<div class="ao_l_formula">
 							<h4>Test problem · <?php echo ao_l_escape(isset($case_for_formula["case_id"]) ? $case_for_formula["case_id"] : ""); ?></h4>
-							<div class="temml-formula"><?php echo ao_l_escape($case_for_formula["formula"]); ?></div>
+							<div class="ao_l_math"><?php echo ao_l_escape("\\[" . $case_for_formula["formula"] . "\\]"); ?></div>
 						</div>
 					<?php endforeach; ?>
 				</div>
@@ -315,7 +418,7 @@
 		</div>
 
 		<h2>Difficulty classes</h2>
-		<?php $difficulty_scores = isset($learning["difficulty_model_scores"]) && is_array($learning["difficulty_model_scores"]) ? $learning["difficulty_model_scores"] : array(); ?>
+		<?php $difficulty_scores = ao_l_difficulty_scores($learning); ?>
 		<?php if (!count($difficulty_scores)): ?>
 			<p class="ao_l_muted">No difficulty classes measured yet.</p>
 		<?php else: ?>
@@ -337,7 +440,7 @@
 		<?php endif; ?>
 
 		<h2>Stages</h2>
-		<?php $stage_groups = isset($learning["stage_groups"]) && is_array($learning["stage_groups"]) ? $learning["stage_groups"] : array(); ?>
+		<?php $stage_groups = ao_l_stage_scores($learning); ?>
 		<?php if (!count($stage_groups)): ?>
 			<p class="ao_l_muted">No stage measurements yet.</p>
 		<?php else: ?>
@@ -361,7 +464,38 @@
 
 		<h2>Recent real AUTO measurements</h2>
 		<?php if (!count($real_runs)): ?>
-			<p class="ao_l_muted">No real AUTO runs contributed measurements yet.</p>
+			<?php if (count($cases_all)): ?>
+				<p class="ao_l_muted">No real AUTO runs yet. Showing the measured training cases that already contributed to this learning file.</p>
+				<table class="ao_l_table">
+					<thead><tr><th>Case</th><th>Class</th><th>Difficulty</th><th>Models</th><th>Runs</th><th>Avg. runtime</th></tr></thead>
+					<tbody>
+					<?php foreach ($cases_all as $training_case): ?>
+						<?php
+							if (!is_array($training_case)) {
+								continue;
+							}
+							$training_models = isset($training_case["models"]) && is_array($training_case["models"]) ? $training_case["models"] : array();
+							$training_runs = 0;
+							foreach ($training_models as $training_model) {
+								if (is_array($training_model) && isset($training_model["runs"]) && is_array($training_model["runs"])) {
+									$training_runs += count($training_model["runs"]);
+								}
+							}
+						?>
+						<tr>
+							<td><code><?php echo ao_l_escape(isset($training_case["case_id"]) ? $training_case["case_id"] : ""); ?></code></td>
+							<td><?php echo ao_l_escape(isset($training_case["auto_groups"]) && is_array($training_case["auto_groups"]) ? implode(", ", $training_case["auto_groups"]) : ""); ?></td>
+							<td><?php echo ao_l_escape(isset($training_case["difficulty"]) ? $training_case["difficulty"] : ""); ?></td>
+							<td><?php echo ao_l_escape((string)count($training_models)); ?></td>
+							<td><?php echo ao_l_escape((string)$training_runs); ?></td>
+							<td><?php echo ao_l_number(isset($training_case["average_runtime_seconds"]) ? $training_case["average_runtime_seconds"] : null, 1); ?> s</td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php else: ?>
+				<p class="ao_l_muted">No real AUTO runs contributed measurements yet.</p>
+			<?php endif; ?>
 		<?php else: ?>
 			<table class="ao_l_table">
 				<thead><tr><th>Updated</th><th>Selected model</th><th>Class</th><th>Difficulty</th><th>Trials</th><th>Quality</th><th>Run</th></tr></thead>
@@ -383,7 +517,38 @@
 		<?php endif; ?>
 	<?php endif; ?>
 </div>
-<script defer src="https://temml.org/temml.js" onload="document.querySelectorAll('.temml-formula').forEach(function(el){try{temml.render(el.textContent, el);}catch(e){}});"></script>
+<script>
+	(function () {
+		function renderFormulas() {
+			if (!window.MathJax || typeof window.MathJax.typesetPromise !== "function") {
+				return false;
+			}
+			var nodes = Array.prototype.slice.call(document.querySelectorAll(".ao_l_math"));
+			if (!nodes.length) {
+				return true;
+			}
+			try {
+				window.MathJax.typesetPromise(nodes).catch(function (error) {
+					console.warn("AUTO learning formula rendering failed:", error);
+				});
+				return true;
+			} catch (error) {
+				console.warn("AUTO learning formula rendering failed:", error);
+				return false;
+			}
+		}
+		if (renderFormulas()) {
+			return;
+		}
+		var attempts = 0;
+		var timer = window.setInterval(function () {
+			attempts += 1;
+			if (renderFormulas() || attempts >= 150) {
+				window.clearInterval(timer);
+			}
+		}, 100);
+	})();
+</script>
 <?php
 	include("footer.php");
 ?>

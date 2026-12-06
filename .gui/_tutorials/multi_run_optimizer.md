@@ -83,7 +83,7 @@ The problem groups have a synthetic variant that works offline. The catalog also
 
 The generated training phase measures all auto-selectable models on every selected case and seed. Its measured scores are written to `.tools/auto_optimizer_learning.json`, together with the best model per AUTO group and the source meta run. AUTO loads this file next to `.tools/auto_optimizer_defaults.json`, so later single runs use measured evidence instead of only hand-written defaults.
 
-Training uses exact SOBOL forks by default: one shared SOBOL run is created per case and seed, and every optimizer continues from those same initial points. `--profile quick` uses one seed per case, `--profile full` uses five; both remain overridable with `--seeds`. `--score-mode final` compares the best final result, `--score-mode best_so_far` compares convergence speed, and `--score-mode both` combines them. Incompatible model/case combinations are skipped and logged instead of aborting the run.
+Training uses exact shared SOBOL points by default: every optimizer gets the same seed and the same SOBOL phase, so all runs start from identical points without loading fragile Ax continuation state. `FACTORIAL` and `RANDOMFOREST` are kept out of automatic model selection; explicit use is still possible. `--profile quick` uses one seed per case, `--profile full` uses five; both remain overridable with `--seeds`. `--score-mode final` compares the best final result, `--score-mode best_so_far` compares convergence speed, and `--score-mode both` combines them. Incompatible model/case combinations are skipped and logged instead of aborting the run.
 
 ## Compare OmniOpt settings across cases and seeds
 

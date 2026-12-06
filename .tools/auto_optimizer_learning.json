@@ -1,0 +1,139 @@
+{
+  "best_model_by_group": {
+    "cheap_local": "BOTORCH_MODULAR",
+    "smooth_low_dimensional": "BOTORCH_MODULAR"
+  },
+  "case_scores": {
+    "math": {
+      "BOTORCH_MODULAR": 0.5,
+      "BO_MIXED": 0.5
+    }
+  },
+  "generated_at": "2026-12-06T12:20:56Z",
+  "groups": {
+    "cheap_local": {
+      "BOTORCH_MODULAR": 0.5,
+      "BO_MIXED": 0.5
+    },
+    "smooth_low_dimensional": {
+      "BOTORCH_MODULAR": 0.5,
+      "BO_MIXED": 0.5
+    }
+  },
+  "kind": "omniopt_auto_optimizer_learning",
+  "meta_run_id": "all_classes_auto_training_20261206_121621_1169680",
+  "meta_run_name": "all_classes_auto_training",
+  "models": [
+    "BOTORCH_MODULAR",
+    "BO_MIXED",
+    "FACTORIAL",
+    "OPTUNA_BruteForce",
+    "OPTUNA_CMAES",
+    "OPTUNA_GP",
+    "OPTUNA_GRID",
+    "OPTUNA_MOTPE",
+    "OPTUNA_NSGAII",
+    "OPTUNA_NSGAIII",
+    "OPTUNA_QMC",
+    "OPTUNA_RANDOM",
+    "OPTUNA_TPE",
+    "RANDOMFOREST",
+    "SAASBO",
+    "TPE"
+  ],
+  "provenance": {
+    "baseline_setting": "BOTORCH_MODULAR",
+    "cases": [
+      {
+        "auto_groups": [
+          "cheap_local",
+          "smooth_low_dimensional"
+        ],
+        "case_id": "math",
+        "description": "Simple math",
+        "result_names": [
+          "loss=min"
+        ]
+      },
+      {
+        "auto_groups": [
+          "cheap_local",
+          "smooth_low_dimensional"
+        ],
+        "case_id": "tabular",
+        "description": "Tabular regression",
+        "result_names": [
+          "loss=min"
+        ]
+      },
+      {
+        "auto_groups": [
+          "neural_network_training"
+        ],
+        "case_id": "neural_network",
+        "description": "Small neural network",
+        "result_names": [
+          "loss=min"
+        ]
+      },
+      {
+        "auto_groups": [
+          "neural_network_training"
+        ],
+        "case_id": "image_classification",
+        "description": "Small image classification",
+        "result_names": [
+          "loss=min"
+        ]
+      },
+      {
+        "auto_groups": [
+          "neural_network_training"
+        ],
+        "case_id": "image_generation",
+        "description": "Small image generation",
+        "result_names": [
+          "loss=min"
+        ]
+      },
+      {
+        "auto_groups": [
+          "llm_hyperparameters",
+          "expensive_hpc"
+        ],
+        "case_id": "llm",
+        "description": "Small language model surrogate",
+        "result_names": [
+          "loss=min"
+        ]
+      },
+      {
+        "auto_groups": [
+          "simulation_3d",
+          "expensive_hpc"
+        ],
+        "case_id": "simulation_3d",
+        "description": "Three dimensional simulation",
+        "result_names": [
+          "loss=min"
+        ]
+      },
+      {
+        "auto_groups": [
+          "high_dimensional_simulation",
+          "high_dimensional"
+        ],
+        "case_id": "simulation_high_dim",
+        "description": "High dimensional simulation",
+        "result_names": [
+          "loss=min"
+        ]
+      }
+    ],
+    "output_dir": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs"
+  },
+  "seeds": [
+    1
+  ],
+  "version": 1
+}

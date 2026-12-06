@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""Held-out problem-family checks for AUTO classification and stages.
+
+The training side uses the synthetic families in ``.tools/meta_problem.py``.
+The held-out side deliberately renames the parameters and changes the shape of
+the command while keeping the same physical task. AUTO must still recognize the
+matching problem group and keep that recognition stable across all learning
+stages.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import sys
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Dict, List, Sequence
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+AUTO_PATH = REPO_ROOT / ".auto_optimizer.py"
+DEFAULTS_PATH = REPO_ROOT / ".tools" / "auto_optimizer_defaults.json"
+
+sys.path.insert(0, str(REPO_ROOT / ".tools"))
+import meta_problem as problems  # noqa: E402
+
+auto = SourceFileLoader("auto_optimizer_class_transfer_test", str(AUTO_PATH)).load_module()
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _defaults() -> Dict[str, Any]:
+    with open(DEFAULTS_PATH, mode="r", encoding="utf-8") as handle:
+        config = json.load(handle)
+    config["selection"]["exploration_jitter"] = 0.0
+    config["selection"]["hysteresis_margin"] = 0.0
+    config.pop("learning", None)
+    return config
+
+
+def _sample(spec: Dict[str, Any], rng: random.Random) -> Any:
+    kind = str(spec["type"])
+    if kind == "choice":
+        return rng.choice(list(spec["values"]))
+    low = float(spec["low"])
+    high = float(spec["high"])
+    if kind == "int":
+        return rng.randint(int(low), int(high))
+    if bool(spec.get("log", False)):
+        return math.exp(rng.uniform(math.log(max(low, 1e-12)), math.log(max(high, 1e-12))))
+    return rng.uniform(low, high)
+
+
+def _runtime_for(groups: Sequence[str]) -> float:
+    if "expensive_hpc" in groups:
+        return 700.0
+    if "cheap_local" in groups:
+        return 0.25
+    return 20.0
+
+
+def _records(
+    name: str,
+    specs: Sequence[Dict[str, Any]],
+    evaluator,
+    expected_groups: Sequence[str],
+    count: int = 18,
+) -> List[Dict[str, Any]]:
+    rng = random.Random(f"class-transfer:{name}")
+    runtime = _runtime_for(expected_groups)
+    records: List[Dict[str, Any]] = []
+    for index in range(count):
+        params = {str(spec["name"]): _sample(spec, rng) for spec in specs}
+        results = evaluator(params, "tiny", 1 + index)
+        record: Dict[str, Any] = {
+            "trial_index": index,
+            "trial_status": "COMPLETED",
+            "generation_node": "SOBOL",
+            "run_time": runtime * (0.9 + 0.2 * rng.random()),
+            "queue_time": 0.0,
+        }
+        record.update(params)
+        record.update(results)
+        records.append(record)
+    return records
+
+
+def _classification(
+    records: Sequence[Dict[str, Any]],
+    parameter_names: Sequence[str],
+    config: Dict[str, Any],
+) -> Dict[str, Any]:
+    observations = auto.auto_observations_from_records(records, ["loss"], parameter_names)
+    metrics = auto.auto_compute_metrics(observations, ["loss"], parameter_names, {"loss": True}, config)
+    return auto.auto_classify_problem(metrics, config)
+
+
+def _assert_group(classification: Dict[str, Any], group: str, context: str) -> None:
+    score = float(classification["groups"].get(group, 0.0))
+    _check(score >= 0.5, f"{context}: expected group {group}, got score {score:.3f}")
+    _check(group in classification.get("labels", []), f"{context}: group {group} is not in the labels")
+
+
+def _training_cases() -> List[tuple[str, List[str]]]:
+    return [
+        ("llm_finetuning", ["llm_hyperparameters"]),
+        ("llm_serving", ["llm_serving"]),
+        ("retrieval_embedding", ["retrieval_embedding"]),
+        ("data_pipeline", ["data_pipeline"]),
+        ("reinforcement_learning", ["reinforcement_learning"]),
+        ("speech_recognition", ["speech_audio"]),
+        ("graph_learning", ["graph_learning"]),
+    ]
+
+
+def _spec(
+    name: str,
+    kind: str,
+    low: float | None = None,
+    high: float | None = None,
+    *,
+    canonical: str,
+    values: Sequence[str] | None = None,
+    log: bool = False,
+) -> Dict[str, Any]:
+    result: Dict[str, Any] = {"name": name, "type": kind, "canonical": canonical}
+    if values is not None:
+        result["values"] = list(values)
+    if low is not None:
+        result["low"] = low
+    if high is not None:
+        result["high"] = high
+    if log:
+        result["log"] = True
+    return result
+
+
+def _held_out_cases() -> List[Dict[str, Any]]:
+    return [
+        {
+            "name": "llm_adapter_finetune",
+            "base_family": "llm_finetuning",
+            "expected": ["llm_hyperparameters"],
+            "specs": [
+                _spec("finetune_lr", "float", 1e-6, 1e-1, canonical="learning_rate", log=True),
+                _spec("adapter_rank", "int", 1, 128, canonical="lora_rank"),
+                _spec("adapter_alpha", "int", 1, 256, canonical="lora_alpha"),
+                _spec("adapter_dropout", "float", 0.0, 0.9, canonical="lora_dropout"),
+                _spec("warmup_steps", "int", 0, 5000, canonical="warmup_steps"),
+                _spec("train_batch", "int", 1, 128, canonical="micro_batch_size"),
+                _spec("accumulation_steps", "int", 1, 64, canonical="gradient_accumulation"),
+                _spec("context_window", "int", 64, 8192, canonical="sequence_length"),
+            ],
+        },
+        {
+            "name": "serving_concurrency",
+            "base_family": "llm_serving",
+            "expected": ["llm_serving"],
+            "specs": [
+                _spec("concurrency", "int", 1, 512, canonical="max_num_seqs"),
+                _spec("batch_token_limit", "int", 128, 32768, canonical="max_batch_tokens"),
+                _spec("cache_dtype", "choice", canonical="kv_cache_dtype", values=["fp8", "fp16", "bf16", "fp32"]),
+                _spec("pipeline_parallel", "int", 1, 8, canonical="tensor_parallel"),
+                _spec("memory_fraction", "float", 0.5, 0.99, canonical="gpu_memory_utilization"),
+                _spec("request_deadline", "int", 1, 600, canonical="request_timeout"),
+                _spec("latency_budget", "float", 0.01, 5.0, canonical="serving_latency_target", log=True),
+            ],
+        },
+        {
+            "name": "vector_search",
+            "base_family": "retrieval_embedding",
+            "expected": ["retrieval_embedding"],
+            "specs": [
+                _spec("vector_dim", "int", 16, 1024, canonical="embedding_dim"),
+                _spec("passage_tokens", "int", 32, 2048, canonical="chunk_size"),
+                _spec("window_overlap", "int", 0, 512, canonical="chunk_overlap"),
+                _spec("retrieve_k", "int", 1, 100, canonical="top_k"),
+                _spec("rerank_candidates", "int", 1, 500, canonical="rerank_depth"),
+                _spec("index_ef", "int", 1, 512, canonical="ann_ef"),
+                _spec("finetune_lr", "float", 1e-6, 1e-1, canonical="learning_rate", log=True),
+                _spec("finetune_epochs", "int", 1, 100, canonical="epochs"),
+            ],
+        },
+        {
+            "name": "input_loader",
+            "base_family": "data_pipeline",
+            "expected": ["data_pipeline"],
+            "specs": [
+                _spec("num_workers", "int", 1, 64, canonical="workers"),
+                _spec("prefetch_batches", "int", 1, 32, canonical="prefetch"),
+                _spec("micro_batch", "int", 1, 1024, canonical="batch_size"),
+                _spec("shuffle_window", "int", 0, 100000, canonical="shuffle_buffer"),
+                _spec("cache_mb", "int", 0, 8192, canonical="cache_size_mb"),
+                _spec("codec", "choice", canonical="compression", values=["none", "gzip", "zstd", "lz4"]),
+                _spec("partition_mode", "choice", canonical="partition", values=["hash", "round_robin", "range"]),
+            ],
+        },
+        {
+            "name": "policy_optimization",
+            "base_family": "reinforcement_learning",
+            "expected": ["reinforcement_learning"],
+            "specs": [
+                _spec("policy_lr", "float", 1e-6, 1e-1, canonical="learning_rate", log=True),
+                _spec("discount", "float", 0.8, 0.9999, canonical="gamma"),
+                _spec("lambda_advantage", "float", 0.0, 1.0, canonical="gae_lambda"),
+                _spec("clip_epsilon", "float", 0.01, 1.0, canonical="clip_range"),
+                _spec("entropy_bonus", "float", 0.0, 1.0, canonical="entropy_coef"),
+                _spec("rollout_length", "int", 64, 8192, canonical="rollout_steps"),
+                _spec("train_epochs", "int", 1, 50, canonical="epochs"),
+                _spec("mini_batch", "int", 8, 1024, canonical="batch_size"),
+            ],
+        },
+        {
+            "name": "acoustic_encoder",
+            "base_family": "speech_recognition",
+            "expected": ["speech_audio"],
+            "specs": [
+                _spec("acoustic_lr", "float", 1e-6, 1e-1, canonical="learning_rate", log=True),
+                _spec("train_epochs", "int", 1, 100, canonical="epochs"),
+                _spec("speech_batch", "int", 1, 128, canonical="batch_size"),
+                _spec("filterbank_bins", "int", 20, 256, canonical="mel_bins"),
+                _spec("encoder_width", "int", 32, 1024, canonical="hidden"),
+                _spec("dropout", "float", 0.0, 0.8, canonical="dropout"),
+                _spec("audio_rate", "int", 8000, 48000, canonical="sample_rate"),
+            ],
+        },
+        {
+            "name": "message_passing",
+            "base_family": "graph_learning",
+            "expected": ["graph_learning"],
+            "specs": [
+                _spec("node_embedding", "int", 8, 512, canonical="hidden"),
+                _spec("gnn_layers", "int", 1, 16, canonical="layers"),
+                _spec("dropout", "float", 0.0, 0.8, canonical="dropout"),
+                _spec("graph_lr", "float", 1e-6, 1e-1, canonical="learning_rate", log=True),
+                _spec("train_epochs", "int", 1, 200, canonical="epochs"),
+                _spec("sample_neighbors", "int", 1, 100, canonical="neighbors"),
+                _spec("message_passing", "choice", canonical="aggregation", values=["mean", "sum", "max", "attention"]),
+            ],
+        },
+    ]
+
+
+def test_training_families_are_recognized() -> None:
+    config = _defaults()
+    families = problems._families()
+    for family_name, expected in _training_cases():
+        family = families[family_name]
+        records = _records(family_name, family["parameters"], family["evaluate"], family["auto_groups"])
+        parameter_names = [str(spec["name"]) for spec in family["parameters"]]
+        classification = _classification(records, parameter_names, config)
+        for group in expected:
+            _assert_group(classification, group, f"training family {family_name}")
+
+
+def test_held_out_commands_transfer_to_training_classes() -> None:
+    config = _defaults()
+    families = problems._families()
+    for case in _held_out_cases():
+        family = families[case["base_family"]]
+        canonical_names = {str(spec["name"]) for spec in family["parameters"]}
+        held_out_names = {str(spec["name"]) for spec in case["specs"]}
+        _check(held_out_names != canonical_names, f"{case['name']}: held-out parameter names are not different")
+
+        rng = random.Random(f"held-out:{case['name']}")
+        records: List[Dict[str, Any]] = []
+        runtime = _runtime_for(family["auto_groups"])
+        for index in range(18):
+            held_out_params = {str(spec["name"]): _sample(spec, rng) for spec in case["specs"]}
+            canonical_params = {
+                str(spec["canonical"]): held_out_params[str(spec["name"])]
+                for spec in case["specs"]
+            }
+            results = family["evaluate"](canonical_params, "tiny", 1 + index)
+            record: Dict[str, Any] = {
+                "trial_index": index,
+                "trial_status": "COMPLETED",
+                "generation_node": "SOBOL",
+                "run_time": runtime * (0.9 + 0.2 * rng.random()),
+                "queue_time": 0.0,
+            }
+            record.update(held_out_params)
+            record.update(results)
+            records.append(record)
+
+        parameter_names = [str(spec["name"]) for spec in case["specs"]]
+        observations = auto.auto_observations_from_records(records, ["loss"], parameter_names)
+        metrics = auto.auto_compute_metrics(observations, ["loss"], parameter_names, {"loss": True}, config)
+        classification = auto.auto_classify_problem(metrics, config)
+        for group in case["expected"]:
+            _assert_group(classification, group, f"held-out case {case['name']}")
+
+        for step, fraction in enumerate((0.05, 0.25, 0.5, 1.0)):
+            decision = auto.auto_build_decision(
+                observations=observations,
+                result_names=["loss"],
+                parameter_names=parameter_names,
+                minimize_flags={"loss": True},
+                completed_jobs=len(records),
+                fixed_sobol_steps=4,
+                current_model="SOBOL",
+                batch_index=step,
+                defaults=config,
+                site_signature=f"class-transfer:{case['name']}",
+                progress_fraction=fraction,
+            )
+            expected_stage = auto.auto_stage_label(fraction)
+            _check(decision.stage == expected_stage, f"{case['name']}: stage {decision.stage} != {expected_stage}")
+            _check(abs(decision.progress_fraction - fraction) < 1e-12, f"{case['name']}: progress fraction was not kept")
+            for group in case["expected"]:
+                _check(group in decision.labels, f"{case['name']} stage {expected_stage}: label {group} disappeared")
+            _check(bool(decision.recommendations), f"{case['name']}: no recommendations at stage {expected_stage}")
+            _check(decision.selected_model in {entry["model"] for entry in decision.recommendations}, f"{case['name']}: selected model is not ranked")
+            text = " | ".join(decision.explanation)
+            _check("The strongest problem groups are:" in text, f"{case['name']}: missing group explanation")
+            _check(any(group in text for group in case["expected"]), f"{case['name']}: expected group is not explained")
+            _check("Evidence:" in text, f"{case['name']}: no evidence at stage {expected_stage}")
+            _check(decision.selected_model in text, f"{case['name']}: selected model is not explained")
+
+
+def main() -> int:
+    test_training_families_are_recognized()
+    test_held_out_commands_transfer_to_training_classes()
+    print("[auto-class-transfer] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except AssertionError as error:
+        print(f"[auto-class-transfer] FAILED: {error}")
+        raise SystemExit(1) from error

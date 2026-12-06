@@ -115,12 +115,17 @@ next to it and uses the same measurement-first style.
       families, formulas and examples.
 - [x] `FACTORIAL` and `RANDOMFOREST` are no longer auto-selectable; explicit
       use still works. `FACTORIAL` range cases are skipped with a reason.
+- [x] RANDOMFOREST now skips the failing Ax state/checkpoint/JSON-snapshot
+      writes, so its normal CSV results still work even though continuation and
+      experiment-state snapshots are unavailable.
 - [x] Removed fragile Ax continuation from AUTO benchmark runs; shared SOBOL
       points now come from the same seed and SOBOL phase.
 - [x] Fixed imported-job counting in continuations (`TrialStatus.__repr__()`),
       which had made `transition_to` validation fail.
 - [x] Learning page derives difficulty, stage winners and training case rows
       when older learning files lack the newer aggregate fields.
+- [x] Regenerated `runs/meta_optimizer/all_classes` so `FACTORIAL` and
+      `RANDOMFOREST` are no longer scheduled.
 - [ ] Host validation: PHP syntax, browser rendering, copied meta-job command,
       real `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and
       large HPC learning runs.

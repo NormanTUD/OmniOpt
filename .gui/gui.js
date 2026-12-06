@@ -4356,7 +4356,7 @@ function update_meta_job_preview() {
 		var config = build_meta_job_config();
 		var text = meta_job_json_text(config);
 		$("#meta_job_preview").text(text);
-		$("#meta_job_command_box").text(meta_job_shell_command(config, text));
+		$("#meta_job_command_box").text(meta_job_shell_command(config, JSON.stringify(config)));
 	} catch (error) {
 		$("#meta_job_preview").text("Meta-job is not ready:\n" + (error && error.message ? error.message : error));
 		$("#meta_job_command_box").text("");

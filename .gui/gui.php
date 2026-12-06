@@ -678,9 +678,9 @@
 		</div>
 		<h3>OmniOpt parameters the meta-job may tune</h3>
 		<p>
-			All numeric, choice and on/off parameters from this GUI are listed below. Check the ones the outer
-			meta-optimizer may vary. The inner <code>seed</code> stays fixed so every inner run uses the same
-			first random/Sobol points.
+			Only parameters whose value differs from the GUI default are listed below. Choice parameters appear as
+			multi-select boxes; use Ctrl/Cmd-click to tune over several values. The inner <code>seed</code> stays
+			fixed so every inner run uses the same first random/Sobol points.
 		</p>
 		<div id="meta_job_params_scroll">
 		<table id="meta_job_params_table">

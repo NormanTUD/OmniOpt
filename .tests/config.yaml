@@ -830,6 +830,13 @@ tests:
     wanted_exit_code: 0
     tags: [suite:auto_optimizer, quick:no]
 
+  - id: auto_optimizer_selection_plausibility
+    class: auto_optimizer_meta
+    name: "AUTO selection plausibility and safety invariants"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_selection_plausibility"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
   - id: auto_optimizer_runtime
     class: auto_optimizer_runtime
     name: "AUTO end to end decision log"

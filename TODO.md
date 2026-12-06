@@ -27,6 +27,7 @@
 - [x] Best-observed tables are full width and stacked under model summaries; aggregate-only classes show score/evidence instead of all-dash tables.
 - [x] Audited AUTO next-batch selection: stage-specific learned scores now merge with base group scores instead of replacing them, so groups missing from a stage keep their measured/default data.
 - [x] Added `test_auto_optimizer_stage_fallback` for stage merge fallback and hysteresis.
+- [x] Added `test_auto_optimizer_selection_plausibility`: checks representative real problem classes, viability filtering, hysteresis boundaries, safety fallback, and 250 randomized ranking scenarios.
 
 ## Blocked / environment
 - [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. `Basic tests`, `Share end-to-end` and `AUTO end to end decision log` hit the same blocker.
@@ -49,6 +50,7 @@
 - `.tests/main --tags=suite:share` passes PHP coverage and share-UUID routing; only `Share end-to-end` is blocked by the same torch dependency.
 - `.tests/main --tags=suite:auto_optimizer` passes `AUTO metric and grouping checks`; the end-to-end test is blocked by the torch dependency.
 - `auto_optimizer_stage_fallback` passes and verifies that missing stage groups fall back to base measured scores, while measured stage scores still override them.
+- `auto_optimizer_selection_plausibility` passes: no filtered model is selected, rankings are finite/sorted, near ties keep the current model, and far-below-best models are never chosen.
 - `python3 .tools/meta_problem.py --self-check` passes.
 - Lorenz example is `meta_example_lorenz_attractor.gif` (10,000 steps, 42 frames).
 

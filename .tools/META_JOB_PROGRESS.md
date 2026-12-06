@@ -135,6 +135,9 @@ next to it and uses the same measurement-first style.
       group's measured/default scores.
 - [x] Added a regression test for stage-score fallback, base-score preservation
       and hysteresis.
+- [x] Added selection-plausibility tests for representative problem classes,
+      multi-objective viability, hysteresis boundaries, safety fallback, and
+      250 randomized ranking scenarios.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary

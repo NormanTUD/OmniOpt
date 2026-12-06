@@ -154,6 +154,25 @@ next to it and uses the same measurement-first style.
       accepts both run-folder files and the legacy developer `.tools` layout.
 - [x] The AUTO switch panel is emitted through the progress-bar-safe writer
       with a leading newline, so it no longer starts on the progress-bar line.
+- [ ] Fix GUI-generated `--auto_optimizer_*` rejection. The repo parser has
+      these flags, but the observed `omniopt` binary/help output does not, so
+      first verify PATH/launcher/install source instead of assuming the parser
+      is missing them.
+- [ ] Split the learning lab into five non-duplicated tabs: Overview, Problem
+      classes, Algorithms, Model comparison, Single experiments.
+- [ ] Replace the per-class strength radar cards with one combined
+      model-by-class strength plot. Hover must expose best-so-far, final,
+      early, late and run count.
+- [ ] Make the score explanation concrete: per case 0 is the worst measured
+      model, 1 is the best, 0.5 is the middle. `best so far` is the running
+      best value after each trial.
+- [ ] Add a Single experiments view with case, model, seed, setting, result,
+      runtime, run folder and parameter/results CSV tables per run.
+- [ ] Remove the `auto_optimizer` entry from the top navigation list.
+- [ ] Audit the data as local presheaves glued into one global sheaf:
+      learning, meta indexes, run folders, defaults and GUI labels must not
+      contradict each other or lose records.
+- [ ] Run the exact full test command and fix failures one at a time.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary

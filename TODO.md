@@ -35,8 +35,20 @@
 - [x] Share whitelist now includes `.jsonl`, so `decision.jsonl` and `metrics.jsonl` travel with the run; the AUTO share test checks all four per-run files.
 - [x] The AUTO model-switch panel is now written above the live progress bar with a leading blank line, instead of gluing onto the progress-bar line.
 
+## Current work
+- [ ] Fix the GUI command failure where `omniopt` rejects `--auto_optimizer_*` flags. The repo parser defines these flags in `omniopt` (~line 3602), but the observed `omniopt` help output has no AUTO flags, so the executed binary is probably a stale installed build rather than the current repo. Verify the launcher/PATH/install path and make the generated command use a compatible executable.
+- [ ] Learning lab: split into five tabs: `Overview`, `Problem classes`, `Algorithms`, `Model comparison`, `Single experiments`; remove duplicated blocks.
+- [ ] Replace the separate `Model strengths · <class>` radar cards with one combined plot across all problem classes (readable model-by-class strength matrix, hover includes best-so-far/final/early/late/runs).
+- [ ] Explain the score more concretely: 0 = worst measured model in that case, 1 = best measured model in that case, 0.5 = middle; `best so far` is the running best objective after each trial, not the final-only value. Add a numeric worked example.
+- [ ] Single experiments: list every measured run with case, model, seed, setting, result, runtime and run folder; show lazy parameter/results CSV tables per run and a clear missing-file message when the run folder is not on this host.
+- [ ] Remove `auto_optimizer` from the top navigation list while keeping `auto_optimizer_learning` reachable.
+- [ ] Sheaf-style consistency audit: learning file, `meta_runs.jsonl`, `meta_run_stats.json`, run folders, defaults and GUI labels must agree; no duplicate runs, no orphan models, no normalized values outside 0..1, no group/case contradictions.
+- [ ] Add consistency/plausibility tests for the merged AUTO view and run them repeatedly.
+- [ ] Run `.tests/main --exit_on_first_error --num_parallel_jobs=1 --num_random_steps=1 --max_eval=2`; fix failures stepwise until the suite completes.
+
 ## Blocked / environment
 - [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. `Basic tests`, `Share end-to-end` and `AUTO end to end decision log` hit the same blocker.
+- [ ] Installed `omniopt` command can be older than the repo (observed missing `--auto_optimizer_*` flags). The GUI generator is current; the executed binary/install source must be verified before treating this as a parser bug.
 - [ ] Get a working Python 3.12/3.13 OmniOpt venv. Current blocker: `scikit-learn` has no musllinux wheel and fails to build on Alpine/Python 3.12.
 
 ## Next

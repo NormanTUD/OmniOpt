@@ -2327,12 +2327,12 @@
       },
       "counts": {
         "cases": 8,
-        "individual_runs": 78,
+        "individual_runs": 79,
         "seeds": 3,
         "settings": 14,
-        "successful_runs": 71
+        "successful_runs": 72
       },
-      "generated_at": "2026-12-06T18:56:28Z",
+      "generated_at": "2026-12-06T19:01:33Z",
       "groups": [
         {
           "case_id": "math",
@@ -2650,27 +2650,27 @@
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.100853609742,
+              "baseline_mean": 0.5065863489210001,
               "best": 0.100853609742,
-              "ci95": 0.0,
-              "count": 1,
+              "ci95": 0.7952361687908399,
+              "count": 2,
               "improvement": 0.0,
               "improvement_ci95": 0.0,
-              "max": 0.100853609742,
-              "mean": 0.100853609742,
-              "median": 0.100853609742,
+              "max": 0.9123190881000001,
+              "mean": 0.5065863489210001,
+              "median": 0.5065863489210001,
               "min": 0.100853609742,
               "mode": "min",
-              "paired_count": 1,
+              "paired_count": 2,
               "relative_improvement_pct": 0.0,
-              "std": 0.0,
-              "stderr": 0.0
+              "std": 0.5737927424457274,
+              "stderr": 0.405732739179
             }
           },
           "setting_id": "BO_MIXED",
-          "success_count": 1,
+          "success_count": 2,
           "success_rate": 1.0,
-          "total": 1
+          "total": 2
         },
         {
           "case_id": "neural_network",

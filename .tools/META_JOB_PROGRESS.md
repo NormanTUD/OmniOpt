@@ -115,6 +115,12 @@ next to it and uses the same measurement-first style.
       is unavailable.
 - [x] Animated 3D heat-field example and a generated 4x4 image-generation
       target pattern on the learning page.
+- [x] Problem-class bars are clickable and show a per-model score breakdown:
+      best-so-far, final, used score, rank per case and measured run count.
+- [x] Spider charts compare top models on best-so-far, final, early, late and
+      evidence. Groups without case-level scores are skipped.
+- [x] Example images open in a lightbox; the animated 3D heat field can be
+      enlarged to full size.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary

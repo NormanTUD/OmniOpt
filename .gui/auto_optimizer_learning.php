@@ -331,6 +331,230 @@
 			"mode" => $mode,
 		);
 	}
+	function ao_l_group_case_ids($learning, string $group): array {
+		$cases = array();
+		if (!isset($learning["provenance"]["cases"]) || !is_array($learning["provenance"]["cases"])) {
+			return $cases;
+		}
+		foreach ($learning["provenance"]["cases"] as $case) {
+			if (!is_array($case) || !isset($case["case_id"], $case["auto_groups"]) || !is_array($case["auto_groups"])) {
+				continue;
+			}
+			if (in_array($group, $case["auto_groups"], true)) {
+				$cases[] = (string)$case["case_id"];
+			}
+		}
+		return $cases;
+	}
+
+	function ao_l_score_value($scores, string $case_id, string $model): ?float {
+		if (!is_array($scores) || !isset($scores[$case_id]) || !is_array($scores[$case_id]) || !isset($scores[$case_id][$model])) {
+			return null;
+		}
+		$value = $scores[$case_id][$model];
+		return is_numeric($value) ? (float)$value : null;
+	}
+
+	function ao_l_breakdown_used_value(?float $final, ?float $auc, string $score_mode): ?float {
+		if ($score_mode === "final") {
+			return $final;
+		}
+		if ($score_mode === "both") {
+			if ($final !== null && $auc !== null) {
+				return ($final + $auc) / 2.0;
+			}
+			return $final !== null ? $final : $auc;
+		}
+		return $auc;
+	}
+
+	function ao_l_breakdown_rank($case_scores, $case_auc_scores, string $case_id, string $model, string $score_mode): ?int {
+		$models = array();
+		foreach (array($case_scores, $case_auc_scores) as $source) {
+			if (is_array($source) && isset($source[$case_id]) && is_array($source[$case_id])) {
+				foreach ($source[$case_id] as $candidate => $_score) {
+					$models[(string)$candidate] = true;
+				}
+			}
+		}
+		if (!count($models)) {
+			return null;
+		}
+		$ranked = array();
+		foreach (array_keys($models) as $candidate) {
+			$used = ao_l_breakdown_used_value(
+				ao_l_score_value($case_scores, $case_id, (string)$candidate),
+				ao_l_score_value($case_auc_scores, $case_id, (string)$candidate),
+				$score_mode
+			);
+			if ($used !== null) {
+				$ranked[] = array("model" => (string)$candidate, "score" => $used);
+			}
+		}
+		usort($ranked, function ($left, $right) {
+			return $right["score"] <=> $left["score"];
+		});
+		$rank = 0;
+		$position = 0;
+		$last_score = null;
+		foreach ($ranked as $row) {
+			$position += 1;
+			if ($last_score === null || abs($row["score"] - $last_score) > 1e-12) {
+				$rank = $position;
+				$last_score = $row["score"];
+			}
+			if ($row["model"] === $model) {
+				return $rank;
+			}
+		}
+		return null;
+	}
+
+	function ao_l_case_run_count($case, string $model): int {
+		if (!is_array($case) || !isset($case["models"][$model]) || !is_array($case["models"][$model])) {
+			return 0;
+		}
+		$info = $case["models"][$model];
+		if (isset($info["runs"]) && is_array($info["runs"])) {
+			return count($info["runs"]);
+		}
+		if (isset($info["seeds"]) && is_array($info["seeds"])) {
+			return count($info["seeds"]);
+		}
+		return 0;
+	}
+
+	function ao_l_render_score_breakdown($learning, string $group, string $model, string $panel_id): void {
+		$score_mode = isset($learning["score_mode"]) ? (string)$learning["score_mode"] : "best_so_far";
+		$case_scores = isset($learning["case_scores"]) && is_array($learning["case_scores"]) ? $learning["case_scores"] : array();
+		$case_auc_scores = isset($learning["case_auc_scores"]) && is_array($learning["case_auc_scores"]) ? $learning["case_auc_scores"] : array();
+		$case_ids = ao_l_group_case_ids($learning, $group);
+		$case_lookup = array();
+		if (isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"])) {
+			foreach ($learning["provenance"]["cases"] as $case) {
+				if (is_array($case) && isset($case["case_id"])) {
+					$case_lookup[(string)$case["case_id"]] = $case;
+				}
+			}
+		}
+		$metric_label = $score_mode === "final" ? "final score" : ($score_mode === "both" ? "final + best-so-far" : "best-so-far AUC");
+		$total = 0.0;
+		$count = 0;
+		echo "<div class='ao_l_score_breakdown' id='" . ao_l_escape($panel_id) . "' data-score-panel='" . ao_l_escape($panel_id) . "'>";
+		echo "<div class='ao_l_score_reason'><strong>Why " . ao_l_escape($model) . " gets this score</strong>";
+		echo "<p>Inside each case, all measured models are min-max normalised to 0..1. 1 is the best value in that case, 0 is the worst. The group score is the mean of the used case scores for " . ao_l_escape($model) . "; seeds are averaged before the cases are combined.</p></div>";
+		echo "<div class='ao_l_score_table_wrap'><table class='ao_l_table ao_l_score_table'><thead><tr><th>Case</th><th>Best so far</th><th>Final</th><th>Used</th><th>Rank</th><th>Runs</th></tr></thead><tbody>";
+		foreach ($case_ids as $case_id) {
+			$final = ao_l_score_value($case_scores, $case_id, $model);
+			$auc = ao_l_score_value($case_auc_scores, $case_id, $model);
+			$used = ao_l_breakdown_used_value($final, $auc, $score_mode);
+			$rank = ao_l_breakdown_rank($case_scores, $case_auc_scores, $case_id, $model, $score_mode);
+			$runs = isset($case_lookup[$case_id]) ? ao_l_case_run_count($case_lookup[$case_id], $model) : 0;
+			echo "<tr><td><code>" . ao_l_escape($case_id) . "</code></td>";
+			echo "<td>" . ($auc === null ? "<span class='ao_l_muted'>—</span>" : ao_l_escape(number_format($auc, 3))) . "</td>";
+			echo "<td>" . ($final === null ? "<span class='ao_l_muted'>—</span>" : ao_l_escape(number_format($final, 3))) . "</td>";
+			echo "<td>" . ($used === null ? "<span class='ao_l_muted'>—</span>" : "<strong>" . ao_l_escape(number_format($used, 3)) . "</strong>") . "</td>";
+			echo "<td>" . ($rank === null ? "<span class='ao_l_muted'>—</span>" : "#" . ao_l_escape((string)$rank)) . "</td>";
+			echo "<td>" . ao_l_escape((string)$runs) . "</td></tr>";
+			if ($used !== null) {
+				$total += $used;
+				$count += 1;
+			}
+		}
+		echo "</tbody></table></div>";
+		$group_score = null;
+		if (isset($learning["groups_by_metric"][$score_mode][$group][$model]) && is_numeric($learning["groups_by_metric"][$score_mode][$group][$model])) {
+			$group_score = (float)$learning["groups_by_metric"][$score_mode][$group][$model];
+		} elseif (isset($learning["groups"][$group][$model]) && is_numeric($learning["groups"][$group][$model])) {
+			$group_score = (float)$learning["groups"][$group][$model];
+		}
+		echo "<p class='ao_l_score_takeaway'><strong>Group score</strong> ";
+		if ($count === 0) {
+			echo $group_score === null ? "not available" : ao_l_escape(number_format($group_score, 3));
+			echo ". No per-case scores are available for this group in the current learning file; the aggregate group score comes from the learning data. Add case measurements to unlock the full breakdown.</p>";
+		} else {
+			echo $group_score === null ? "not available" : ao_l_escape(number_format($group_score, 3));
+			echo " from the mean of " . ao_l_escape((string)$count) . " used case score" . ($count === 1 ? "" : "s") . " (" . ao_l_escape($metric_label) . "). ";
+			echo "Rank #1 means the model was the best measured model in that case.</p>";
+		}
+		echo "</div>";
+	}
+
+	function ao_l_radar_payload($learning, string $group): array {
+		$groups = isset($learning["groups"]) && is_array($learning["groups"]) ? $learning["groups"] : array();
+		$groups_by_metric = isset($learning["groups_by_metric"]) && is_array($learning["groups_by_metric"]) ? $learning["groups_by_metric"] : array();
+		$score_mode = isset($learning["score_mode"]) ? (string)$learning["score_mode"] : "best_so_far";
+		$metric_scores = isset($groups_by_metric[$score_mode][$group]) && is_array($groups_by_metric[$score_mode][$group]) ? $groups_by_metric[$score_mode][$group] : (isset($groups[$group]) && is_array($groups[$group]) ? $groups[$group] : array());
+		$models = array_keys($metric_scores);
+		usort($models, function ($left, $right) use ($metric_scores) {
+			return ($metric_scores[$right] ?? 0) <=> ($metric_scores[$left] ?? 0);
+		});
+		$models = array_slice($models, 0, 6);
+		$stage_groups = isset($learning["stage_groups"]) && is_array($learning["stage_groups"]) ? $learning["stage_groups"] : array();
+		$stage_labels = array_keys($stage_groups);
+		$early_stage = count($stage_labels) ? (string)$stage_labels[0] : "";
+		$late_stage = count($stage_labels) ? (string)$stage_labels[count($stage_labels) - 1] : "";
+		$evidence = isset($learning["group_evidence"][$group]) && is_array($learning["group_evidence"][$group]) ? $learning["group_evidence"][$group] : array();
+		$max_evidence = count($evidence) ? max(array_map("floatval", array_values($evidence))) : 0.0;
+		$palette = array(
+			array("#0ea5e9", "rgba(14,165,233,0.13)"),
+			array("#8b5cf6", "rgba(139,92,246,0.13)"),
+			array("#f97316", "rgba(249,115,22,0.13)"),
+			array("#10b981", "rgba(16,185,129,0.13)"),
+			array("#ef4444", "rgba(239,68,68,0.13)"),
+			array("#64748b", "rgba(100,116,139,0.13)"),
+		);
+		$labels = array("Best so far", "Final", "Early", "Late", "Evidence");
+		$traces = array();
+		$max_quality = 0.0;
+		$model_index = 0;
+		foreach ($models as $model) {
+			$model = (string)$model;
+			$best = isset($groups_by_metric["best_so_far"][$group][$model]) && is_numeric($groups_by_metric["best_so_far"][$group][$model]) ? (float)$groups_by_metric["best_so_far"][$group][$model] : 0.0;
+			$final = isset($groups_by_metric["final"][$group][$model]) && is_numeric($groups_by_metric["final"][$group][$model]) ? (float)$groups_by_metric["final"][$group][$model] : 0.0;
+			$early = $early_stage !== "" && isset($stage_groups[$early_stage][$group][$model]) && is_numeric($stage_groups[$early_stage][$group][$model]) ? (float)$stage_groups[$early_stage][$group][$model] : 0.0;
+			$late = $late_stage !== "" && isset($stage_groups[$late_stage][$group][$model]) && is_numeric($stage_groups[$late_stage][$group][$model]) ? (float)$stage_groups[$late_stage][$group][$model] : 0.0;
+			$run_count = isset($evidence[$model]) ? (float)$evidence[$model] : 0.0;
+			$evidence_score = $max_evidence > 0.0 ? $run_count / $max_evidence : 0.0;
+			$values = array(
+				max(0.0, min(1.0, $best)),
+				max(0.0, min(1.0, $final)),
+				max(0.0, min(1.0, $early)),
+				max(0.0, min(1.0, $late)),
+				max(0.0, min(1.0, $evidence_score)),
+			);
+			$max_quality = max($max_quality, $values[0], $values[1], $values[2], $values[3]);
+			$theta = $labels;
+			$radius = $values;
+			$theta[] = $labels[0];
+			$radius[] = $values[0];
+			$color = $palette[$model_index % count($palette)];
+			$traces[] = array(
+				"type" => "scatterpolar",
+				"r" => $radius,
+				"theta" => $theta,
+				"fill" => "toself",
+				"fillcolor" => $color[1],
+				"name" => $model,
+				"line" => array("color" => $color[0], "width" => 2),
+				"hovertemplate" => "%{theta}: %{r:.3f}<extra>" . ao_l_escape($model) . "</extra>",
+			);
+			$model_index += 1;
+		}
+		if ($max_quality <= 0.0) {
+			$traces = array();
+		}
+		return array(
+			"kind" => "polar",
+			"traces" => $traces,
+			"layout" => array(
+				"polar" => array(
+					"radialaxis" => array("range" => array(0, 1), "tickvals" => array(0, 0.5, 1), "tickfont" => array("size" => 10), "gridcolor" => "#e2e8f0"),
+					"angularaxis" => array("tickfont" => array("size" => 11), "gridcolor" => "#e2e8f0"),
+				),
+			),
+		);
+	}
 	function ao_l_examples($case): void {
 		if (!is_array($case) || !isset($case["examples"]) || !is_array($case["examples"])) {
 			return;
@@ -347,12 +571,18 @@
 			$url = isset($example["url"]) ? (string)$example["url"] : (isset($example["path"]) ? (string)$example["path"] : "");
 			echo "<figure class='ao_l_example'>";
 			if ($url !== "" && ($kind === "image" || $kind === "plot")) {
+				echo "<a class='ao_l_example_link' href='" . ao_l_escape($url) . "' data-lightbox='" . ao_l_escape($title) . "' aria-label='Open " . ao_l_escape($title) . " larger'>";
 				echo "<img src='" . ao_l_escape($url) . "' alt='" . ao_l_escape($title) . "' loading='lazy'>";
+				echo "</a>";
 			}
 			if ($text !== "") {
 				echo "<pre>" . ao_l_escape($text) . "</pre>";
 			}
-			echo "<figcaption><strong>" . ao_l_escape($title) . "</strong> <span>" . ao_l_escape($kind) . "</span></figcaption>";
+			echo "<figcaption><strong>" . ao_l_escape($title) . "</strong> <span>" . ao_l_escape($kind) . "</span>";
+			if ($url !== "" && ($kind === "image" || $kind === "plot")) {
+				echo " <span class='ao_l_zoom_hint'>click to enlarge</span>";
+			}
+			echo "</figcaption>";
 			echo "</figure>";
 		}
 	}
@@ -680,6 +910,19 @@
 	.ao_l_bars { display: grid; gap: 8px; }
 	.ao_l_bar_row { display: grid; grid-template-columns: minmax(110px, 1.1fr) 2.3fr 42px; gap: 9px; align-items: center; font-size: 12px; }
 	.ao_l_bar_row code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.ao_l_bar_clickable { cursor: pointer; border-radius: 8px; padding: 3px 6px; margin: 0 -6px; transition: background .12s ease; }
+	.ao_l_bar_clickable:hover { background: #f1f5f9; }
+	.ao_l_bar_clickable.is-open { background: #e0f2fe; }
+	.ao_l_bar_clickable:focus-visible { outline: 2px solid #0ea5e9; outline-offset: 2px; }
+	.ao_l_score_breakdown { display: none; margin: 2px 0 10px; padding: 10px 12px; border-left: 3px solid #0ea5e9; background: #f8fafc; border-radius: 0 10px 10px 0; }
+	.ao_l_score_breakdown.is-open { display: block; }
+	.ao_l_score_reason strong { color: #0f172a; font-size: 12px; }
+	.ao_l_score_reason p { margin: 4px 0 9px; color: #475569; font-size: 11px; line-height: 1.5; }
+	.ao_l_score_table_wrap { overflow-x: auto; }
+	.ao_l_score_table { margin-top: 0; width: 100%; min-width: 560px; }
+	.ao_l_score_table th, .ao_l_score_table td { padding: 5px 7px; font-size: 10px; }
+	.ao_l_score_takeaway { margin: 8px 0 0; color: #475569; font-size: 11px; line-height: 1.5; }
+	.ao_l_score_takeaway strong { color: #0f172a; }
 	.ao_l_bar { height: 9px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
 	.ao_l_bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0ea5e9, #6366f1); }
 	.ao_l_formula { margin: 8px 0 12px; overflow-x: auto; }
@@ -697,7 +940,14 @@
 	.ao_l_plot .plot-container { border-radius: 12px; }
 	.ao_l_examples { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 	.ao_l_example { margin: 0; width: 250px; padding: 9px; border-radius: 12px; background: #ffffff !important; border: 1px solid #cbd5e1; color: #0f172a !important; }
+	.ao_l_example_link { display: block; cursor: zoom-in; }
 	.ao_l_example img { display: block; width: 100%; height: auto; max-height: 180px; object-fit: contain; border-radius: 9px; background: #ffffff !important; border: 1px solid #e2e8f0; box-sizing: border-box; }
+	.ao_l_zoom_hint { display: block; margin-top: 3px; color: #0ea5e9; font-size: 9px; font-weight: 600; letter-spacing: .02em; }
+	.ao_l_lightbox { display: none; position: fixed; inset: 0; z-index: 10000; align-items: center; justify-content: center; padding: 28px; background: rgba(2,6,23,.78); backdrop-filter: blur(4px); }
+	.ao_l_lightbox.is-open { display: flex; }
+	.ao_l_lightbox img { max-width: 94vw; max-height: 88vh; border-radius: 12px; box-shadow: 0 24px 80px rgba(0,0,0,.45); background: #ffffff; }
+	.ao_l_lightbox_close { position: fixed; top: 18px; right: 22px; width: 38px; height: 38px; border: 0; border-radius: 999px; background: rgba(255,255,255,.92); color: #0f172a; font-size: 22px; line-height: 1; cursor: pointer; }
+	.ao_l_no_scroll { overflow: hidden; }
 	.ao_l_example pre { margin: 0; max-height: 180px; overflow: auto; white-space: pre-wrap; font-size: 10px; line-height: 1.45; color: #0f172a !important; background: #f8fafc !important; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px; box-sizing: border-box; }
 	.ao_l_example figcaption { margin-top: 7px; font-size: 10px; color: #475569 !important; }
 	.ao_l_example figcaption strong { display: block; color: #0f172a !important; font-size: 11px; }
@@ -907,11 +1157,13 @@
 				</div>
 				<div class="ao_l_bars">
 					<?php foreach ($top_models as $row): ?>
-						<div class="ao_l_bar_row">
+						<?php $score_panel_id = ao_l_dom_id("score_" . $group . "_" . $row["model"]); ?>
+						<div class="ao_l_bar_row ao_l_bar_clickable" role="button" tabindex="0" data-score-toggle="<?php echo ao_l_escape($score_panel_id); ?>" aria-expanded="false" title="Click for the score breakdown">
 							<code><?php echo ao_l_escape($row["model"]); ?></code>
 							<div class="ao_l_bar"><i style="width: <?php echo ao_l_width($row["score"]); ?>%"></i></div>
 							<span><?php echo ao_l_escape(number_format($row["score"], 3)); ?></span>
 						</div>
+						<?php ao_l_render_score_breakdown($learning, $group, (string)$row["model"], $score_panel_id); ?>
 					<?php endforeach; ?>
 				</div>
 				<?php $anatomy_shown = 0; foreach ($case_details as $case_for_anatomy): ?>
@@ -1000,6 +1252,41 @@
 			</article>
 		<?php endforeach; ?>
 		</div>
+
+		<?php if (count($groups)): ?>
+			<h2>Model strengths and weaknesses</h2>
+			<p class="ao_l_muted">Each spider chart compares the top measured models in a group. Scores are 0..1. Evidence is the number of measured runs scaled to the most-measured model in that group.</p>
+			<div class="ao_l_grid">
+				<?php foreach ($groups as $radar_group => $radar_scores): ?>
+					<?php
+						$radar_group = (string)$radar_group;
+						$radar_payload = ao_l_radar_payload($learning, $radar_group);
+						if (!count($radar_payload["traces"])) {
+							continue;
+						}
+						$radar_json = json_encode($radar_payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+						if ($radar_json === false) {
+							continue;
+						}
+						$radar_id = ao_l_dom_id("radar_" . $radar_group);
+					?>
+					<article class="ao_l_card">
+						<div class="ao_l_head">
+							<div>
+								<h3>Model strengths · <?php echo ao_l_escape(str_replace("_", " ", $radar_group)); ?></h3>
+								<div class="ao_l_meta">
+									<span class="ao_l_chip"><?php echo ao_l_escape((string)count($radar_payload["traces"])); ?> top models</span>
+									<span class="ao_l_chip alt">score 0..1</span>
+									<span class="ao_l_chip alt"><?php echo ao_l_escape(str_replace("_", " ", $score_mode)); ?></span>
+								</div>
+							</div>
+						</div>
+						<div class="ao_l_plot" id="<?php echo ao_l_escape($radar_id); ?>" data-plot="<?php echo ao_l_escape($radar_json); ?>"></div>
+						<p class="ao_l_muted">Best so far and final are the two measured aggregate scores. Early and late are the first and last stage score. Evidence is run count, not quality. Click a model in the legend to hide its polygon.</p>
+					</article>
+				<?php endforeach; ?>
+			</div>
+		<?php endif; ?>
 
 		<?php
 			$preview_groups = array();
@@ -1213,9 +1500,10 @@
 					return;
 				}
 				var layout = payload.layout || {};
+				var isPolar = payload.kind === "polar" || (payload.traces[0] && payload.traces[0].type === "scatterpolar");
 				layout.autosize = true;
-				layout.height = 330;
-				layout.margin = {l: 58, r: 178, t: 22, b: 48};
+				layout.height = isPolar ? 390 : 330;
+				layout.margin = isPolar ? {l: 30, r: 178, t: 18, b: 28} : {l: 58, r: 178, t: 22, b: 48};
 				layout.legend = {
 					orientation: "v",
 					x: 1.02,
@@ -1284,6 +1572,96 @@
 		} else {
 			renderPlots();
 		}
+	})();
+	(function () {
+		function closeScorePanels(except) {
+			Array.prototype.slice.call(document.querySelectorAll(".ao_l_score_breakdown.is-open")).forEach(function (panel) {
+				if (panel === except) {
+					return;
+				}
+				panel.classList.remove("is-open");
+				var toggle = document.querySelector('[data-score-toggle="' + panel.id + '"]');
+				if (toggle) {
+					toggle.classList.remove("is-open");
+					toggle.setAttribute("aria-expanded", "false");
+				}
+			});
+		}
+		function toggleScore(row) {
+			var panelId = row.getAttribute("data-score-toggle");
+			var panel = panelId ? document.getElementById(panelId) : null;
+			if (!panel) {
+				return;
+			}
+			var opening = !panel.classList.contains("is-open");
+			closeScorePanels(opening ? panel : null);
+			panel.classList.toggle("is-open", opening);
+			row.classList.toggle("is-open", opening);
+			row.setAttribute("aria-expanded", opening ? "true" : "false");
+		}
+		document.addEventListener("click", function (event) {
+			var row = event.target.closest(".ao_l_bar_clickable");
+			if (row) {
+				toggleScore(row);
+			}
+		});
+		document.addEventListener("keydown", function (event) {
+			if (event.key !== "Enter" && event.key !== " ") {
+				return;
+			}
+			var row = document.activeElement && document.activeElement.closest ? document.activeElement.closest(".ao_l_bar_clickable") : null;
+			if (row) {
+				event.preventDefault();
+				toggleScore(row);
+			}
+		});
+	})();
+	(function () {
+		var overlay = document.createElement("div");
+		overlay.className = "ao_l_lightbox";
+		overlay.setAttribute("role", "dialog");
+		overlay.setAttribute("aria-modal", "true");
+		overlay.innerHTML = "<button type='button' class='ao_l_lightbox_close' aria-label='Close enlarged image'>×</button><img alt=''>";
+		document.body.appendChild(overlay);
+		var image = overlay.querySelector("img");
+		var previousFocus = null;
+		function closeLightbox() {
+			overlay.classList.remove("is-open");
+			document.body.classList.remove("ao_l_no_scroll");
+			image.removeAttribute("src");
+			if (previousFocus && previousFocus.focus) {
+				previousFocus.focus();
+			}
+		}
+		function openLightbox(link) {
+			var source = link.getAttribute("href");
+			if (!source) {
+				return;
+			}
+			previousFocus = link;
+			image.src = source;
+			var thumb = link.querySelector("img");
+			image.alt = link.getAttribute("data-lightbox") || (thumb ? thumb.alt : "") || "Enlarged example";
+			overlay.classList.add("is-open");
+			document.body.classList.add("ao_l_no_scroll");
+			overlay.querySelector(".ao_l_lightbox_close").focus();
+		}
+		document.addEventListener("click", function (event) {
+			var link = event.target.closest(".ao_l_example_link");
+			if (link) {
+				event.preventDefault();
+				openLightbox(link);
+				return;
+			}
+			if (event.target === overlay || event.target.closest(".ao_l_lightbox_close")) {
+				closeLightbox();
+			}
+		});
+		document.addEventListener("keydown", function (event) {
+			if (event.key === "Escape" && overlay.classList.contains("is-open")) {
+				closeLightbox();
+			}
+		});
 	})();
 </script>
 <script>

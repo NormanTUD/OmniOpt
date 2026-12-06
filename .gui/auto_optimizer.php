@@ -16,6 +16,7 @@
 		OmniOpt run folder and to the decision and metric files that explain the choices.
 		The same index can be used to build a meta run from many individual runs.
 	</p>
+	<p>New to AUTO? Read the <a href="tutorials?tutorial=auto_optimizer">practical AUTO tutorial</a>.</p>
 	<?php if ($defaults_file): ?>
 		<p>Central defaults: <code>.tools/auto_optimizer_defaults.json</code></p>
 	<?php else: ?>

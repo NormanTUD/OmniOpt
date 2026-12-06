@@ -200,6 +200,8 @@ def _cases(catalog: Dict[str, Any], problems: Sequence[str], size_name: str) -> 
                 "parameters": copy.deepcopy(group["parameters"]),
                 "run_program": _replace_size(str(group["run_program"]), size_name),
                 "result_names": copy.deepcopy(group["result_names"]),
+                "formula": str(group.get("formula", "")),
+                "examples": copy.deepcopy(group.get("examples", [])),
                 "extra_args": [],
             }
         )
@@ -301,6 +303,8 @@ def _catalog_summary(catalog: Dict[str, Any]) -> Dict[str, Any]:
                 "title": group["title"],
                 "auto_groups": group["auto_groups"],
                 "supports": group["supports"],
+                "formula": group.get("formula", ""),
+                "examples": group.get("examples", []),
                 "real_datasets": group.get("real_datasets", []),
             }
             for name, group in catalog["problem_groups"].items()

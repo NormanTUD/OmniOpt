@@ -183,6 +183,119 @@ def test_learning_scores_cover_max_and_multi_objective() -> None:
         _check(scores["BOTORCH_MODULAR"] == 0.0, "the weaker multi-objective model did not score 0")
         _check(learning["best_model_by_group"]["multi_objective"] == "OPTUNA_NSGAII", "the best model was not recorded")
         _check(learning["case_scores"]["case"]["OPTUNA_NSGAII"] == 1.0, "max and min results were not combined")
+        _check("result_names" not in json.dumps(learning), "result names leaked into the learning data")
+        _check(learning["score_mode"] == "best_so_far", "the learning score mode is missing")
+        _check("case_auc_scores" in learning and "stage_groups" in learning, "the convergence measurements are missing")
+        behavior = learning["provenance"]["cases"][0]["result_behavior"]
+        _check(behavior["modes"] == ["min", "max", "min"], "the objective modes were not stored positionally")
+
+
+def test_measurements_store_curves_without_result_names() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        path = os.path.join(tmp_dir, "results.csv")
+        with open(path, "w", encoding="utf-8", newline="") as stream:
+            stream.write("trial_status,exit_code,LOSS,SCORE\n")
+            stream.write("COMPLETED,0,10,1\n")
+            stream.write("COMPLETED,0,8,3\n")
+            stream.write("COMPLETED,0,9,2\n")
+            stream.write("COMPLETED,0,5,4\n")
+        measurements = auto.auto_meta_read_measurements(
+            path,
+            [("LOSS", "min"), ("SCORE", "max")],
+        )
+        _check(measurements["completed"] == 4, "the completed trials were not counted")
+        _check(measurements["results"][0]["values"] == [10.0, 8.0, 9.0, 5.0], "the curve was not read")
+        _check(measurements["results"][0]["best_so_far"] == [10.0, 8.0, 8.0, 5.0], "best-so-far is wrong")
+        _check(measurements["results"][1]["best_so_far"] == [1.0, 3.0, 3.0, 4.0], "max best-so-far is wrong")
+        _check("LOSS" not in json.dumps(measurements), "result names leaked into the measurement")
+        _check(measurements["results"][0]["stages"]["60-100"] == 5.0, "stage best is wrong")
+
+
+def test_incompatible_models_are_skipped_and_canonicalized() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        config = _make_config(tmp_dir)
+        case = config.cases[0]
+        _check(auto.auto_meta_canonical_model("optuna_bruteforce") == "OPTUNA_BruteForce", "the model case was not normalized")
+        _check(auto.auto_meta_model_skip_reason("OPTUNA_BruteForce", case) == "", "a valid Optuna model was skipped")
+        _check("range" in auto.auto_meta_model_skip_reason("FACTORIAL", case), "FACTORIAL with range was not skipped")
+        case.result_specs = [("RESULT", "min")]
+        _check("at least two" in auto.auto_meta_model_skip_reason("OPTUNA_NSGAII", case), "multi-objective-only model was not skipped")
+
+
+def test_fork_commands_reuse_the_seed_run() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        config = _make_config(tmp_dir)
+        case = config.cases[0]
+        seed = config.seeds[0]
+        seed_command = auto.auto_meta_build_seed_command(config, case, seed, "seed_exp")
+        fork_command = auto.auto_meta_build_fork_command(
+            config, case, config.settings[1], seed, "fork_exp", "/tmp/seed_run"
+        )
+        _check("SOBOL" in seed_command, "the seed run is not SOBOL")
+        _check("--continue_previous_job" in fork_command, "the fork does not continue the seed run")
+        _check("/tmp/seed_run" in fork_command, "the fork lost the seed run folder")
+        _check(fork_command[fork_command.index("--num_random_steps") + 1] == "0", "the fork repeats SOBOL steps")
+        expected_model = config.settings[1].model or config.model
+        _check(fork_command[fork_command.index("--model") + 1] == expected_model, "the fork lost the optimizer")
+
+
+def test_learning_stores_curves_and_difficulty() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        config = _make_config(tmp_dir)
+        case = config.cases[0]
+        case.auto_groups = ["smooth_low_dimensional"]
+        path = os.path.join(tmp_dir, "results.csv")
+        with open(path, "w", encoding="utf-8", newline="") as stream:
+            stream.write("trial_status,exit_code,RESULT\n")
+            stream.write("COMPLETED,0,10\n")
+            stream.write("COMPLETED,0,7\n")
+            stream.write("COMPLETED,0,4\n")
+        measurements = auto.auto_meta_read_measurements(path, case.result_specs)
+        entry = {
+            "case_id": case.case_id,
+            "model": "BOTORCH_MODULAR",
+            "auto_groups": case.auto_groups,
+            "success": True,
+            "seed": 1,
+            "run_folder": tmp_dir,
+            "runtime_seconds": 12.0,
+            "best_values": {"RESULT": 4.0},
+            "measurements": measurements,
+        }
+        learning = auto.auto_meta_build_learning([entry], config)
+        curves = learning["provenance"]["cases"][0]["models"]["BOTORCH_MODULAR"]["curves"]
+        _check(curves and curves[0][0]["best_so_far"] == [10.0, 7.0, 4.0], "the learning file lost the curve")
+        _check(learning["provenance"]["cases"][0]["difficulty"] == "tiny", "the difficulty class is missing")
+        _check("BOTORCH_MODULAR" in learning["difficulty_model_scores"]["tiny"], "difficulty scores are missing")
+
+
+def test_real_run_learning_updates_and_replaces() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        run_folder = os.path.join(tmp_dir, "run")
+        os.makedirs(run_folder)
+        with open(os.path.join(run_folder, "results.csv"), "w", encoding="utf-8", newline="") as stream:
+            stream.write("trial_status,exit_code,RESULT\n")
+            stream.write("COMPLETED,0,9\n")
+            stream.write("COMPLETED,0,3\n")
+        learning_path = os.path.join(tmp_dir, "auto_optimizer_learning.json")
+        for _ in range(2):
+            auto.auto_meta_record_real_run(
+                learning_path,
+                run_folder,
+                [("RESULT", "min")],
+                model="BOTORCH_MODULAR",
+                selected_model="OPTUNA_TPE",
+                labels=["smooth_low_dimensional"],
+                groups={"smooth_low_dimensional": 1.0},
+                n_observations=2,
+                parameter_features={"n_parameters": 2, "kinds": {"range": 2}},
+            )
+        with open(learning_path, "r", encoding="utf-8") as stream:
+            learning = json.load(stream)
+        _check(len(learning["real_runs"]) == 1, "the real run was duplicated")
+        _check(learning["real_runs"][0]["selected_model"] == "OPTUNA_TPE", "the real run model is missing")
+        _check("smooth_low_dimensional" in learning["real_run_group_model_scores"], "the real group score is missing")
+        _check("RESULT" not in json.dumps(learning), "a real result name leaked into the learning file")
 
 
 def test_index_keeps_normal_runs() -> None:
@@ -206,6 +319,11 @@ def main() -> int:
         test_statistics_and_files,
         test_live_progress_writes_gui_snapshot,
         test_learning_scores_cover_max_and_multi_objective,
+        test_measurements_store_curves_without_result_names,
+        test_incompatible_models_are_skipped_and_canonicalized,
+        test_fork_commands_reuse_the_seed_run,
+        test_learning_stores_curves_and_difficulty,
+        test_real_run_learning_updates_and_replaces,
         test_index_keeps_normal_runs,
     ]
     for test in tests:

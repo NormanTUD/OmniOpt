@@ -86,6 +86,13 @@ AO_DEFAULT_GROUPS = [
     "plateau_or_stagnation",
 ]
 
+AO_STAGE_BUCKETS = (
+    ("0-10", 0.10),
+    ("10-30", 0.30),
+    ("30-60", 0.60),
+    ("60-100", 1.00),
+)
+
 
 @dataclass
 class AOObservation:
@@ -119,6 +126,8 @@ class AODecision:
     explanation: List[str]
     labels: List[str]
     changed_model: bool
+    progress_fraction: float = 0.0
+    stage: str = ""
     status: str = "ok"
 
 
@@ -148,6 +157,7 @@ class AOState:
         completed_jobs: int = 0,
         fixed_sobol_steps: int = 0,
         current_model: str = "",
+        progress_fraction: float = 0.0,
     ) -> AODecision:
         """Measure, classify and choose a model for the next batch."""
         defaults = self.get_defaults()
@@ -162,6 +172,7 @@ class AOState:
             batch_index=self.batch_index,
             defaults=defaults,
             site_signature=auto_site_signature(observations, result_names, parameter_names),
+            progress_fraction=progress_fraction,
         )
         self.last_decision = decision
         self.history.append(asdict(decision))
@@ -244,12 +255,39 @@ def _ao_merge_learning_defaults(defaults: Dict[str, Any], learning_path: str) ->
                 continue
             if math.isfinite(numeric):
                 target[str(model)] = max(0.0, min(1.0, numeric))
+    real_scores = learning.get("real_run_group_model_scores")
+    if isinstance(real_scores, dict):
+        for group, model_stats in real_scores.items():
+            target = groups.setdefault(str(group), {})
+            if not isinstance(target, dict):
+                target = {}
+                groups[str(group)] = target
+            if not isinstance(model_stats, dict):
+                continue
+            for model, stats in model_stats.items():
+                if not isinstance(stats, dict):
+                    continue
+                score = stats.get("score")
+                if isinstance(score, (int, float)) and math.isfinite(float(score)):
+                    numerical_score = max(0.0, min(1.0, float(score)))
+                    model_name = str(model)
+                    if model_name in target:
+                        weight = min(5.0, max(1.0, float(stats.get("count", 1) or 1)))
+                        target[model_name] = (target[model_name] * 5.0 + numerical_score * weight) / (5.0 + weight)
+                    else:
+                        target[model_name] = numerical_score
     defaults["learning"] = {
         "source": learning_path,
         "meta_run_id": learning.get("meta_run_id", ""),
         "meta_run_name": learning.get("meta_run_name", ""),
         "generated_at": learning.get("generated_at", ""),
+        "score_mode": learning.get("score_mode", ""),
         "best_model_by_group": learning.get("best_model_by_group", {}),
+        "stage_groups": learning.get("stage_groups", {}),
+        "stage_best_model_by_group": learning.get("stage_best_model_by_group", {}),
+        "difficulty_model_scores": learning.get("difficulty_model_scores", {}),
+        "real_run_group_model_scores": learning.get("real_run_group_model_scores", {}),
+        "real_run_count": len(learning.get("real_runs", [])) if isinstance(learning.get("real_runs"), list) else 0,
     }
     return defaults
 
@@ -1576,6 +1614,18 @@ def _ao_jitter(model: str, signature: str, batch_index: int, amount: float) -> f
     return (generator.random() - 0.5) * amount
 
 
+def auto_stage_label(progress_fraction: float) -> str:
+    """Map progress through the evaluation budget to a learned stage bucket."""
+    try:
+        fraction = max(0.0, min(1.0, float(progress_fraction)))
+    except (TypeError, ValueError):
+        fraction = 0.0
+    for label, upper in AO_STAGE_BUCKETS:
+        if fraction <= upper:
+            return label
+    return AO_STAGE_BUCKETS[-1][0]
+
+
 def auto_recommend_algorithms(
     metrics: Dict[str, Any],
     classification: Dict[str, Any],
@@ -1583,11 +1633,19 @@ def auto_recommend_algorithms(
     current_model: str = "",
     batch_index: int = 0,
     site_signature: str = "",
+    progress_fraction: float = 0.0,
 ) -> List[Dict[str, Any]]:
     """Rank every viable existing OmniOpt model with explicit reasons."""
     config = defaults or _ao_builtin_defaults()
     models = config.get("models", {})
     group_map = config.get("groups", {})
+    stage = auto_stage_label(progress_fraction)
+    learning = config.get("learning", {})
+    stage_groups = learning.get("stage_groups", {}) if isinstance(learning, dict) else {}
+    if isinstance(stage_groups, dict):
+        learned_stage_map = stage_groups.get(stage)
+        if isinstance(learned_stage_map, dict) and learned_stage_map:
+            group_map = learned_stage_map
     default_score = float(config.get("default_group_score", 0.3))
     settings = config.get("selection", {})
     amount = float(settings.get("exploration_jitter", 0.03))
@@ -1660,6 +1718,7 @@ def auto_build_decision(
     batch_index: int,
     defaults: Optional[Dict[str, Any]] = None,
     site_signature: str = "",
+    progress_fraction: float = 0.0,
 ) -> AODecision:
     """Build the full decision record from the current measurements."""
     config = defaults or _ao_builtin_defaults()
@@ -1673,6 +1732,7 @@ def auto_build_decision(
         current_model=current_model,
         batch_index=batch_index,
         site_signature=signature,
+        progress_fraction=progress_fraction,
     )
     selected, selection_reasons = auto_pick_recommendation(recommendations, current_model, config)
     selected_model = str(selected.get("model", config.get("selection", {}).get("fallback_model", "BOTORCH_MODULAR")))
@@ -1704,6 +1764,8 @@ def auto_build_decision(
         explanation=explanation,
         labels=list(classification.get("labels", [])),
         changed_model=bool(current_model) and selected_model != current_model,
+        progress_fraction=float(progress_fraction),
+        stage=auto_stage_label(progress_fraction),
     )
 
 
@@ -1758,6 +1820,8 @@ def _ao_decision_csv_row(decision: AODecision) -> Dict[str, Any]:
         "n_observations": decision.n_observations,
         "completed_jobs": decision.completed_jobs,
         "fixed_sobol_steps": decision.fixed_sobol_steps,
+        "progress_fraction": decision.progress_fraction,
+        "stage": decision.stage,
         "selected_model": decision.selected_model,
         "previous_model": decision.previous_model,
         "changed_model": decision.changed_model,

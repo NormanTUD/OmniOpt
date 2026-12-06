@@ -71,6 +71,9 @@
 		"gui.php",
 		"tutorials.php",
 		"share.php",
+		"auto_optimizer.php",
+		"auto_optimizer_learning.php",
+		"auto_optimizer_live.php",
 		"usage_stats.php",
 		"search.php",
 		"404.php",
@@ -82,7 +85,7 @@
 		add_offline_file($urls, $root, $page);
 	}
 
-	$rewrite_pages = ["index", "gui", "tutorials", "share", "usage_stats", "search"];
+	$rewrite_pages = ["index", "gui", "tutorials", "share", "auto_optimizer", "auto_optimizer_learning", "usage_stats", "search"];
 
 	foreach ($rewrite_pages as $page) {
 		if (is_file($root . "/" . $page . ".php")) {

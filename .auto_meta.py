@@ -17,6 +17,7 @@ import re
 import shlex
 import statistics
 import subprocess
+import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -33,6 +34,20 @@ META_INDEX_LIMIT = 10000
 META_STATS_LIMIT = 100
 META_STATS_MAX_ROWS = 500
 
+META_SUPPORTED_MODELS = [
+    "SOBOL", "FACTORIAL", "SAASBO", "BOTORCH_MODULAR", "UNIFORM", "BO_MIXED",
+    "RANDOMFOREST", "EXTERNAL_GENERATOR", "PSEUDORANDOM", "TPE",
+    "OPTUNA_TPE", "OPTUNA_CMAES", "OPTUNA_GP", "OPTUNA_RANDOM", "OPTUNA_GRID",
+    "OPTUNA_QMC", "OPTUNA_BruteForce", "OPTUNA_NSGAII", "OPTUNA_NSGAIII",
+    "OPTUNA_MOTPE", "AUTO",
+]
+META_MODEL_BY_UPPER = {str(name).upper(): name for name in META_SUPPORTED_MODELS}
+META_SINGLE_OBJECTIVE_ONLY = {
+    "RANDOMFOREST", "TPE", "OPTUNA_TPE", "OPTUNA_CMAES", "OPTUNA_GP",
+    "OPTUNA_RANDOM", "OPTUNA_GRID", "OPTUNA_QMC", "OPTUNA_BruteForce",
+}
+META_MULTI_OBJECTIVE_ONLY = {"OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE"}
+
 PrintFunction = Callable[[str], None]
 RunnerFunction = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -46,6 +61,8 @@ class MetaCase:
     result_specs: List[Tuple[str, str]]
     extra_args: List[str] = field(default_factory=list)
     auto_groups: List[str] = field(default_factory=list)
+    examples: List[Dict[str, Any]] = field(default_factory=list)
+    formula: str = ""
 
 
 @dataclass
@@ -73,6 +90,9 @@ class MetaConfig:
     omniopt_cmd: str
     baseline_setting: str
     dry_run: bool = False
+    score_mode: str = "best_so_far"
+    profile: str = "full"
+    fork_sobol: bool = True
 
 
 def auto_meta_safe_name(value: str) -> str:
@@ -195,6 +215,9 @@ def auto_meta_make_case(data: Dict[str, Any]) -> MetaCase:
     if not isinstance(raw_groups, list):
         raise ValueError(f"Case '{case_id}' needs an auto_groups list.")
     auto_groups = [str(item) for item in raw_groups if str(item).strip()]
+    raw_examples = data.get("examples") or []
+    examples = [item for item in raw_examples if isinstance(item, dict)] if isinstance(raw_examples, list) else []
+    formula = str(data.get("formula") or data.get("latex") or "")
     return MetaCase(
         case_id=case_id,
         description=description,
@@ -203,6 +226,8 @@ def auto_meta_make_case(data: Dict[str, Any]) -> MetaCase:
         result_specs=result_specs,
         extra_args=extra_args,
         auto_groups=auto_groups,
+        examples=examples,
+        formula=formula,
     )
 
 
@@ -221,8 +246,45 @@ def auto_meta_make_setting(data: Dict[str, Any], index: int) -> MetaSetting:
     setting_id = auto_meta_safe_name(str(data.get("id") or data.get("setting_id") or f"setting_{index}"))
     description = str(data.get("description") or "")
     extra_args = [str(item) for item in (data.get("extra_args") or [])]
-    model = str(data.get("model") or _auto_meta_model_from_args(extra_args))
+    model = auto_meta_canonical_model(str(data.get("model") or _auto_meta_model_from_args(extra_args)))
     return MetaSetting(setting_id=setting_id, description=description, extra_args=extra_args, model=model)
+
+
+def auto_meta_canonical_model(model: str) -> str:
+    """Return the canonical model spelling, or the original text if unknown."""
+    text = str(model).strip()
+    if not text:
+        return text
+    return META_MODEL_BY_UPPER.get(text.upper(), text)
+
+
+def _auto_meta_has_range_parameter(case: MetaCase) -> bool:
+    for parameter in case.parameters:
+        if len(parameter) > 1 and str(parameter[1]).strip().lower() == "range":
+            return True
+    return False
+
+
+def auto_meta_model_skip_reason(
+    model: str,
+    case: MetaCase,
+    extra_args: Sequence[str] = (),
+) -> str:
+    """Explain why a model/case combination cannot be executed, or return ''."""
+    canonical = auto_meta_canonical_model(model)
+    if not canonical:
+        return "No model was configured."
+    if canonical not in META_MODEL_BY_UPPER.values():
+        return f"Model '{model}' is not supported by OmniOpt."
+    objectives = len(case.result_specs)
+    if canonical in META_SINGLE_OBJECTIVE_ONLY and objectives != 1:
+        return f"{canonical} only supports one result, but the case has {objectives}."
+    if canonical in META_MULTI_OBJECTIVE_ONLY and objectives < 2:
+        return f"{canonical} needs at least two results, but the case has {objectives}."
+    if canonical == "FACTORIAL" and _auto_meta_has_range_parameter(case):
+        if "--gridsearch" not in {str(item) for item in extra_args}:
+            return "FACTORIAL cannot run with range parameters without --gridsearch."
+    return ""
 
 
 def auto_meta_parse_seeds(raw: Any) -> List[int]:
@@ -299,11 +361,17 @@ def auto_meta_config_from_dict(
     if not output_dir_value:
         output_dir_value = os.path.join(tools_dir, "meta_runs", auto_meta_safe_name(meta_run_id))
     output_dir = str(output_dir_value)
-    seeds = auto_meta_parse_seeds(_meta_cli_or_data(args, "seeds", data, "seeds", None))
+    profile = str(getattr(args, "profile", None) or data.get("profile") or "full").lower()
+    if profile not in ("quick", "full"):
+        raise ValueError("profile must be quick or full.")
+    raw_seeds = _meta_cli_or_data(args, "seeds", data, "seeds", None)
+    if raw_seeds is None:
+        raw_seeds = [1] if profile == "quick" else [1, 2, 3, 4, 5]
+    seeds = auto_meta_parse_seeds(raw_seeds)
     max_eval = int(_meta_cli_or_data(args, "max_eval", data, "max_eval", 5))
     random_steps = int(_meta_cli_or_data(args, "num_random_steps", data, "num_random_steps", 2))
     parallel_jobs = int(_meta_cli_or_data(args, "num_parallel_jobs", data, "num_parallel_jobs", 1))
-    model = str(getattr(args, "model", None) or data.get("model") or "AUTO")
+    model = auto_meta_canonical_model(str(getattr(args, "model", None) or data.get("model") or "AUTO"))
     base_args = [str(item) for item in (data.get("base_args") or [])]
     base_args.extend(auto_meta_base_args_from_args(args))
     cli_extra = [str(item) for item in (getattr(args, "extra_arg", None) or [])]
@@ -355,6 +423,10 @@ def auto_meta_config_from_dict(
     if not baseline_value:
         baseline_value = settings[0].setting_id
     baseline = str(baseline_value)
+    score_mode = str(_meta_cli_or_data(args, "score_mode", data, "score_mode", "best_so_far")).lower()
+    if score_mode not in ("final", "best_so_far", "both"):
+        raise ValueError("score_mode must be final, best_so_far or both.")
+    fork_sobol = bool(_meta_cli_or_data(args, "fork_sobol", data, "fork_sobol", True))
     known_settings = {setting.setting_id for setting in settings}
     if baseline not in known_settings:
         raise ValueError(f"Baseline setting '{baseline}' is not one of: {', '.join(sorted(known_settings))}.")
@@ -382,6 +454,9 @@ def auto_meta_config_from_dict(
         omniopt_cmd=omniopt_cmd,
         baseline_setting=baseline,
         dry_run=bool(getattr(args, "dry_run", False)),
+        score_mode=score_mode,
+        profile=profile,
+        fork_sobol=fork_sobol,
     )
 
 
@@ -402,6 +477,70 @@ def auto_meta_build_command(
         "--num_random_steps", str(config.num_random_steps),
         "--num_parallel_jobs", str(config.num_parallel_jobs),
         "--model", setting.model or config.model,
+    ]
+    command.extend(config.base_args)
+    command.extend(case.extra_args)
+    command.extend(setting.extra_args)
+    command.append("--run_program")
+    command.append(case.run_program)
+    command.append("--result_names")
+    command.extend(f"{result_name}={result_mode}" for result_name, result_mode in case.result_specs)
+    for parameter in case.parameters:
+        command.append("--parameter")
+        command.extend(parameter)
+    return command
+
+
+def auto_meta_build_seed_command(
+    config: MetaConfig,
+    case: MetaCase,
+    seed: int,
+    experiment_name: str,
+) -> List[str]:
+    """Build the shared initial SOBOL run that every optimizer forks from."""
+    steps = max(1, int(config.num_random_steps))
+    command = [
+        config.omniopt_cmd,
+        "--experiment_name", experiment_name,
+        "--run_dir", os.path.join(config.output_dir, "runs"),
+        "--seed", str(seed),
+        "--max_eval", str(steps),
+        "--num_random_steps", str(steps),
+        "--num_parallel_jobs", str(config.num_parallel_jobs),
+        "--model", "SOBOL",
+    ]
+    command.extend(config.base_args)
+    command.extend(case.extra_args)
+    command.append("--run_program")
+    command.append(case.run_program)
+    command.append("--result_names")
+    command.extend(f"{result_name}={result_mode}" for result_name, result_mode in case.result_specs)
+    for parameter in case.parameters:
+        command.append("--parameter")
+        command.extend(parameter)
+    return command
+
+
+def auto_meta_build_fork_command(
+    config: MetaConfig,
+    case: MetaCase,
+    setting: MetaSetting,
+    seed: int,
+    experiment_name: str,
+    seed_run_folder: str,
+) -> List[str]:
+    """Continue from the shared SOBOL run with exactly the same start points."""
+    remaining = max(1, int(config.max_eval) - int(config.num_random_steps))
+    command = [
+        config.omniopt_cmd,
+        "--experiment_name", experiment_name,
+        "--run_dir", os.path.join(config.output_dir, "runs"),
+        "--seed", str(seed),
+        "--max_eval", str(remaining),
+        "--num_random_steps", "0",
+        "--num_parallel_jobs", str(config.num_parallel_jobs),
+        "--model", setting.model or config.model,
+        "--continue_previous_job", seed_run_folder,
     ]
     command.extend(config.base_args)
     command.extend(case.extra_args)
@@ -458,6 +597,221 @@ def auto_meta_read_best_values(
     except OSError:
         return best
     return best
+
+
+META_STAGE_BUCKETS = (
+    ("0-10", 0.10),
+    ("10-30", 0.30),
+    ("30-60", 0.60),
+    ("60-100", 1.00),
+)
+
+
+def _auto_meta_is_completed(row: Dict[str, str]) -> bool:
+    status = str(row.get("trial_status", "COMPLETED")).upper()
+    exit_code = str(row.get("exit_code", "0")).strip()
+    return status in ("COMPLETED", "") and exit_code in ("0", "")
+
+
+def _auto_meta_best_so_far(values: Sequence[float], mode: str) -> List[float]:
+    best: List[float] = []
+    current: Optional[float] = None
+    for value in values:
+        if current is None:
+            current = value
+        elif mode == "min":
+            current = min(current, value)
+        else:
+            current = max(current, value)
+        best.append(float(current))
+    return best
+
+
+def _auto_meta_distribution(values: Sequence[float]) -> Dict[str, Any]:
+    if not values:
+        return {}
+    finite = [float(value) for value in values if math.isfinite(float(value))]
+    if not finite:
+        return {}
+    absolute = [abs(value) for value in finite]
+    return {
+        "count": len(finite),
+        "min": min(finite),
+        "max": max(finite),
+        "mean": statistics.mean(finite),
+        "median": statistics.median(finite),
+        "std": statistics.pstdev(finite) if len(finite) > 1 else 0.0,
+        "span": max(finite) - min(finite),
+        "abs_max": max(absolute),
+        "abs_median": statistics.median(absolute),
+        "near_zero_fraction": sum(1 for value in finite if abs(value) <= 1e-9) / len(finite),
+        "negative_fraction": sum(1 for value in finite if value < 0.0) / len(finite),
+        "positive_fraction": sum(1 for value in finite if value > 0.0) / len(finite),
+        "unique_ratio": len(set(finite)) / len(finite),
+    }
+
+
+def _auto_meta_stage_best(best_so_far: Sequence[float]) -> Dict[str, float]:
+    stages: Dict[str, float] = {}
+    if not best_so_far:
+        return stages
+    for label, fraction in META_STAGE_BUCKETS:
+        index = max(0, min(len(best_so_far) - 1, math.ceil(len(best_so_far) * fraction) - 1))
+        stages[label] = float(best_so_far[index])
+    return stages
+
+
+def auto_meta_read_measurements(
+    results_path: str,
+    result_specs: Sequence[Tuple[str, str]],
+) -> Dict[str, Any]:
+    """Read objective curves and convergence behavior from a results file.
+
+    The learning file intentionally does not need the result names. Each
+    configured result becomes one positional entry with its min/max mode and
+    numeric shape, so the same measurement works for loss, accuracy or any
+    other black-box output.
+    """
+    if not os.path.exists(results_path):
+        return {"n_observations": 0, "completed": 0, "failed": 0, "results": [], "stages": {}}
+    rows: List[Dict[str, str]] = []
+    try:
+        with open(results_path, mode="r", encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+    except OSError:
+        return {"n_observations": 0, "completed": 0, "failed": 0, "results": [], "stages": {}}
+    if not rows:
+        return {"n_observations": 0, "completed": 0, "failed": 0, "results": [], "stages": {}}
+    fieldnames = set(rows[0].keys())
+    available = [(name, mode) for name, mode in result_specs if name in fieldnames]
+    completed_rows = [row for row in rows if _auto_meta_is_completed(row)]
+    results: List[Dict[str, Any]] = []
+    stage_accumulator: Dict[str, Dict[str, List[float]]] = {label: {} for label, _ in META_STAGE_BUCKETS}
+    for name, mode in available:
+        values: List[float] = []
+        for row in completed_rows:
+            raw = str(row.get(name, "")).strip()
+            if not raw:
+                continue
+            try:
+                value = float(raw)
+            except ValueError:
+                continue
+            if math.isfinite(value):
+                values.append(value)
+        if not values:
+            continue
+        best_so_far = _auto_meta_best_so_far(values, mode)
+        shape = _auto_meta_distribution(values)
+        entry = {
+            "mode": mode,
+            "values": values,
+            "best_so_far": best_so_far,
+            "initial": values[0],
+            "final_best": best_so_far[-1],
+            "auc": statistics.mean(best_so_far),
+            "improvement": abs(values[0] - best_so_far[-1]),
+            "shape": shape,
+            "stages": _auto_meta_stage_best(best_so_far),
+        }
+        results.append(entry)
+        for label, value in entry["stages"].items():
+            stage_accumulator[label].setdefault(str(len(results) - 1), []).append(value)
+    stage_means: Dict[str, Dict[str, float]] = {}
+    for label, per_result in stage_accumulator.items():
+        if not per_result:
+            continue
+        stage_means[label] = {
+            index: statistics.mean(values)
+            for index, values in per_result.items()
+            if values
+        }
+    return {
+        "n_observations": len(rows),
+        "completed": len(completed_rows),
+        "failed": len(rows) - len(completed_rows),
+        "results": results,
+        "stages": stage_means,
+    }
+
+
+def auto_meta_parameter_features(case: MetaCase) -> Dict[str, Any]:
+    """Summarize the black-box parameter space without domain assumptions."""
+    kinds: Dict[str, int] = {}
+    parameters: List[Dict[str, Any]] = []
+    range_count = 0
+    choice_count = 0
+    log_scale_count = 0
+    integer_count = 0
+    for tokens in case.parameters:
+        name = str(tokens[0]) if tokens else ""
+        kind = str(tokens[1]).strip().lower() if len(tokens) > 1 else "unknown"
+        kinds[kind] = kinds.get(kind, 0) + 1
+        parameter: Dict[str, Any] = {"name": name, "kind": kind}
+        if kind == "range":
+            range_count += 1
+            if len(tokens) >= 4:
+                try:
+                    parameter["lower"] = float(tokens[2])
+                    parameter["upper"] = float(tokens[3])
+                except ValueError:
+                    pass
+            value_type = str(tokens[4]).lower() if len(tokens) > 4 else "float"
+            parameter["value_type"] = value_type
+            if value_type == "int":
+                integer_count += 1
+            if len(tokens) > 5:
+                parameter["log_scale"] = str(tokens[5]).lower() == "true"
+                if parameter["log_scale"]:
+                    log_scale_count += 1
+        elif kind == "choice":
+            choice_count += 1
+            parameter["value_count"] = max(0, len(tokens) - 2)
+        parameters.append(parameter)
+    return {
+        "n_parameters": len(case.parameters),
+        "kinds": kinds,
+        "range_count": range_count,
+        "choice_count": choice_count,
+        "integer_count": integer_count,
+        "log_scale_count": log_scale_count,
+        "parameters": parameters,
+    }
+
+
+def auto_meta_difficulty(features: Dict[str, Any], runtime_seconds: float = 0.0) -> str:
+    """Return a small, human readable difficulty class from shape and cost."""
+    count = int(features.get("n_parameters", 0))
+    if count <= 3:
+        label = "tiny"
+    elif count <= 8:
+        label = "small"
+    elif count <= 20:
+        label = "medium"
+    elif count <= 50:
+        label = "large"
+    else:
+        label = "very_large"
+    if runtime_seconds >= 600 and label in ("tiny", "small"):
+        return "expensive"
+    if runtime_seconds >= 120 and label in ("tiny", "small", "medium"):
+        return "costly"
+    return label
+
+
+def auto_meta_result_behavior(measurements: Dict[str, Any]) -> Dict[str, Any]:
+    """Describe result directions and numeric behavior without result names."""
+    results = measurements.get("results") if isinstance(measurements.get("results"), list) else []
+    modes = [str(item.get("mode", "min")) for item in results if isinstance(item, dict)]
+    shapes = [item.get("shape", {}) for item in results if isinstance(item, dict)]
+    return {
+        "n_objectives": len(results),
+        "modes": modes,
+        "all_min": bool(modes) and all(mode == "min" for mode in modes),
+        "all_max": bool(modes) and all(mode == "max" for mode in modes),
+        "mixed_min_max": "min" in modes and "max" in modes,
+        "shapes": shapes,
+    }
 
 
 def auto_meta_find_run_folder(run_root: str, experiment_name: str) -> str:
@@ -777,75 +1131,255 @@ def auto_meta_write_stats(
     return json_path, csv_path, global_path
 
 
-def auto_meta_build_learning(
-    entries: Sequence[Dict[str, Any]],
-    config: MetaConfig,
-) -> Dict[str, Any]:
-    """Turn explicit model benchmark runs into AUTO group/model scores."""
-    case_specs = {case.case_id: case.result_specs for case in config.cases}
-    case_groups = {case.case_id: list(case.auto_groups) for case in config.cases}
-    settings_models = {setting.model for setting in config.settings if setting.model}
-    values: Dict[str, Dict[str, Dict[str, List[float]]]] = {}
-    for entry in entries:
-        if not entry.get("success"):
+def _auto_meta_result_series(entry: Dict[str, Any], specs: Sequence[Tuple[str, str]]) -> List[Dict[str, Any]]:
+    """Return positional result series for one run, with a best-value fallback."""
+    measurements = entry.get("measurements")
+    if isinstance(measurements, dict) and isinstance(measurements.get("results"), list):
+        results = measurements["results"]
+        if len(results) == len(specs):
+            return [item for item in results if isinstance(item, dict)]
+    fallback: List[Dict[str, Any]] = []
+    best_values = entry.get("best_values") if isinstance(entry.get("best_values"), dict) else {}
+    for name, mode in specs:
+        value = best_values.get(name)
+        if value is None:
             continue
-        case_id = str(entry.get("case_id", ""))
-        model = str(entry.get("model", ""))
-        if not case_id or not model:
-            continue
-        if not case_groups.get(case_id) and isinstance(entry.get("auto_groups"), list):
-            case_groups[case_id] = [str(item) for item in entry["auto_groups"]]
-        for result_name, _mode in case_specs.get(case_id, []):
-            value = _entry_value(entry, result_name)
-            if value is None:
-                continue
-            values.setdefault(case_id, {}).setdefault(model, {}).setdefault(result_name, []).append(value)
-    case_scores: Dict[str, Dict[str, float]] = {}
-    for case_id, model_values in values.items():
-        result_modes = dict(case_specs[case_id])
-        per_result: Dict[str, Dict[str, float]] = {}
-        for result_name, mode in result_modes.items():
-            means = {
-                model: statistics.mean(series)
-                for model, result_values in model_values.items()
-                if (series := result_values.get(result_name))
-            }
-            if not means:
-                continue
-            best = min(means.values()) if mode == "min" else max(means.values())
-            worst = max(means.values()) if mode == "min" else min(means.values())
-            for model, mean_value in means.items():
-                if abs(best - worst) <= 1e-15:
-                    score = 0.5
-                elif mode == "min":
-                    score = (worst - mean_value) / (worst - best)
-                else:
-                    score = (mean_value - worst) / (best - worst)
-                per_result.setdefault(result_name, {})[model] = max(0.0, min(1.0, score))
-        if per_result:
-            all_models = sorted({model for scores in per_result.values() for model in scores})
-            case_scores[case_id] = {
-                model: statistics.mean(
-                    scores[model] for scores in per_result.values() if model in scores
-                )
-                for model in all_models
-            }
+        number = float(value)
+        fallback.append({
+            "mode": mode,
+            "values": [number],
+            "best_so_far": [number],
+            "initial": number,
+            "final_best": number,
+            "auc": number,
+            "improvement": 0.0,
+            "shape": {},
+            "stages": {label: number for label, _fraction in META_STAGE_BUCKETS},
+        })
+    return fallback
+
+
+def _auto_meta_normalize(values_by_model: Dict[str, float], mode: str) -> Dict[str, float]:
+    if not values_by_model:
+        return {}
+    best = min(values_by_model.values()) if mode == "min" else max(values_by_model.values())
+    worst = max(values_by_model.values()) if mode == "min" else min(values_by_model.values())
+    scores: Dict[str, float] = {}
+    for model, value in values_by_model.items():
+        if abs(best - worst) <= 1e-15:
+            scores[model] = 0.5
+        elif mode == "min":
+            scores[model] = (worst - value) / (worst - best)
+        else:
+            scores[model] = (value - worst) / (best - worst)
+        scores[model] = max(0.0, min(1.0, scores[model]))
+    return scores
+
+
+def _auto_meta_group_scores(
+    case_scores: Dict[str, Dict[str, float]],
+    case_groups: Dict[str, List[str]],
+) -> Dict[str, Dict[str, float]]:
     grouped: Dict[str, Dict[str, List[float]]] = {}
     for case_id, model_scores in case_scores.items():
         for group in case_groups.get(case_id, []):
             for model, score in model_scores.items():
                 grouped.setdefault(group, {}).setdefault(model, []).append(score)
-    groups = {
+    return {
         group: {
             model: round(statistics.mean(series), 4)
             for model, series in sorted(model_values.items())
         }
         for group, model_values in sorted(grouped.items())
     }
-    best_by_group = {
+
+
+def _auto_meta_best_by_group(groups: Dict[str, Dict[str, float]]) -> Dict[str, str]:
+    return {
         group: max(model_values.items(), key=lambda item: item[1])[0]
         for group, model_values in groups.items()
         if model_values
+    }
+
+
+def _auto_meta_case_scores(
+    raw: Dict[str, Dict[str, Dict[str, List[float]]]],
+    case_specs: Dict[str, List[Tuple[str, str]]],
+    metric: str,
+) -> Dict[str, Dict[str, float]]:
+    case_scores: Dict[str, Dict[str, float]] = {}
+    for case_id, model_values in raw.items():
+        modes = dict(case_specs.get(case_id, []))
+        per_result: Dict[int, Dict[str, float]] = {}
+        for model, result_map in model_values.items():
+            for index, series in result_map.items():
+                if not series:
+                    continue
+                per_result.setdefault(index, {})[model] = (
+                    statistics.mean(series)
+                )
+        if not per_result:
+            continue
+        combined: Dict[str, List[float]] = {}
+        for index_key, means in per_result.items():
+            index = int(index_key)
+            specs = case_specs.get(case_id, [])
+            mode = specs[index][1] if index < len(specs) else "min"
+            for model, score in _auto_meta_normalize(means, mode).items():
+                combined.setdefault(model, []).append(score)
+        case_scores[case_id] = {
+            model: statistics.mean(scores) for model, scores in combined.items()
+        }
+    return case_scores
+
+
+def auto_meta_build_learning(
+    entries: Sequence[Dict[str, Any]],
+    config: MetaConfig,
+) -> Dict[str, Any]:
+    """Turn explicit model benchmark runs into AUTO group/model measurements."""
+    case_specs = {case.case_id: case.result_specs for case in config.cases}
+    case_groups = {case.case_id: list(case.auto_groups) for case in config.cases}
+    case_by_id = {case.case_id: case for case in config.cases}
+    settings_models = {auto_meta_canonical_model(setting.model) for setting in config.settings if setting.model}
+    final_values: Dict[str, Dict[str, Dict[str, List[float]]]] = {}
+    auc_values: Dict[str, Dict[str, Dict[str, List[float]]]] = {}
+    stage_values: Dict[str, Dict[str, Dict[str, Dict[str, List[float]]]]] = {
+        label: {} for label, _fraction in META_STAGE_BUCKETS
+    }
+    case_models: Dict[str, Dict[str, Any]] = {}
+    for entry in entries:
+        if not entry.get("success"):
+            continue
+        case_id = str(entry.get("case_id", ""))
+        model = auto_meta_canonical_model(str(entry.get("model", "")))
+        if not case_id or not model:
+            continue
+        if not case_groups.get(case_id) and isinstance(entry.get("auto_groups"), list):
+            case_groups[case_id] = [str(item) for item in entry["auto_groups"]]
+        specs = case_specs.get(case_id, [])
+        series = _auto_meta_result_series(entry, specs)
+        if not series:
+            continue
+        for index, result in enumerate(series):
+            mode = str(result.get("mode", specs[index][1] if index < len(specs) else "min"))
+            final = result.get("final_best")
+            auc = result.get("auc")
+            if final is not None:
+                final_values.setdefault(case_id, {}).setdefault(model, {}).setdefault(str(index), []).append(float(final))
+            if auc is not None:
+                auc_values.setdefault(case_id, {}).setdefault(model, {}).setdefault(str(index), []).append(float(auc))
+            stages = result.get("stages") if isinstance(result.get("stages"), dict) else {}
+            for label in stage_values:
+                value = stages.get(label)
+                if value is not None:
+                    stage_values[label].setdefault(case_id, {}).setdefault(model, {}).setdefault(str(index), []).append(float(value))
+        model_summary = case_models.setdefault(case_id, {}).setdefault(model, {
+            "seeds": [],
+            "runs": [],
+            "final": [],
+            "auc": [],
+            "stages": {},
+            "curves": [],
+            "result_modes": [mode for _name, mode in specs],
+        })
+        model_summary["seeds"].append(entry.get("seed"))
+        model_summary["runs"].append({
+            "seed": entry.get("seed"),
+            "run_folder": entry.get("run_folder", ""),
+            "runtime_seconds": entry.get("runtime_seconds"),
+            "success": bool(entry.get("success")),
+        })
+        model_summary["final"].append([result.get("final_best") for result in series])
+        model_summary["auc"].append([result.get("auc") for result in series])
+        model_summary["curves"].append([
+            {
+                "mode": result.get("mode"),
+                "values": result.get("values", []),
+                "best_so_far": result.get("best_so_far", []),
+                "auc": result.get("auc"),
+                "final_best": result.get("final_best"),
+                "improvement": result.get("improvement"),
+                "stages": result.get("stages", {}),
+                "shape": result.get("shape", {}),
+            }
+            for result in series
+        ])
+        for label in stage_values:
+            model_summary["stages"].setdefault(label, []).append(
+                [result.get("stages", {}).get(label) for result in series]
+            )
+    case_scores = _auto_meta_case_scores(final_values, case_specs, "final")
+    case_auc_scores = _auto_meta_case_scores(auc_values, case_specs, "auc")
+    case_stage_scores: Dict[str, Dict[str, Dict[str, float]]] = {}
+    for label, values in stage_values.items():
+        scores = _auto_meta_case_scores(values, case_specs, label)
+        if scores:
+            case_stage_scores[label] = scores
+    groups_final = _auto_meta_group_scores(case_scores, case_groups)
+    groups_auc = _auto_meta_group_scores(case_auc_scores, case_groups)
+    groups_combined: Dict[str, Dict[str, List[float]]] = {}
+    for source in (groups_final, groups_auc):
+        for group, model_values in source.items():
+            for model, score in model_values.items():
+                groups_combined.setdefault(group, {}).setdefault(model, []).append(score)
+    groups_combined_scores = {
+        group: {
+            model: round(statistics.mean(series), 4)
+            for model, series in sorted(model_values.items())
+        }
+        for group, model_values in sorted(groups_combined.items())
+    }
+    score_mode = str(getattr(config, "score_mode", "best_so_far") or "best_so_far").lower()
+    if score_mode == "final":
+        groups = groups_final
+    elif score_mode == "both":
+        groups = groups_combined_scores
+    else:
+        groups = groups_auc
+    best_by_group = _auto_meta_best_by_group(groups)
+    stage_groups: Dict[str, Dict[str, Dict[str, float]]] = {}
+    stage_best: Dict[str, Dict[str, str]] = {}
+    for label, scores in case_stage_scores.items():
+        grouped = _auto_meta_group_scores(scores, case_groups)
+        if grouped:
+            stage_groups[label] = grouped
+            stage_best[label] = _auto_meta_best_by_group(grouped)
+    provenance_cases: List[Dict[str, Any]] = []
+    difficulty_scores: Dict[str, Dict[str, List[float]]] = {}
+    for case in config.cases:
+        measurements = case_models.get(case.case_id, {})
+        features = auto_meta_parameter_features(case)
+        runtimes = [
+            float(run.get("runtime_seconds") or 0.0)
+            for model_info in measurements.values()
+            for run in model_info.get("runs", [])
+        ]
+        average_runtime = statistics.mean(runtimes) if runtimes else 0.0
+        difficulty = auto_meta_difficulty(features, average_runtime)
+        for model, score in case_scores.get(case.case_id, {}).items():
+            difficulty_scores.setdefault(difficulty, {}).setdefault(model, []).append(score)
+        provenance_cases.append({
+            "case_id": case.case_id,
+            "description": case.description,
+            "auto_groups": list(case.auto_groups),
+            "formula": case.formula,
+            "difficulty": difficulty,
+            "average_runtime_seconds": average_runtime,
+            "parameter_features": features,
+            "result_behavior": {
+                "n_objectives": len(case.result_specs),
+                "modes": [mode for _name, mode in case.result_specs],
+            },
+            "models": measurements,
+            "examples": getattr(case, "examples", []),
+        })
+    difficulty_model_scores = {
+        difficulty: {
+            model: round(statistics.mean(series), 4)
+            for model, series in sorted(model_values.items())
+        }
+        for difficulty, model_values in sorted(difficulty_scores.items())
     }
     return {
         "version": META_VERSION,
@@ -854,24 +1388,127 @@ def auto_meta_build_learning(
         "meta_run_id": config.meta_run_id,
         "meta_run_name": config.meta_run_name,
         "seeds": list(config.seeds),
-        "models": sorted(settings_models),
+        "score_mode": score_mode,
+        "models": sorted(model for model in settings_models if model),
         "groups": groups,
+        "groups_by_metric": {
+            "final": groups_final,
+            "best_so_far": groups_auc,
+            "combined": groups_combined_scores,
+        },
         "best_model_by_group": best_by_group,
+        "stage_groups": stage_groups,
+        "stage_best_model_by_group": stage_best,
         "case_scores": case_scores,
+        "case_auc_scores": case_auc_scores,
+        "case_stage_scores": case_stage_scores,
+        "difficulty_model_scores": difficulty_model_scores,
         "provenance": {
             "output_dir": config.output_dir,
             "baseline_setting": config.baseline_setting,
-            "cases": [
-                {
-                    "case_id": case.case_id,
-                    "description": case.description,
-                    "auto_groups": list(case.auto_groups),
-                    "result_names": [f"{name}={mode}" for name, mode in case.result_specs],
-                }
-                for case in config.cases
-            ],
+            "score_mode": score_mode,
+            "cases": provenance_cases,
         },
     }
+
+
+def _auto_meta_result_quality(measurements: Dict[str, Any]) -> float:
+    """Return a bounded relative-improvement quality for cross-run summaries."""
+    values: List[float] = []
+    for result in measurements.get("results", []) if isinstance(measurements.get("results"), list) else []:
+        initial = result.get("initial")
+        final = result.get("final_best")
+        if initial is None or final is None:
+            continue
+        scale = max(abs(float(initial)), abs(float(final)), 1e-12)
+        relative = abs(float(initial) - float(final)) / scale
+        values.append(1.0 - math.exp(-max(0.0, relative)))
+    return statistics.mean(values) if values else 0.0
+
+
+def auto_meta_record_real_run(
+    learning_path: str,
+    run_folder: str,
+    result_specs: Sequence[Tuple[str, str]],
+    model: str,
+    selected_model: str,
+    labels: Sequence[str],
+    groups: Dict[str, Any],
+    n_observations: int,
+    parameter_features: Optional[Dict[str, Any]] = None,
+    metrics: Optional[Dict[str, Any]] = None,
+    seed: Optional[int] = None,
+    examples: Optional[Sequence[Dict[str, Any]]] = None,
+    max_real_runs: int = 2000,
+) -> Dict[str, Any]:
+    """Append or replace one real AUTO run in the shared learning file.
+
+    This only touches measurement data. It never changes the current run's
+    optimizer choice, so runs with fixed non-AUTO models behave exactly as
+    before.
+    """
+    learning = auto_meta_load_json(learning_path)
+    if not isinstance(learning, dict):
+        learning = {
+            "version": META_VERSION,
+            "kind": "omniopt_auto_optimizer_learning",
+            "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "groups": {},
+            "best_model_by_group": {},
+            "real_runs": [],
+            "real_run_group_model_scores": {},
+        }
+    results_path = os.path.join(run_folder, META_RESULTS_FILENAME)
+    measurements = auto_meta_read_measurements(results_path, result_specs)
+    features = dict(parameter_features or {})
+    runtime_metrics = metrics.get("runtime_metrics", {}) if isinstance(metrics, dict) else {}
+    average_runtime = float(runtime_metrics.get("median_run_time", 0.0) or 0.0)
+    difficulty = auto_meta_difficulty(features, average_runtime)
+    quality = _auto_meta_result_quality(measurements)
+    record = {
+        "run_folder": os.path.abspath(run_folder),
+        "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "model": auto_meta_canonical_model(model),
+        "selected_model": auto_meta_canonical_model(selected_model),
+        "seed": seed,
+        "labels": list(labels),
+        "groups": groups,
+        "n_observations": int(n_observations),
+        "parameter_features": features,
+        "result_behavior": auto_meta_result_behavior(measurements),
+        "measurements": measurements,
+        "difficulty": difficulty,
+        "quality": quality,
+        "examples": [item for item in (examples or []) if isinstance(item, dict)],
+    }
+    real_runs = learning.get("real_runs")
+    if not isinstance(real_runs, list):
+        real_runs = []
+    real_runs = [
+        run for run in real_runs
+        if not (isinstance(run, dict) and run.get("run_folder") == record["run_folder"])
+    ]
+    real_runs.append(record)
+    learning["real_runs"] = real_runs[-max_real_runs:]
+    learning["generated_at"] = record["updated_at"]
+    grouped_quality: Dict[str, Dict[str, List[float]]] = {}
+    for run in learning["real_runs"]:
+        if not isinstance(run, dict):
+            continue
+        run_model = str(run.get("selected_model") or "")
+        run_quality = float(run.get("quality", 0.0) or 0.0)
+        for group in run.get("labels", []) if isinstance(run.get("labels"), list) else []:
+            grouped_quality.setdefault(str(group), {}).setdefault(run_model, []).append(run_quality)
+    learning["real_run_group_model_scores"] = {
+        group: {
+            model: {"count": len(series), "score": round(statistics.mean(series), 6)}
+            for model, series in sorted(model_values.items())
+            if series
+        }
+        for group, model_values in sorted(grouped_quality.items())
+    }
+    auto_meta_write_json(learning_path, learning)
+    return record
 
 
 def auto_meta_write_learning(
@@ -954,19 +1591,79 @@ def auto_meta_run(
     os.makedirs(run_root, exist_ok=True)
     os.makedirs(log_root, exist_ok=True)
     entries: List[Dict[str, Any]] = []
+    skipped: List[Dict[str, Any]] = []
     total = len(config.cases) * len(config.settings) * len(config.seeds)
     index = 0
+    seed_cache: Dict[Tuple[str, int], str] = {}
     for case in config.cases:
-        for setting in config.settings:
-            for seed in config.seeds:
+        for seed in config.seeds:
+            seed_folder = ""
+            if config.fork_sobol and int(config.num_random_steps) > 0:
+                seed_name = auto_meta_safe_name(
+                    f"{config.meta_run_id}_{case.case_id}_s{seed}_sobol_seed"
+                )
+                seed_command = auto_meta_build_seed_command(config, case, seed, seed_name)
+                if config.dry_run:
+                    printer("[auto-meta] dry run seed: " + " ".join(shlex.quote(part) for part in seed_command))
+                    seed_folder = "<dry-run-seed>"
+                else:
+                    seed_tools = os.path.join(config.output_dir, "run_tools", seed_name)
+                    os.makedirs(seed_tools, exist_ok=True)
+                    seed_env = os.environ.copy()
+                    seed_env["OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR"] = seed_tools
+                    seed_env["DONT_SHOW_DONT_INSTALL_MESSAGE"] = "1"
+                    seed_log = os.path.join(log_root, seed_name + ".log")
+                    printer(f"[auto-meta] seed SOBOL case={case.case_id} seed={seed}")
+                    seed_rc, _seed_output = auto_meta_stream_command(seed_command, seed_env, seed_log, printer)
+                    if seed_rc == 0:
+                        seed_folder = auto_meta_find_run_folder(run_root, seed_name)
+                    if not seed_folder:
+                        printer(
+                            f"[auto-meta] seed run failed for case={case.case_id} seed={seed}; "
+                            "falling back to independent runs for this case/seed."
+                        )
+                seed_cache[(case.case_id, seed)] = seed_folder
+            for setting in config.settings:
+                skip_reason = auto_meta_model_skip_reason(
+                    setting.model or config.model,
+                    case,
+                    [*config.base_args, *case.extra_args, *setting.extra_args],
+                )
                 index += 1
                 experiment_name = auto_meta_safe_name(
                     f"{config.meta_run_id}_{case.case_id}_{setting.setting_id}_s{seed}"
                 )
-                command = auto_meta_build_command(config, case, setting, seed, experiment_name)
+                if skip_reason:
+                    skipped_entry = {
+                        "version": META_VERSION,
+                        "kind": "omniopt_auto_optimizer_meta_run_skipped",
+                        "meta_run_id": config.meta_run_id,
+                        "meta_run_name": config.meta_run_name,
+                        "case_id": case.case_id,
+                        "setting_id": setting.setting_id,
+                        "model": setting.model or config.model,
+                        "seed": seed,
+                        "reason": skip_reason,
+                    }
+                    skipped.append(skipped_entry)
+                    auto_meta_write_index(os.path.join(config.tools_dir, META_INDEX_FILENAME), [skipped_entry])
+                    printer(
+                        f"[auto-meta] {index}/{total} skip case={case.case_id} "
+                        f"setting={setting.setting_id} model={setting.model or config.model}: {skip_reason}"
+                    )
+                    continue
+                seed_folder = seed_cache.get((case.case_id, seed), "")
+                if seed_folder:
+                    command = auto_meta_build_fork_command(
+                        config, case, setting, seed, experiment_name, seed_folder
+                    )
+                    fork_mode = "exact_sobol"
+                else:
+                    command = auto_meta_build_command(config, case, setting, seed, experiment_name)
+                    fork_mode = "independent"
                 printer(
                     f"[auto-meta] {index}/{total} case={case.case_id} "
-                    f"setting={setting.setting_id} seed={seed}"
+                    f"setting={setting.setting_id} seed={seed} fork={fork_mode}"
                 )
                 if config.dry_run:
                     printer("[auto-meta] dry run: " + " ".join(shlex.quote(part) for part in command))
@@ -981,10 +1678,14 @@ def auto_meta_run(
                 return_code, output_text = auto_meta_stream_command(command, env, log_path, printer)
                 elapsed = time.time() - started
                 run_folder = auto_meta_find_run_folder(run_root, experiment_name)
+                results_path = os.path.join(run_folder, META_RESULTS_FILENAME) if run_folder else ""
                 best_values = auto_meta_read_best_values(
-                    os.path.join(run_folder, META_RESULTS_FILENAME),
+                    results_path,
                     case.result_specs,
                 ) if run_folder else {}
+                measurements = auto_meta_read_measurements(results_path, case.result_specs) if run_folder else {}
+                parameter_features = auto_meta_parameter_features(case)
+                result_behavior = auto_meta_result_behavior(measurements)
                 success = return_code == 0 and bool(best_values)
                 run_manifest = auto_meta_load_json(
                     os.path.join(run_folder, META_RUN_MANIFEST_FILENAME)
@@ -1010,6 +1711,8 @@ def auto_meta_run(
                     "setting_description": setting.description,
                     "model": setting.model or config.model,
                     "seed": seed,
+                    "fork_mode": fork_mode,
+                    "seed_run_folder": seed_folder,
                     "run_index": index,
                     "run_folder": os.path.abspath(run_folder) if run_folder else "",
                     "output_dir": config.output_dir,
@@ -1020,7 +1723,10 @@ def auto_meta_run(
                     "success": success,
                     "runtime_seconds": elapsed,
                     "best_values": best_values,
-                    "result_names": [name for name, _ in case.result_specs],
+                    "result_modes": [mode for _, mode in case.result_specs],
+                    "measurements": measurements,
+                    "parameter_features": parameter_features,
+                    "result_behavior": result_behavior,
                     "selected_model": run_manifest.get("selected_model", ""),
                     "labels": run_manifest.get("labels", []),
                     "n_observations": run_manifest.get("n_observations", 0),
@@ -1046,10 +1752,14 @@ def auto_meta_run(
         "tools_dir": config.tools_dir,
         "model": config.model,
         "seeds": config.seeds,
+        "profile": config.profile,
+        "score_mode": config.score_mode,
+        "fork_sobol": config.fork_sobol,
         "cases": [case.case_id for case in config.cases],
         "settings": [setting.setting_id for setting in config.settings],
         "dry_run": config.dry_run,
         "entries": entries,
+        "skipped": skipped,
     }
     auto_meta_write_json(os.path.join(config.output_dir, "manifest.json"), manifest)
     if not config.dry_run:
@@ -1082,6 +1792,7 @@ def auto_meta_build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tools-dir", default=None, help="Folder that receives the shared meta index.")
     parser.add_argument("--omniopt-cmd", default=None, help="Path to the omniopt executable.")
     parser.add_argument("--model", default=None, help="OmniOpt model, normally AUTO.")
+    parser.add_argument("--profile", choices=("quick", "full"), default=None, help="quick=1 seed, full=5 seeds when --seeds is not given.")
     parser.add_argument("--seeds", default=None, help="Comma separated seeds, for example 1,2,3.")
     parser.add_argument("--max-eval", type=int, default=None, help="Completed evaluations per run.")
     parser.add_argument("--num-random-steps", type=int, default=None, help="Fixed SOBOL steps per run.")
@@ -1100,15 +1811,33 @@ def auto_meta_build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--result-name", action="append", default=None, help="Result name and mode, for example loss" + "=" + "min.")
     parser.add_argument("--extra-arg", action="append", default=None, help="Extra OmniOpt flag added to every setting.")
     parser.add_argument("--baseline-setting", default=None, help="Setting used for paired comparisons.")
+    parser.add_argument("--score-mode", choices=("final", "best_so_far", "both"), default=None, help="Optimizer comparison metric: final best, best-so-far AUC, or both.")
+    parser.add_argument("--no-fork-sobol", dest="fork_sobol", action="store_false", default=None, help="Run every setting independently instead of forking the same initial SOBOL points.")
     parser.add_argument("--dry-run", action="store_true", help="Print commands without executing them.")
     parser.add_argument("--debug", action="store_true", help="Show a traceback for unexpected errors.")
     return parser
 
 
+def _auto_meta_normalize_extra_args(argv: Sequence[str]) -> List[str]:
+    """Allow ``--extra-arg --flag`` without argparse eating the flag as an option."""
+    normalized: List[str] = []
+    index = 0
+    while index < len(argv):
+        token = str(argv[index])
+        if token == "--extra-arg" and index + 1 < len(argv):
+            normalized.append("--extra-arg=" + str(argv[index + 1]))
+            index += 2
+            continue
+        normalized.append(token)
+        index += 1
+    return normalized
+
+
 def auto_meta_main(argv: Optional[Sequence[str]] = None, printer: PrintFunction = print) -> int:
     """CLI entry point used by the root ``omniopt_auto_meta`` script."""
     parser = auto_meta_build_parser()
-    args = parser.parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    args = parser.parse_args(_auto_meta_normalize_extra_args(raw_argv))
     try:
         data: Dict[str, Any] = {}
         if args.config:
@@ -1122,6 +1851,7 @@ def auto_meta_main(argv: Optional[Sequence[str]] = None, printer: PrintFunction 
         printer(f"[auto-meta] output:   {config.output_dir}")
         printer(f"[auto-meta] cases:    {', '.join(case.case_id for case in config.cases)}")
         printer(f"[auto-meta] settings: {', '.join(setting.setting_id for setting in config.settings)}")
+        printer(f"[auto-meta] profile:  {config.profile}")
         printer(f"[auto-meta] seeds:    {', '.join(str(seed) for seed in config.seeds)}")
         manifest = auto_meta_run(config, printer=printer)
         if config.dry_run:

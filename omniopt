@@ -2640,6 +2640,7 @@ joined_valid_occ_types: str = ", ".join(valid_occ_types)
 
 SUPPORTED_MODELS = ["SOBOL", "FACTORIAL", "SAASBO", "BOTORCH_MODULAR", "UNIFORM", "BO_MIXED", "RANDOMFOREST", "EXTERNAL_GENERATOR", "PSEUDORANDOM", "TPE", "OPTUNA_TPE", "OPTUNA_CMAES", "OPTUNA_GP", "OPTUNA_RANDOM", "OPTUNA_GRID", "OPTUNA_QMC", "OPTUNA_BruteForce", "OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE", "AUTO"]  # type: ignore
 SUPPORTED_MODELS: list = SUPPORTED_MODELS
+SUPPORTED_MODELS_BY_UPPER: dict = {str(name).upper(): name for name in SUPPORTED_MODELS}
 joined_supported_models: str = ", ".join(SUPPORTED_MODELS)
 
 special_col_names: list = ["arm_name", "generation_method", "trial_index", "trial_status", "generation_node", "idxs", "start_time", "end_time", "run_time", "exit_code", "program_string", "signal", "hostname", "submit_time", "queue_time", "metric_name", "mean", "sem", "worker_generator_uuid", "runtime", "status"]
@@ -4217,6 +4218,19 @@ try:
         sys.modules["auto_optimizer"] = auto_optimizer
         _ao_module_spec.loader.exec_module(auto_optimizer)
 
+    with spinner("Loading auto meta learning..."):
+        import importlib.util as _am_spec_util
+        _am_module_path = f"{script_dir}/.auto_meta.py"
+        _am_module_spec = _am_spec_util.spec_from_file_location(
+            name="auto_meta",
+            location=_am_module_path,
+        )
+        if _am_module_spec is None or _am_module_spec.loader is None:
+            raise ImportError(f"Could not load .auto_meta.py from {_am_module_path}")
+        auto_meta = importlib.util.module_from_spec(_am_module_spec)
+        sys.modules["auto_meta"] = auto_meta
+        _am_module_spec.loader.exec_module(auto_meta)
+
     with spinner("Loading executor backend..."):
         _eb_path = f"{script_dir}/.executor_backend.py"
         _eb_spec = importlib.util.spec_from_file_location(
@@ -5224,9 +5238,12 @@ def add_to_phase_counter(phase: str, nr: int = 0, run_folder: str = "") -> int:
         run_folder = get_current_run_folder()
     return append_and_read(f'{run_folder}/state_files/phase_{phase}_steps', nr)
 
-if args.model and str(args.model).upper() not in SUPPORTED_MODELS:
-    print(f"\033[91mUnsupported model '{args.model}'. Valid models are: {joined_supported_models}\033[0m")
-    my_exit(203)
+if args.model:
+    _canonical_model = SUPPORTED_MODELS_BY_UPPER.get(str(args.model).upper())
+    if _canonical_model is None:
+        print(f"\033[91mUnsupported model '{args.model}'. Valid models are: {joined_supported_models}\033[0m")
+        my_exit(203)
+    args.model = _canonical_model
 
 _sbatch_present = shutil.which("sbatch") is not None
 if args.num_parallel_jobs is None:
@@ -13117,6 +13134,41 @@ def auto_optimizer_rebuild_generation_strategy(model: str, remaining: int) -> bo
                 )
         return False
 
+def auto_optimizer_record_real_learning(decision: Any) -> None:
+    """Store compact measurements from this AUTO run in the shared learning file."""
+    if not auto_optimizer_is_selected() or decision is None:
+        return
+    try:
+        result_specs = []
+        for index, name in enumerate(arg_result_names):
+            mode = arg_result_min_or_max[index] if index < len(arg_result_min_or_max) else "min"
+            result_specs.append((str(name), str(mode).lower()))
+        metrics = getattr(decision, "metrics", {}) or {}
+        parameter_metrics = metrics.get("parameter_metrics", {}) if isinstance(metrics, dict) else {}
+        kinds = parameter_metrics.get("kinds", {}) if isinstance(parameter_metrics, dict) else {}
+        parameter_features = {
+            "n_parameters": int(metrics.get("n_parameters", len(global_param_names)) or 0),
+            "kinds": kinds,
+            "range_count": int(kinds.get("range", 0)) if isinstance(kinds, dict) else 0,
+            "choice_count": int(kinds.get("choice", 0)) if isinstance(kinds, dict) else 0,
+            "integer_count": int(kinds.get("int", 0)) if isinstance(kinds, dict) else 0,
+        }
+        auto_meta.auto_meta_record_real_run(
+            learning_path=auto_optimizer.auto_learning_path(),
+            run_folder=get_current_run_folder(),
+            result_specs=result_specs,
+            model=getattr(decision, "previous_model", "") or getattr(decision, "selected_model", ""),
+            selected_model=getattr(decision, "selected_model", ""),
+            labels=list(getattr(decision, "labels", []) or []),
+            groups=dict(getattr(decision, "groups", {}) or {}),
+            n_observations=int(getattr(decision, "n_observations", 0) or 0),
+            parameter_features=parameter_features,
+            metrics=metrics,
+            seed=getattr(args, "seed", None),
+        )
+    except Exception as e:
+        print_debug(f"[auto] Could not update measured learning: {e}")
+
 def auto_optimizer_write_manifest(decision: Any = None) -> None:
     """Write a GUI and share friendly manifest for the current AUTO run."""
     if not auto_optimizer_is_selected():
@@ -13141,6 +13193,7 @@ def auto_optimizer_write_manifest(decision: Any = None) -> None:
             history=history,
             defaults=state.get_defaults() if state is not None else None,
         )
+        auto_optimizer_record_real_learning(chosen)
     except Exception as e:
         print_red(
             f"[auto] Could not write the run manifest: {e}. "
@@ -13173,6 +13226,8 @@ def auto_optimizer_apply_before_generation() -> None:
             return
         observations = auto_optimizer_collect_observations()
         minimum = auto_optimizer_minimum_observations(state)
+        total_budget = max(1, int(max_eval or len(observations) or 1))
+        progress_fraction = min(1.0, float(len(observations)) / float(total_budget))
         decision = state.decide(
             observations=observations,
             result_names=arg_result_names,
@@ -13181,6 +13236,7 @@ def auto_optimizer_apply_before_generation() -> None:
             completed_jobs=len(observations),
             fixed_sobol_steps=random_steps,
             current_model=AUTO_OPTIMIZER_CURRENT_MODEL,
+            progress_fraction=progress_fraction,
         )
         if decision.n_observations < minimum:
             keep_model = AUTO_OPTIMIZER_CURRENT_MODEL or "BOTORCH_MODULAR"
@@ -14001,9 +14057,11 @@ def get_chosen_model() -> str:
 
         found_model = False
 
-        if chosen_model not in SUPPORTED_MODELS:
+        canonical_model = SUPPORTED_MODELS_BY_UPPER.get(str(chosen_model).upper())
+        if canonical_model is None:
             print_red(f"Wrong model >{chosen_model}<.")
         else:
+            chosen_model = canonical_model
             found_model = True
 
         if not found_model:
@@ -14291,12 +14349,25 @@ def setup_default_generation_strategy() -> None:
     if chosen_model == "SOBOL":
         set_random_steps(max_eval)
 
-    if random_steps > num_imported_jobs:
-        add_sobol_node_if_needed(generation_strategy_nodes, generation_strategy_names, chosen_model)
-
     remaining = max_eval - random_steps + num_imported_jobs
 
-    add_main_node_if_needed(generation_strategy_nodes, generation_strategy_names, chosen_model, remaining)
+    if random_steps > num_imported_jobs and chosen_model != "SOBOL" and remaining > 0:
+        # Build the target node first so a SOBOL transition points at the
+        # node's real name. External/Optuna nodes may expose a different
+        # name property than the CLI model string; using the object name
+        # keeps Ax's transition validation happy.
+        target_node = create_node(chosen_model, remaining, None, is_last=True)
+        sobol_node = create_node("SOBOL", random_steps, next_model_name=target_node.name)
+        generation_strategy_nodes.extend([sobol_node, target_node])
+        generation_strategy_names.extend([
+            get_step_name("SOBOL", random_steps),
+            get_step_name(chosen_model, remaining),
+        ])
+        print_debug(f"Added SOBOL transition directly to {target_node.name}")
+    else:
+        if random_steps > num_imported_jobs:
+            add_sobol_node_if_needed(generation_strategy_nodes, generation_strategy_names, chosen_model)
+        add_main_node_if_needed(generation_strategy_nodes, generation_strategy_names, chosen_model, remaining)
 
     generation_strategy_human_readable = join_with_comma_and_then(generation_strategy_names)
     print_debug(f"Generation strategy human readable: {generation_strategy_human_readable}")
@@ -14323,7 +14394,7 @@ def add_sobol_node_if_needed(nodes: list, names: list, chosen_model: str) -> Non
 
 def add_main_node_if_needed(nodes: list, names: list, chosen_model: str, remaining: int) -> None:
     if chosen_model != "SOBOL" and remaining > 0:
-        node = create_node(chosen_model, remaining, None)
+        node = create_node(chosen_model, remaining, None, is_last=True)
         nodes.append(node)
         step_name = get_step_name(chosen_model, remaining)
         names.append(step_name)

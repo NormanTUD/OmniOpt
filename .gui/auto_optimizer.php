@@ -25,7 +25,7 @@
 		<p>No AUTO defaults file was found. Create <code>.tools/auto_optimizer_defaults.json</code> to edit the defaults.</p>
 	<?php endif; ?>
 	<?php if ($learning_file): ?>
-		<p>Measured model knowledge: <code>.tools/auto_optimizer_learning.json</code></p>
+		<p>Measured model knowledge: <code>.tools/auto_optimizer_learning.json</code> · <a href="auto_optimizer_learning">open the learning lab</a></p>
 		<?php if (is_array($learning) && isset($learning["best_model_by_group"]) && is_array($learning["best_model_by_group"]) && count($learning["best_model_by_group"])): ?>
 			<ul>
 			<?php foreach ($learning["best_model_by_group"] as $group_name => $model_name): ?>

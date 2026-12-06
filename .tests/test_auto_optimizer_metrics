@@ -213,6 +213,8 @@ def test_omniopt_loader_registers_the_module() -> None:
     _check(execution in content, "OmniOpt no longer loads the AUTO module by file spec")
     _check(content.index(registration) < content.index(execution),
            "OmniOpt registers the AUTO module after executing it, so dataclasses can fail")
+    _check('sys.modules["auto_meta"] = auto_meta' in content, "OmniOpt does not register the auto_meta module")
+    _check("auto_meta_record_real_run" in content, "AUTO runs do not write real learning measurements")
 
 
 def test_dataclass_module_loads_with_registration() -> None:
@@ -264,6 +266,56 @@ def test_learning_file_overrides_group_scores() -> None:
         _check(defaults["learning"]["meta_run_id"] == "unit_learning", "the learning provenance is missing")
 
 
+def test_stage_groups_change_recommendation() -> None:
+    defaults = auto._ao_builtin_defaults()
+    defaults["learning"] = {
+        "stage_groups": {
+            "0-10": {"cheap_local": {"OPTUNA_TPE": 1.0}},
+            "60-100": {"cheap_local": {"BOTORCH_MODULAR": 1.0}},
+        }
+    }
+    metrics = {"n_parameters": 2, "n_objectives": 1, "parameter_metrics": {"kinds": {"range": 2}}, "runtime_metrics": {}}
+    classification = {"groups": {"cheap_local": 1.0}, "labels": ["cheap_local"], "top_group": "cheap_local"}
+    early = auto.auto_recommend_algorithms(metrics, classification, defaults, progress_fraction=0.05)
+    late = auto.auto_recommend_algorithms(metrics, classification, defaults, progress_fraction=0.9)
+    _check(early[0]["model"] == "OPTUNA_TPE", "the early-stage model was not used")
+    _check(late[0]["model"] == "BOTORCH_MODULAR", "the late-stage model was not used")
+
+
+def test_real_group_scores_are_merged() -> None:
+    defaults = auto._ao_builtin_defaults()
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        defaults_path = os.path.join(tmp_dir, "auto_optimizer_defaults.json")
+        learning_path = os.path.join(tmp_dir, "auto_optimizer_learning.json")
+        with open(defaults_path, mode="w", encoding="utf-8") as handle:
+            json.dump(defaults, handle)
+        with open(learning_path, mode="w", encoding="utf-8") as handle:
+            json.dump({
+                "version": 1,
+                "kind": "omniopt_auto_optimizer_learning",
+                "groups": {},
+                "real_run_group_model_scores": {
+                    "cheap_local": {"OPTUNA_RANDOM": {"count": 2, "score": 0.81}}
+                },
+            }, handle)
+        old_defaults = os.environ.get("OMNIOPT_AUTO_OPTIMIZER_DEFAULTS")
+        old_learning = os.environ.get("OMNIOPT_AUTO_OPTIMIZER_LEARNING")
+        os.environ["OMNIOPT_AUTO_OPTIMIZER_DEFAULTS"] = defaults_path
+        os.environ["OMNIOPT_AUTO_OPTIMIZER_LEARNING"] = learning_path
+        try:
+            merged = auto.auto_load_defaults()
+        finally:
+            if old_defaults is None:
+                os.environ.pop("OMNIOPT_AUTO_OPTIMIZER_DEFAULTS", None)
+            else:
+                os.environ["OMNIOPT_AUTO_OPTIMIZER_DEFAULTS"] = old_defaults
+            if old_learning is None:
+                os.environ.pop("OMNIOPT_AUTO_OPTIMIZER_LEARNING", None)
+            else:
+                os.environ["OMNIOPT_AUTO_OPTIMIZER_LEARNING"] = old_learning
+        _check(merged["groups"]["cheap_local"]["OPTUNA_RANDOM"] == 0.81, "real run scores were not merged")
+
+
 def test_active_model_is_initialized_from_generation_node() -> None:
     content = (REPO_ROOT / "omniopt").read_text(encoding="utf-8")
     _check("auto_optimizer_model_from_node_name" in content, "the generation node model parser is missing")
@@ -295,6 +347,8 @@ def main() -> int:
         test_defaults_file_is_valid,
         test_active_model_is_initialized_from_generation_node,
         test_learning_file_overrides_group_scores,
+        test_stage_groups_change_recommendation,
+        test_real_group_scores_are_merged,
         test_omniopt_loader_registers_the_module,
         test_dataclass_module_loads_with_registration,
         test_run_manifest_is_gui_friendly,

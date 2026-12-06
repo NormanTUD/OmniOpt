@@ -165,6 +165,29 @@ def _families() -> Dict[str, Dict[str, Any]]:
             ],
             "evaluate": _eval_discrete,
         },
+        "text_classification": {
+            "title": "Small text classification",
+            "auto_groups": ["llm_hyperparameters", "neural_network_training"],
+            "parameters": [
+                _int("vocab_size", 128, 16, 4096),
+                _int("embedding", 16, 4, 128),
+                _float("learning_rate", 0.01, 0.00001, 1.0, True),
+                _int("epochs", 20, 1, 200),
+                _float("dropout", 0.0, 0.0, 0.9),
+            ],
+            "evaluate": _eval_text_classification,
+        },
+        "model_summary": {
+            "title": "Model compression tradeoff",
+            "auto_groups": ["discrete_combinatorial", "cheap_local"],
+            "parameters": [
+                _choice("precision", "fp32", ["fp16", "bf16", "fp32", "fp64"]),
+                _float("pruning", 0.0, 0.0, 0.95),
+                _float("distillation", 0.0, 0.0, 1.0),
+                _int("layers", 8, 1, 64),
+            ],
+            "evaluate": _eval_model_summary,
+        },
     }
 
 
@@ -385,6 +408,42 @@ def _eval_discrete(params: Dict[str, Any], size: str, seed: int) -> Dict[str, fl
     return {"loss": loss}
 
 
+def _eval_text_classification(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    scale = _scale(size)
+    rng = np.random.default_rng(seed)
+    vocab_size = max(4, int(params["vocab_size"]))
+    embedding = max(1, int(params["embedding"]))
+    tokens = rng.integers(0, vocab_size, size=(scale["samples"], 12))
+    labels = (tokens[:, :6].sum(axis=1) > tokens[:, 6:].sum(axis=1)).astype(float)
+    table = rng.normal(scale=0.2, size=(vocab_size, embedding))
+    features = np.zeros((scale["samples"], embedding))
+    for row in range(scale["samples"]):
+        features[row] = table[tokens[row]].mean(axis=0)
+    mlp_params = {
+        "hidden": max(2, embedding * 2),
+        "learning_rate": params["learning_rate"],
+        "epochs": params["epochs"],
+        "dropout": params["dropout"],
+        "weight_decay": 0.0,
+    }
+    loss = _train_mlp(features, labels, mlp_params, size, seed)
+    loss += 0.00002 * vocab_size + 0.0005 * embedding
+    return {"loss": loss}
+
+
+def _eval_model_summary(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    precision_bits = {"fp16": 16.0, "bf16": 16.0, "fp32": 32.0, "fp64": 64.0}[str(params["precision"])]
+    pruning = max(0.0, min(0.95, float(params["pruning"])))
+    distillation = max(0.0, min(1.0, float(params["distillation"])))
+    layers = max(1, int(params["layers"]))
+    size_ratio = (1.0 - pruning) * (precision_bits / 32.0) * (layers / 8.0)
+    accuracy_penalty = 1.0 - math.exp(-2.0 * distillation)
+    accuracy_penalty += 0.55 * pruning ** 1.5
+    accuracy_penalty += 0.08 * max(0.0, math.log2(max(1.0, layers / 8.0)))
+    return {"loss": 0.7 * size_ratio + 0.8 * accuracy_penalty}
+
+
 def _convert(spec: Dict[str, Any], raw: str) -> Any:
     kind = str(spec["type"])
     if kind == "int":
@@ -418,13 +477,89 @@ def _parse_overrides(specs: Sequence[Dict[str, Any]], tokens: Sequence[str]) -> 
     return values
 
 
+def _formula_examples() -> Dict[str, Dict[str, Any]]:
+    return {
+        "math": {
+            "formula": r"\min_{x,y}\ (x-1)^2+(y+2)^2+0.1\sin(3x)\cos(3y)",
+            "examples": [{"title": "Two continuous parameters", "kind": "text", "text": "x in [-5, 5], y in [-5, 5]"}],
+        },
+        "tabular": {
+            "formula": r"\min_w\ \frac{1}{n}\|Xw-y\|_2^2+\lambda\|w\|_2^2",
+            "examples": [{"title": "Ridge regression", "kind": "text", "text": "Features X, target y, regularization lambda."}],
+        },
+        "neural_network": {
+            "formula": r"\min_\theta\ \frac{1}{n}\sum_i(\mathrm{MLP}_\theta(x_i)-y_i)^2",
+            "examples": [{"title": "Model summary", "kind": "model_summary", "text": "MLP: 4 -> hidden -> 1\nActivation: tanh\nLoss: MSE"}],
+        },
+        "image_classification": {
+            "formula": r"\min_\theta\ \frac{1}{n}\sum_i(\mathrm{MLP}_\theta(x_i)-y_i)^2",
+            "examples": [
+                {"title": "8x8 synthetic image", "kind": "image", "url": "imgs/meta_example_image_classification.svg"},
+                {"title": "Model summary", "kind": "model_summary", "text": "Input: 8x8 grayscale\nFlatten: 64\nHidden: configurable\nOutput: binary class"},
+            ],
+        },
+        "image_generation": {
+            "formula": r"\min_{L,D}\ \|LD-T\|_F^2+\nu\|L\|_F^2",
+            "examples": [{"title": "Generated 4x4 pattern", "kind": "image", "url": "imgs/meta_example_image_generation.svg"}],
+        },
+        "llm": {
+            "formula": r"\min_{\ell,b,w,d,s,L,T}\ \mathcal{L}_{\mathrm{surrogate}}(\ell,b,w,d,s,L,T)",
+            "examples": [{"title": "Model summary", "kind": "model_summary", "text": "LLM surrogate\nLayers: configurable\nSequence length: configurable\nOptimizer: AdamW"}],
+        },
+        "simulation_3d": {
+            "formula": r"\min\ (\|\nabla T\|^2-0.02)^2+0.01\|T\|^2",
+            "examples": [{"title": "3D heat field", "kind": "text", "text": "Finite-difference field with source and cooling."}],
+        },
+        "simulation_high_dim": {
+            "formula": r"\min\ \sum_{i\in\{0,3,7,11\}}x_i^2+0.5x_0x_3",
+            "examples": [{"title": "Sparse high-dimensional input", "kind": "text", "text": "12 parameters, only four active dimensions."}],
+        },
+        "math_max": {
+            "formula": r"\max_{x,y}\ -(x-1)^2-(y+2)^2-0.1\sin(3x)\cos(3y)",
+            "examples": [{"title": "Maximization", "kind": "text", "text": "The reward is the negative math loss."}],
+        },
+        "multi_objective": {
+            "formula": r"\min\ (\,(x-1)^2+(y+2)^2,\ |x+y|\,)",
+            "examples": [{"title": "Two objectives", "kind": "text", "text": "Loss and distance trade off."}],
+        },
+        "many_objective": {
+            "formula": r"\min\ (\,L(x,y,z),\ |x+y+z|,\ B(x,y,z)\,)",
+            "examples": [{"title": "Three objectives", "kind": "text", "text": "Loss, distance and balance."}],
+        },
+        "noisy": {
+            "formula": r"\min_{x,y}\ (x-1)^2+(y+2)^2+\varepsilon,\quad \varepsilon\sim\mathcal{N}(0,0.35^2)",
+            "examples": [{"title": "Noisy observations", "kind": "text", "text": "Each evaluation adds fresh Gaussian noise."}],
+        },
+        "plateau": {
+            "formula": r"\min_{x,y}\ \lfloor 2|x-1|\rfloor+\lfloor 2|y+2|\rfloor",
+            "examples": [{"title": "Piecewise constant", "kind": "text", "text": "Large flat plateaus with weak gradient information."}],
+        },
+        "discrete": {
+            "formula": r"\min\ c(\mathrm{backend})+c(\mathrm{precision})+0.2|\log_2(\mathrm{workers})-2|",
+            "examples": [{"title": "Discrete configuration", "kind": "text", "text": "Backend, precision and worker count."}],
+        },
+        "text_classification": {
+            "formula": r"\min_\theta\ -\frac{1}{n}\sum_i\log\mathrm{softmax}(W\phi(x_i))_{y_i}",
+            "examples": [{"title": "Sample text", "kind": "text", "text": "A short synthetic sentence with a binary label."}],
+        },
+        "model_summary": {
+            "formula": r"\min\ 0.7\,s(\mathrm{precision},\mathrm{pruning},\mathrm{layers})+0.8\,a(\mathrm{distillation},\mathrm{pruning})",
+            "examples": [{"title": "Compressed model summary", "kind": "model_summary", "text": "Precision: fp16/bf16/fp32/fp64\nPruning: 0..0.95\nDistillation: 0..1\nLayers: 1..64"}],
+        },
+    }
+
+
 def _describe() -> Dict[str, Any]:
     result: Dict[str, Any] = {}
+    metadata = _formula_examples()
     for name, family in _families().items():
+        extra = metadata.get(name, {})
         result[name] = {
             "title": family["title"],
             "auto_groups": family["auto_groups"],
             "parameters": family["parameters"],
+            "formula": extra.get("formula", ""),
+            "examples": extra.get("examples", []),
         }
     return result
 

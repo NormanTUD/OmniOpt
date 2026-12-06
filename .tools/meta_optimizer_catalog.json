@@ -166,7 +166,15 @@
         "name": "generated_math",
         "downloaded": false
       },
-      "real_datasets": []
+      "real_datasets": [],
+      "formula": "\\min_{x,y}\\ (x-1)^2+(y+2)^2+0.1\\sin(3x)\\cos(3y)",
+      "examples": [
+        {
+          "title": "Two continuous parameters",
+          "kind": "text",
+          "text": "x in [-5, 5], y in [-5, 5]"
+        }
+      ]
     },
     "tabular": {
       "title": "Tabular regression",
@@ -215,6 +223,14 @@
         "iris",
         "wine",
         "california_housing"
+      ],
+      "formula": "\\min_w\\ \\frac{1}{n}\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2",
+      "examples": [
+        {
+          "title": "Ridge regression",
+          "kind": "text",
+          "text": "Features X, target y, regularization lambda."
+        }
       ]
     },
     "neural_network": {
@@ -276,6 +292,14 @@
       "real_datasets": [
         "iris",
         "wine"
+      ],
+      "formula": "\\min_\\theta\\ \\frac{1}{n}\\sum_i(\\mathrm{MLP}_\\theta(x_i)-y_i)^2",
+      "examples": [
+        {
+          "title": "Model summary",
+          "kind": "model_summary",
+          "text": "MLP: 4 -> hidden -> 1\nActivation: tanh\nLoss: MSE"
+        }
       ]
     },
     "image_classification": {
@@ -338,6 +362,19 @@
         "mnist",
         "fashion_mnist",
         "cifar10"
+      ],
+      "formula": "\\min_\\theta\\ \\frac{1}{n}\\sum_i(\\mathrm{MLP}_\\theta(x_i)-y_i)^2",
+      "examples": [
+        {
+          "title": "8x8 synthetic image",
+          "kind": "image",
+          "url": "imgs/meta_example_image_classification.svg"
+        },
+        {
+          "title": "Model summary",
+          "kind": "model_summary",
+          "text": "Input: 8x8 grayscale\nFlatten: 64\nHidden: configurable\nOutput: binary class"
+        }
       ]
     },
     "image_generation": {
@@ -392,6 +429,14 @@
       "real_datasets": [
         "mnist",
         "fashion_mnist"
+      ],
+      "formula": "\\min_{L,D}\\ \\|LD-T\\|_F^2+\\nu\\|L\\|_F^2",
+      "examples": [
+        {
+          "title": "Generated 4x4 pattern",
+          "kind": "image",
+          "url": "imgs/meta_example_image_generation.svg"
+        }
       ]
     },
     "llm": {
@@ -482,6 +527,14 @@
       "real_datasets": [
         "tiny_shakespeare",
         "tinystories_tiny"
+      ],
+      "formula": "\\min_{\\ell,b,w,d,s,L,T}\\ \\mathcal{L}_{\\mathrm{surrogate}}(\\ell,b,w,d,s,L,T)",
+      "examples": [
+        {
+          "title": "Model summary",
+          "kind": "model_summary",
+          "text": "LLM surrogate\nLayers: configurable\nSequence length: configurable\nOptimizer: AdamW"
+        }
       ]
     },
     "simulation_3d": {
@@ -548,7 +601,15 @@
         "name": "generated_heat_equation",
         "downloaded": false
       },
-      "real_datasets": []
+      "real_datasets": [],
+      "formula": "\\min\\ (\\|\\nabla T\\|^2-0.02)^2+0.01\\|T\\|^2",
+      "examples": [
+        {
+          "title": "3D heat field",
+          "kind": "text",
+          "text": "Finite-difference field with source and cooling."
+        }
+      ]
     },
     "simulation_high_dim": {
       "title": "High dimensional simulation",
@@ -656,7 +717,15 @@
         "name": "generated_sparse_high_dim",
         "downloaded": false
       },
-      "real_datasets": []
+      "real_datasets": [],
+      "formula": "\\min\\ \\sum_{i\\in\\{0,3,7,11\\}}x_i^2+0.5x_0x_3",
+      "examples": [
+        {
+          "title": "Sparse high-dimensional input",
+          "kind": "text",
+          "text": "12 parameters, only four active dimensions."
+        }
+      ]
     },
     "math_max": {
       "title": "Simple math maximization",
@@ -694,7 +763,15 @@
         "name": "generated_math_max",
         "downloaded": false
       },
-      "real_datasets": []
+      "real_datasets": [],
+      "formula": "\\max_{x,y}\\ -(x-1)^2-(y+2)^2-0.1\\sin(3x)\\cos(3y)",
+      "examples": [
+        {
+          "title": "Maximization",
+          "kind": "text",
+          "text": "The reward is the negative math loss."
+        }
+      ]
     },
     "multi_objective": {
       "title": "Two objective tradeoff",
@@ -734,7 +811,15 @@
         "name": "generated_multi_objective",
         "downloaded": false
       },
-      "real_datasets": []
+      "real_datasets": [],
+      "formula": "\\min\\ (\\,(x-1)^2+(y+2)^2,\\ |x+y|\\,)",
+      "examples": [
+        {
+          "title": "Two objectives",
+          "kind": "text",
+          "text": "Loss and distance trade off."
+        }
+      ]
     },
     "many_objective": {
       "title": "Three objective tradeoff",
@@ -781,7 +866,15 @@
         "name": "generated_many_objective",
         "downloaded": false
       },
-      "real_datasets": []
+      "real_datasets": [],
+      "formula": "\\min\\ (\\,L(x,y,z),\\ |x+y+z|,\\ B(x,y,z)\\,)",
+      "examples": [
+        {
+          "title": "Three objectives",
+          "kind": "text",
+          "text": "Loss, distance and balance."
+        }
+      ]
     },
     "noisy": {
       "title": "Noisy math",
@@ -819,7 +912,15 @@
         "name": "generated_noisy",
         "downloaded": false
       },
-      "real_datasets": []
+      "real_datasets": [],
+      "formula": "\\min_{x,y}\\ (x-1)^2+(y+2)^2+\\varepsilon,\\quad \\varepsilon\\sim\\mathcal{N}(0,0.35^2)",
+      "examples": [
+        {
+          "title": "Noisy observations",
+          "kind": "text",
+          "text": "Each evaluation adds fresh Gaussian noise."
+        }
+      ]
     },
     "plateau": {
       "title": "Plateau math",
@@ -857,7 +958,15 @@
         "name": "generated_plateau",
         "downloaded": false
       },
-      "real_datasets": []
+      "real_datasets": [],
+      "formula": "\\min_{x,y}\\ \\lfloor 2|x-1|\\rfloor+\\lfloor 2|y+2|\\rfloor",
+      "examples": [
+        {
+          "title": "Piecewise constant",
+          "kind": "text",
+          "text": "Large flat plateaus with weak gradient information."
+        }
+      ]
     },
     "discrete": {
       "title": "Discrete configuration",
@@ -897,7 +1006,143 @@
         "name": "generated_discrete",
         "downloaded": false
       },
-      "real_datasets": []
+      "real_datasets": [],
+      "formula": "\\min\\ c(\\mathrm{backend})+c(\\mathrm{precision})+0.2|\\log_2(\\mathrm{workers})-2|",
+      "examples": [
+        {
+          "title": "Discrete configuration",
+          "kind": "text",
+          "text": "Backend, precision and worker count."
+        }
+      ]
+    },
+    "text_classification": {
+      "title": "Small text classification",
+      "family": "text_classification",
+      "auto_groups": [
+        "llm_hyperparameters",
+        "neural_network_training"
+      ],
+      "supports": [
+        "cpu"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family text_classification --size %(size) --vocab_size %(vocab_size) --embedding %(embedding) --learning_rate %(learning_rate) --epochs %(epochs) --dropout %(dropout)",
+      "parameters": [
+        [
+          "vocab_size",
+          "range",
+          "16",
+          "4096",
+          "int"
+        ],
+        [
+          "embedding",
+          "range",
+          "4",
+          "128",
+          "int"
+        ],
+        [
+          "learning_rate",
+          "range",
+          "1e-05",
+          "1.0",
+          "float",
+          "true"
+        ],
+        [
+          "epochs",
+          "range",
+          "1",
+          "200",
+          "int"
+        ],
+        [
+          "dropout",
+          "range",
+          "0.0",
+          "0.9",
+          "float",
+          "false"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_text_classification",
+        "downloaded": false
+      },
+      "real_datasets": [],
+      "formula": "\\min_\\theta\\ -\\frac{1}{n}\\sum_i\\log\\mathrm{softmax}(W\\phi(x_i))_{y_i}",
+      "examples": [
+        {
+          "title": "Sample text",
+          "kind": "text",
+          "text": "A short synthetic sentence with a binary label."
+        }
+      ]
+    },
+    "model_summary": {
+      "title": "Model compression tradeoff",
+      "family": "model_summary",
+      "auto_groups": [
+        "discrete_combinatorial",
+        "cheap_local"
+      ],
+      "supports": [
+        "cpu"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family model_summary --size %(size) --precision %(precision) --pruning %(pruning) --distillation %(distillation) --layers %(layers)",
+      "parameters": [
+        [
+          "precision",
+          "choice",
+          "fp16",
+          "bf16",
+          "fp32",
+          "fp64"
+        ],
+        [
+          "pruning",
+          "range",
+          "0.0",
+          "0.95",
+          "float",
+          "false"
+        ],
+        [
+          "distillation",
+          "range",
+          "0.0",
+          "1.0",
+          "float",
+          "false"
+        ],
+        [
+          "layers",
+          "range",
+          "1",
+          "64",
+          "int"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_model_summary",
+        "downloaded": false
+      },
+      "real_datasets": [],
+      "formula": "\\min\\ 0.7\\,s(\\mathrm{precision},\\mathrm{pruning},\\mathrm{layers})+0.8\\,a(\\mathrm{distillation},\\mathrm{pruning})",
+      "examples": [
+        {
+          "title": "Compressed model summary",
+          "kind": "model_summary",
+          "text": "Precision: fp16/bf16/fp32/fp64\nPruning: 0..0.95\nDistillation: 0..1\nLayers: 1..64"
+        }
+      ]
     }
   }
 }

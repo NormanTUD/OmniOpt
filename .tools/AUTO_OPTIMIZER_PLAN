@@ -276,3 +276,63 @@ Portability and output polish (2026-12-06)
     sympy rules, sharing, troubleshooting and portable environment variables.
 [x] Fixed flake8 W503 line-break warnings in .auto_meta.py and .auto_optimizer.py
     and the remaining SHA1 bandit warning with usedforsecurity=False.
+
+Meta optimizer program (new direction, 2026-12-06)
+--------------------------------------------------
+Definition used here: a meta optimizer is an OmniOpt run that starts other
+OmniOpt runs and optimizes their parameters. AUTO self tuning is one special
+case of this. The same structure can be layered again, so the GUI can wrap a
+meta optimizer in another meta optimizer without a new engine.
+
+Design rules
+------------
+- One general meta optimizer layer, not a pile of test-specific scripts.
+- The GUI reads its parameter definitions and problem groups from JSON, not
+  from duplicated hardcoded lists.
+- Every configurable value is an argparse flag or a JSON field with a sane
+  default. Defaults are omitted from generated commands so commands stay short.
+- Unknown or unsafe requests fail clearly. The generator warns about hardware
+  limits; it does not silently start a machine-killing run.
+- Generated files belong in a generated folder or run folder, never in the
+  repository root.
+- All runtime data is written as JSON/CSV and is rendered in the share as
+  tables and plots. Live views use the same data.
+- Synthetic problem variants run offline and in CI. Real small datasets are
+  optional and size checked. Large LLM and HPC variants are opt-in.
+- Documentation is split: meta_optimizer.md is the general concept and
+  auto_optimizer.md is the AUTO special case.
+
+Work packages, in order
+-----------------------
+[ ] 1. Catalog: one JSON file that maps problem groups to AUTO groups, size
+       tiers, synthetic and real datasets, run programs, resource needs and
+       publication plot descriptions.
+[ ] 2. Generator: .tools/create_meta_optimizer reads the catalog, detects CPU,
+       RAM, GPU and Slurm, lets the user select groups/sizes and writes a
+       config plus a run script into a generated folder. Every value has a
+       flag and a default. It writes a manifest of what it generated.
+[ ] 3. Generic meta runner: one entry point that takes the generated config,
+       builds the outer OmniOpt command, omits default meta parameters, calls a
+       generic worker and writes a portable manifest.
+[ ] 4. Generic worker: runs one inner OmniOpt with the sampled meta parameters
+       and a selected problem group, then prints one score. It must accept any
+       OmniOpt flag, not only the four AUTO knobs.
+[ ] 5. Infinite nesting: the generated run script can use the meta runner as
+       its own inner program, so each GUI layer adds one more level. Add a
+       depth guard and a clear explanation.
+[ ] 6. GUI: a meta optimizer section reads the catalog and parameter schema,
+       shows controls by type (checkbox for lists, text for strings, number for
+       int/float), and generates the same command as the CLI.
+[ ] 7. Share: a new meta optimizer tab with leaderboard, uncertainty,
+       parameter influence, quality versus cost, convergence, heatmaps and
+       per-group analysis. Provide JSON/CSV downloads and PNG/SVG plus
+       interactive HTML.
+[ ] 8. Live view: stream inner runs and parameter-space movement into the GUI.
+[ ] 9. Tests: synthetic variants for every group, flag-dependent real-data
+       tests, generator tests, config round trips, omission of defaults,
+       hardware warning tests, nesting depth tests and share plot tests.
+
+Current step
+------------
+[~] 1. Catalog and 2. Generator. Documentation split first so the vocabulary
+    is stable and the doc flag checker stays green.

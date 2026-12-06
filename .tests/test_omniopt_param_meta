@@ -287,6 +287,7 @@ def test_gui_hooks() -> None:
     _check('id="meta_job_inner_frame"' in php, "the inner job frame is missing")
     _check('id="inner_raw_command"' in php, "the raw inner command field is missing")
     _check("meta_job_runner.php" in js, "the GUI does not fetch the meta-job runner from the server")
+    _check((GUI_PATH.parent / "meta_job_runner.php").is_file(), "the meta-job runner endpoint is missing")
     _check("meta_job_parameter_items" in js and "meta_job_collect_specs" in js, "the GUI does not list tunable parameters")
     _check("meta_job_item_is_changed" in js and "changedOnly" in js, "the GUI does not filter parameters to changed values")
     _check("meta_job_choice_select" in js, "choice parameters are not rendered as select boxes")

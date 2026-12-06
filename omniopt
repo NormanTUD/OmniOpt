@@ -5211,6 +5211,9 @@ def ax_client_to_json_snapshot() -> Optional[dict]:
     return json_snapshot
 
 def write_json_snapshot(path: str) -> None:
+    if args.model == "RANDOMFOREST":
+        print_debug("Skipping JSON snapshot for RANDOMFOREST because its custom Ax node is not serializable.")
+        return
     if ax_client is not None:
         json_snapshot = ax_client_to_json_snapshot()
         if json_snapshot is not None:
@@ -9456,6 +9459,9 @@ def save_ax_client_to_json_file(checkpoint_filepath: str) -> None:
     return None
 
 def save_checkpoint(trial_nr: int = 0, eee: Union[None, str, Exception] = None) -> None:
+    if args.model == "RANDOMFOREST":
+        print_debug("Skipping checkpoint for RANDOMFOREST because its custom Ax node is not serializable.")
+        return
     if trial_nr > 3:
         if eee:
             print_red(f"Error during saving checkpoint: {eee}")
@@ -15028,6 +15034,9 @@ def supports_sixel() -> bool:
     return False
 
 def save_experiment_state() -> None:
+    if args.model == "RANDOMFOREST":
+        print_debug("Skipping experiment state for RANDOMFOREST because its custom Ax node is not serializable.")
+        return
     try:
         if ax_client is None or ax_client.experiment is None:
             print_red("save_experiment_state: ax_client or ax_client.experiment is None, cannot save.")

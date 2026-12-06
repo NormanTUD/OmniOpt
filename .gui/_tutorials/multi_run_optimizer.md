@@ -20,10 +20,10 @@ The GUI has a separate **Wrap as meta-job** button. It does not use the problem 
 
 1. Define the normal inner job in the GUI exactly as usual.
 2. Press **Wrap as meta-job**.
-3. Choose which OmniOpt parameters the outer job may tune. The table lists every GUI-tunable `number`, `select` and `checkbox` parameter. The inner seed stays fixed, and install-only fields are not tunable.
-4. Copy the generated command. It is the normal install-and-run command (`curl .../install_omniax.sh ... | bash -l -s -- "<base64>" --installation_method=...`), not a local Python snippet. You can still download the JSON for inspection.
+3. Change the inner-job values you care about. The meta-job table only lists parameters that differ from their defaults. Choice fields become multi-select boxes so you can tune over a subset. The inner seed stays fixed, and install-only fields are not tunable.
+4. Copy the generated command. It is the normal install-and-run command (`curl .../install_omniax.sh ... | bash -l -s -- "<base64>" --installation_method=...`), not a local Python snippet. The command is compact because it fetches the runner from `meta_job_runner.php` or uses the installed `.tools/omniopt_param_meta`; it does not embed the whole runner source. You can still download the JSON for inspection.
 
-The outer OmniOpt run searches over the selected OmniOpt parameters. Every outer trial starts one normal inner OmniOpt run with those values, reads the inner result, and returns one `SCORE` to the outer run. The inner trials use the same fixed seed by default, so they share the first Sobol / random points. The command embeds `.tools/omniopt_param_meta`, so it also works when the Python package does not ship the runner file.
+The outer OmniOpt run searches over the selected changed OmniOpt parameters. Every outer trial starts one normal inner OmniOpt run with those values, reads the inner result, and returns one `SCORE` to the outer run. The inner trials use the same fixed seed by default, so they share the first Sobol / random points. If **Live share** is enabled, the outer meta-job gets `--live_share` and the inner trials are stripped of share flags.
 
 The inner job stays visible and editable inside the blue frame. The outer frame only adds the meta parameters that control how OmniOpt runs the normal job.
 
@@ -120,7 +120,7 @@ The result files are written into the output folder and into the shared index:
 - `.tools/auto_optimizer_learning.json` has the measured curves, problem features, difficulty classes, stage scores and model rankings that AUTO uses.
 - Every run folder has its own manifest and normal OmniOpt results.
 
-Open **AUTO learning** in the GUI to see the class cards, difficulty table, stage winners, Temml formulas, best-so-far sparklines and example images, texts or model summaries. Real AUTO runs append their measurements to the same learning file automatically; runs with fixed non-AUTO models are not changed.
+Open **AUTO learning** in the GUI to see the class cards, difficulty table, stage winners, locally rendered MathJax formulas, best-so-far sparklines and example images, texts, datasets or model summaries. The selection-score formula appears once at the top; each problem formula describes the actual objective, data and model family. Real AUTO runs append their measurements to the same learning file automatically; runs with fixed non-AUTO models are not changed.
 
 The important statistics are `mean`, `median`, `std`, `ci95`, `best`, `success_rate` and the paired improvement against `baseline_setting`. A single best value is not evidence. Use several seeds and compare the confidence interval.
 

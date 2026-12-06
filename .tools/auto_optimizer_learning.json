@@ -1,12 +1,15 @@
 {
   "best_model_by_group": {
     "cheap_local": "BOTORCH_MODULAR",
-    "neural_network_training": "BO_MIXED",
+    "neural_network_training": "BOTORCH_MODULAR",
     "smooth_low_dimensional": "BOTORCH_MODULAR"
   },
   "case_scores": {
     "image_classification": {
-      "BOTORCH_MODULAR": 0.5
+      "BOTORCH_MODULAR": 1.0,
+      "BO_MIXED": 1.0,
+      "OPTUNA_BruteForce": 0.0,
+      "OPTUNA_CMAES": 0.0
     },
     "math": {
       "BOTORCH_MODULAR": 1.0,
@@ -47,7 +50,7 @@
       "SAASBO": 1.0
     }
   },
-  "generated_at": "2026-12-06T14:05:35Z",
+  "generated_at": "2026-12-06T14:16:31Z",
   "groups": {
     "cheap_local": {
       "BOTORCH_MODULAR": 0.928,
@@ -63,10 +66,10 @@
       "SAASBO": 0.8298
     },
     "neural_network_training": {
-      "BOTORCH_MODULAR": 0.75,
+      "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.4391,
-      "OPTUNA_CMAES": 0.4391,
+      "OPTUNA_BruteForce": 0.2196,
+      "OPTUNA_CMAES": 0.2196,
       "OPTUNA_GP": 0.4391,
       "OPTUNA_GRID": 0.4391,
       "OPTUNA_QMC": 0.4391,

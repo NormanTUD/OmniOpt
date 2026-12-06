@@ -480,19 +480,19 @@ def _parse_overrides(specs: Sequence[Dict[str, Any]], tokens: Sequence[str]) -> 
 def _formula_examples() -> Dict[str, Dict[str, Any]]:
     return {
         "math": {
-            "formula": r"\min_{x,y}\ (x-1)^2+(y+2)^2+0.1\sin(3x)\cos(3y)",
+            "formula": r"\begin{aligned}\min_{x,y\in[-5,5]}\;&(x-1)^2+(y+2)^2+0.1\sin(3x)\cos(3y)\\\text{input: }&x,y\in\mathbb{R}\text{ (no dataset)}\end{aligned}",
             "examples": [{"title": "Two continuous parameters", "kind": "text", "text": "x in [-5, 5], y in [-5, 5]"}],
         },
         "tabular": {
-            "formula": r"\min_w\ \frac{1}{n}\|Xw-y\|_2^2+\lambda\|w\|_2^2",
+            "formula": r"\begin{aligned}\min_{w}\;&\frac{1}{n}\|Xw-y\|_2^2+\lambda\|w\|_2^2\\&\text{gradient descent: }\eta=\text{learning rate},\ \lambda=\text{regularization}\\\text{data: }&X\in\mathbb{R}^{n\times d},\ y\in\mathbb{R}^n\text{ synthetic tabular data}\end{aligned}",
             "examples": [{"title": "Ridge regression", "kind": "text", "text": "Features X, target y, regularization lambda."}],
         },
         "neural_network": {
-            "formula": r"\min_\theta\ \frac{1}{n}\sum_i(\mathrm{MLP}_\theta(x_i)-y_i)^2",
+            "formula": r"\begin{aligned}\min_{\theta=(W_1,b_1,W_2,b_2)}\;&\frac{1}{n}\sum_i(\mathrm{MLP}_\theta(x_i)-y_i)^2\\&\mathrm{MLP}(x)=\tanh(xW_1+b_1)W_2+b_2\\\text{data: }&x_i\in\mathbb{R}^4,\ y_i\in\mathbb{R}\text{ synthetic regression}\end{aligned}",
             "examples": [{"title": "Model summary", "kind": "model_summary", "text": "MLP: 4 -> hidden -> 1\nActivation: tanh\nLoss: MSE"}],
         },
         "image_classification": {
-            "formula": r"\min_\theta\ \frac{1}{n}\sum_i(\mathrm{MLP}_\theta(x_i)-y_i)^2",
+            "formula": r"\begin{aligned}\min_{\theta}\;&\frac{1}{n}\sum_i(\mathrm{MLP}_\theta(\mathrm{flatten}(I_i))-y_i)^2\\\text{data: }&I_i\in\mathbb{R}^{8\times8},\ y_i\in\{0,1\}\text{ synthetic image patches}\\\text{real option: }&\text{MNIST / Fashion-MNIST / CIFAR-10}\end{aligned}",
             "examples": [
                 {"title": "MNIST-like sample 0", "kind": "image", "url": "imgs/meta_example_mnist_0.svg"},
                 {"title": "MNIST-like sample 1", "kind": "image", "url": "imgs/meta_example_mnist_1.svg"},
@@ -503,60 +503,60 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
             ],
         },
         "image_generation": {
-            "formula": r"\min_{L,D}\ \|LD-T\|_F^2+\nu\|L\|_F^2",
+            "formula": r"\begin{aligned}\min_{L,D}\;&\|LD-T\|_F^2+\nu\|L\|_F^2\\\text{data: }&T\in\mathbb{R}^{n\times16}\text{ synthetic image targets},\ L\in\mathbb{R}^{n\times k}\\\text{real option: }&\text{MNIST / Fashion-MNIST}\end{aligned}",
             "examples": [
                 {"title": "Dataset", "kind": "dataset", "text": "Synthetic 4x4 target patterns by default. Real options: MNIST and Fashion-MNIST."},
                 {"title": "Generated 4x4 pattern", "kind": "image", "url": "imgs/meta_example_image_generation.svg"},
             ],
         },
         "llm": {
-            "formula": r"\min_{\ell,b,w,d,s,L,T}\ \mathcal{L}_{\mathrm{surrogate}}(\ell,b,w,d,s,L,T)",
+            "formula": r"\begin{aligned}\min_{\theta}\;&\mathcal{L}_{\mathrm{surrogate}}(\eta,B,W,D,\ell,s,T,p)\\\text{data: }&\text{synthetic language-model surrogate; small text corpus optional}\\\text{model: }&\ell\text{ layers},\ \eta\text{ lr},\ B\text{ batch},\ D\text{ dropout},\ s\text{ sequence length}\end{aligned}",
             "examples": [
                 {"title": "Dataset", "kind": "dataset", "text": "Synthetic language-model surrogate by default. The same interface can point at a small text corpus."},
                 {"title": "Model summary", "kind": "model_summary", "text": "LLM surrogate\nLayers: configurable\nSequence length: configurable\nOptimizer: AdamW"},
             ],
         },
         "simulation_3d": {
-            "formula": r"\min\ (\|\nabla T\|^2-0.02)^2+0.01\|T\|^2",
+            "formula": r"\begin{aligned}\min_{\kappa,\Delta t,S,c}\;&(\|\nabla T\|_2^2-0.02)^2+0.01\|T\|_2^2\\&T_{t+1}=T_t+\kappa\Delta t\nabla^2T_t-c\Delta tT_t+S\\\text{data: }&\text{synthetic 3D heat field}\end{aligned}",
             "examples": [{"title": "3D heat field", "kind": "text", "text": "Finite-difference field with source and cooling."}],
         },
         "simulation_high_dim": {
-            "formula": r"\min\ \sum_{i\in\{0,3,7,11\}}x_i^2+0.5x_0x_3",
+            "formula": r"\begin{aligned}\min_{x\in[-5,5]^{12}}\;&\sum_{i\in\{0,3,7,11\}}x_i^2+0.5x_0x_3\\\text{data: }&\text{12-dimensional synthetic sparse objective}\end{aligned}",
             "examples": [{"title": "Sparse high-dimensional input", "kind": "text", "text": "12 parameters, only four active dimensions."}],
         },
         "math_max": {
-            "formula": r"\max_{x,y}\ -(x-1)^2-(y+2)^2-0.1\sin(3x)\cos(3y)",
+            "formula": r"\begin{aligned}\max_{x,y\in[-5,5]}\;&-(x-1)^2-(y+2)^2-0.1\sin(3x)\cos(3y)\\\text{input: }&x,y\in\mathbb{R}\text{ (no dataset)}\end{aligned}",
             "examples": [{"title": "Maximization", "kind": "text", "text": "The reward is the negative math loss."}],
         },
         "multi_objective": {
-            "formula": r"\min\ (\,(x-1)^2+(y+2)^2,\ |x+y|\,)",
+            "formula": r"\begin{aligned}\min_{x,y}\;&\big((x-1)^2+(y+2)^2,\ |x+y|\big)\\\text{input: }&x,y\in[-5,5]\text{ continuous}\end{aligned}",
             "examples": [{"title": "Two objectives", "kind": "text", "text": "Loss and distance trade off."}],
         },
         "many_objective": {
-            "formula": r"\min\ (\,L(x,y,z),\ |x+y+z|,\ B(x,y,z)\,)",
+            "formula": r"\begin{aligned}\min_{x,y,z}\;&\big(L(x,y,z),\ |x+y+z|,\ B(x,y,z)\big)\\\text{input: }&x,y,z\in[-5,5]\text{ continuous}\end{aligned}",
             "examples": [{"title": "Three objectives", "kind": "text", "text": "Loss, distance and balance."}],
         },
         "noisy": {
-            "formula": r"\min_{x,y}\ (x-1)^2+(y+2)^2+\varepsilon,\quad \varepsilon\sim\mathcal{N}(0,0.35^2)",
+            "formula": r"\begin{aligned}\min_{x,y}\;&(x-1)^2+(y+2)^2+\varepsilon,\quad \varepsilon\sim\mathcal{N}(0,0.35^2)\\\text{input: }&x,y\in[-5,5]\text{ continuous, fresh noise per evaluation}\end{aligned}",
             "examples": [{"title": "Noisy observations", "kind": "text", "text": "Each evaluation adds fresh Gaussian noise."}],
         },
         "plateau": {
-            "formula": r"\min_{x,y}\ \lfloor 2|x-1|\rfloor+\lfloor 2|y+2|\rfloor",
+            "formula": r"\begin{aligned}\min_{x,y}\;&\lfloor 2|x-1|\rfloor+\lfloor 2|y+2|\rfloor\\\text{input: }&x,y\in[-5,5]\text{ continuous, piecewise constant}\end{aligned}",
             "examples": [{"title": "Piecewise constant", "kind": "text", "text": "Large flat plateaus with weak gradient information."}],
         },
         "discrete": {
-            "formula": r"\min\ c(\mathrm{backend})+c(\mathrm{precision})+0.2|\log_2(\mathrm{workers})-2|",
+            "formula": r"\begin{aligned}\min\;&c(\mathrm{backend})+c(\mathrm{precision})+0.2|\log_2(\mathrm{workers})-2|\\\text{input: }&\text{choice backend, choice precision, integer workers}\end{aligned}",
             "examples": [{"title": "Discrete configuration", "kind": "text", "text": "Backend, precision and worker count."}],
         },
         "text_classification": {
-            "formula": r"\min_\theta\ -\frac{1}{n}\sum_i\log\mathrm{softmax}(W\phi(x_i))_{y_i}",
+            "formula": r"\begin{aligned}\min_{\theta}\;&-\frac{1}{n}\sum_i\log\mathrm{softmax}(W\phi(x_i))_{y_i}\\\text{data: }&x_i\in\mathbb{Z}^{12}\text{ token ids},\ y_i\in\{0,1\}\text{ synthetic text}\end{aligned}",
             "examples": [
                 {"title": "Dataset", "kind": "dataset", "text": "Synthetic short sentences with binary labels by default. Can be replaced by a small labelled text corpus."},
                 {"title": "Sample text", "kind": "text", "text": "A short synthetic sentence with a binary label."},
             ],
         },
         "model_summary": {
-            "formula": r"\min\ 0.7\,s(\mathrm{precision},\mathrm{pruning},\mathrm{layers})+0.8\,a(\mathrm{distillation},\mathrm{pruning})",
+            "formula": r"\begin{aligned}\min_{p,r,d,\ell}\;&0.7\,s(p,r,\ell)+0.8\,a(d,r)\\\text{data: }&\text{synthetic model summaries; }p=\text{precision},\ r=\text{pruning},\ d=\text{distillation}\end{aligned}",
             "examples": [
                 {"title": "Dataset", "kind": "dataset", "text": "Synthetic compressed-model summaries by default; no external download is required."},
                 {"title": "Compressed model summary", "kind": "model_summary", "text": "Precision: fp16/bf16/fp32/fp64\nPruning: 0..0.95\nDistillation: 0..1\nLayers: 1..64"},

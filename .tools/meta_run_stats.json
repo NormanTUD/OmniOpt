@@ -455,12 +455,12 @@
       },
       "counts": {
         "cases": 8,
-        "individual_runs": 49,
+        "individual_runs": 53,
         "seeds": 1,
         "settings": 16,
-        "successful_runs": 33
+        "successful_runs": 36
       },
-      "generated_at": "2026-12-06T14:05:35Z",
+      "generated_at": "2026-12-06T14:16:31Z",
       "groups": [
         {
           "case_id": "image_classification",
@@ -484,6 +484,110 @@
             }
           },
           "setting_id": "BOTORCH_MODULAR",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": 0.2475277826,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 0.2475277826,
+              "mean": 0.2475277826,
+              "median": 0.2475277826,
+              "min": 0.2475277826,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": 0.0,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "BO_MIXED",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "FACTORIAL",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": 0.249824759844,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -0.0022969772439999925,
+              "improvement_ci95": 0.0,
+              "max": 0.249824759844,
+              "mean": 0.249824759844,
+              "median": 0.249824759844,
+              "min": 0.249824759844,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -0.9279674466731933,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_BruteForce",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": 0.249824759844,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -0.0022969772439999925,
+              "improvement_ci95": 0.0,
+              "max": 0.249824759844,
+              "mean": 0.249824759844,
+              "median": 0.249824759844,
+              "min": 0.249824759844,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -0.9279674466731933,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_CMAES",
           "success_count": 1,
           "success_rate": 1.0,
           "total": 1

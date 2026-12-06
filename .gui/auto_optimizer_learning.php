@@ -5,6 +5,59 @@
 	$tools_dir = __DIR__ . "/../.tools";
 	$learning_file = ao_safe_tools_file("auto_optimizer_learning.json", $tools_dir, 67108864);
 	$learning = ao_read_json_file($learning_file, 67108864);
+	$catalog_file = ao_safe_tools_file("meta_optimizer_catalog.json", $tools_dir, 8388608);
+	$catalog = ao_read_json_file($catalog_file, 8388608);
+	if (is_array($learning) && isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"]) && isset($catalog["problem_groups"]) && is_array($catalog["problem_groups"])) {
+		foreach ($learning["provenance"]["cases"] as &$case_to_enrich) {
+			if (!is_array($case_to_enrich) || !isset($case_to_enrich["case_id"])) {
+				continue;
+			}
+			$case_id = (string)$case_to_enrich["case_id"];
+			if (!isset($catalog["problem_groups"][$case_id]) || !is_array($catalog["problem_groups"][$case_id])) {
+				continue;
+			}
+			$catalog_group = $catalog["problem_groups"][$case_id];
+			if ((!isset($case_to_enrich["formula"]) || trim((string)$case_to_enrich["formula"]) === "") && isset($catalog_group["formula"])) {
+				$case_to_enrich["formula"] = $catalog_group["formula"];
+			}
+			if ((!isset($case_to_enrich["examples"]) || !is_array($case_to_enrich["examples"]) || !count($case_to_enrich["examples"])) && isset($catalog_group["examples"]) && is_array($catalog_group["examples"])) {
+				$case_to_enrich["examples"] = $catalog_group["examples"];
+			}
+			if ((!isset($case_to_enrich["description"]) || trim((string)$case_to_enrich["description"]) === "") && isset($catalog_group["title"])) {
+				$case_to_enrich["description"] = $catalog_group["title"];
+			}
+			$parameter_count = null;
+			if (isset($catalog_group["parameters"]) && is_array($catalog_group["parameters"])) {
+				$parameter_count = count($catalog_group["parameters"]);
+			}
+			if ($parameter_count !== null && (!isset($case_to_enrich["parameter_features"]["n_parameters"]))) {
+				if (!isset($case_to_enrich["parameter_features"]) || !is_array($case_to_enrich["parameter_features"])) {
+					$case_to_enrich["parameter_features"] = array();
+				}
+				$case_to_enrich["parameter_features"]["n_parameters"] = $parameter_count;
+			}
+			if ($parameter_count !== null && (!isset($case_to_enrich["difficulty"]) || trim((string)$case_to_enrich["difficulty"]) === "")) {
+				if ($parameter_count <= 3) {
+					$case_to_enrich["difficulty"] = "tiny";
+				} elseif ($parameter_count <= 8) {
+					$case_to_enrich["difficulty"] = "small";
+				} elseif ($parameter_count <= 20) {
+					$case_to_enrich["difficulty"] = "medium";
+				} elseif ($parameter_count <= 50) {
+					$case_to_enrich["difficulty"] = "large";
+				} else {
+					$case_to_enrich["difficulty"] = "very_large";
+				}
+			}
+			if ((!isset($case_to_enrich["result_behavior"]["n_objectives"])) && isset($catalog_group["result_names"]) && is_array($catalog_group["result_names"])) {
+				if (!isset($case_to_enrich["result_behavior"]) || !is_array($case_to_enrich["result_behavior"])) {
+					$case_to_enrich["result_behavior"] = array();
+				}
+				$case_to_enrich["result_behavior"]["n_objectives"] = count($catalog_group["result_names"]);
+			}
+		}
+		unset($case_to_enrich);
+	}
 
 	function ao_l_escape($value): string {
 		return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
@@ -300,6 +353,12 @@
 			<div class="ao_l_stat"><span>Score mode</span><strong style="font-size:17px"><?php echo ao_l_escape($score_mode); ?></strong></div>
 		</div>
 
+		<h2>Selection score</h2>
+		<div class="ao_l_formula">
+			<h4>Applied once to every measured problem class · <?php echo ao_l_escape($score_mode); ?></h4>
+			<div class="ao_l_math"><?php echo ao_l_escape("\\[" . $score_formula . "\\]"); ?></div>
+		</div>
+
 		<h2>Problem classes</h2>
 		<div class="ao_l_grid">
 		<?php foreach ($groups as $group => $model_scores): ?>
@@ -378,10 +437,6 @@
 					<?php endforeach; ?>
 				</div>
 				<div class="ao_l_formula_grid">
-					<div class="ao_l_formula">
-						<h4>Selection score</h4>
-						<div class="ao_l_math"><?php echo ao_l_escape("\\[" . $score_formula . "\\]"); ?></div>
-					</div>
 					<?php $formula_shown = 0; foreach ($cases as $case_for_formula): ?>
 						<?php if ($formula_shown >= 2 || !isset($case_for_formula["formula"]) || trim((string)$case_for_formula["formula"]) === "") { continue; } $formula_shown += 1; ?>
 						<div class="ao_l_formula">

@@ -24,8 +24,11 @@ relatively normal jobs, just with extra information.
       `curl .../install_omniax.sh ... | bash -l -s -- "<base64>" --installation_method=...`.
 - [x] The start command installs OmniOpt like a normal GUI job and launches the
       outer meta-optimizer, which starts the inner OmniOpt trials.
-- [x] The meta-job runner source is embedded in the GUI, so the command also
-      works when the Python package does not ship `.tools/omniopt_param_meta`.
+- [x] The copy command is compact: it uses the installed
+      `.tools/omniopt_param_meta` when available and falls back to
+      `.gui/meta_job_runner.php` instead of embedding the whole runner source.
+- [x] The meta-job table only lists parameters that differ from their GUI
+      defaults; choice parameters are multi-select boxes.
 - [x] Every GUI-tunable parameter is offered as a meta parameter. The table is
       generated from `tableData` and `hiddenTableData` (`number`, `select`,
       `checkbox`), excluding the fixed inner seed and install-only fields.
@@ -76,8 +79,9 @@ relatively normal jobs, just with extra information.
   `python3 -c exec(__import__('base64').b64decode('<bootstrap>').decode())`.
   This survives `install_omniax.php`, which executes the decoded command through
   an unquoted shell variable and therefore does not re-parse shell quotes.
-- The bootstrap writes the embedded runner and the JSON config to
-  `$HOME/.omniopt_meta_jobs`, points the runner at `OMNIOPT_BIN` /
+- The bootstrap writes the JSON config to `$HOME/.omniopt_meta_jobs`, copies
+  the runner from the installed `.tools/omniopt_param_meta` when possible, and
+  otherwise downloads it from `meta_job_runner.php`. It sets `OMNIOPT_BIN` /
   `OMNIOPT_SHARE_BIN`, sets `OMNIOPT_META_BASE_DIR`, and starts the runner.
 - Outer runs are written below `runs/meta_jobs/<name>/` in the original working
   directory. If live-share is enabled, only this outer run is shared.
@@ -103,7 +107,8 @@ next to it and uses the same measurement-first style.
       `.gui/auto_optimizer_learning.php`, linked from
       `.gui/auto_optimizer.php`.
 - [x] Formula rendering through the locally shipped MathJax (`tex-mml-chtml.js`)
-      for selection-score and test-problem formulas.
+      for selection-score and test-problem formulas. The selection score is
+      shown once at the top; test formulas include data and model-family notes.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary
@@ -116,5 +121,6 @@ next to it and uses the same measurement-first style.
       which had made `transition_to` validation fail.
 - [x] Learning page derives difficulty, stage winners and training case rows
       when older learning files lack the newer aggregate fields.
-- [ ] Host validation: PHP syntax, browser rendering, real `omniopt_auto_meta`
-      run with Ax, exact shared-SOBOL comparison, and large HPC learning runs.
+- [ ] Host validation: PHP syntax, browser rendering, copied meta-job command,
+      real `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and
+      large HPC learning runs.

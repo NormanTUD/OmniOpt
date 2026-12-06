@@ -4072,23 +4072,35 @@ function meta_job_current_value(item) {
 	return $element.val();
 }
 
+function meta_job_default_value(item) {
+	if (item.type === "select" && (item.value === undefined || item.value === "")) {
+		var $element = $("#" + item.id);
+		var first = $element.find("option:first").val();
+		if (first !== undefined) {
+			return first;
+		}
+	}
+	return item.value;
+}
+
 function meta_job_item_is_changed(item) {
 	var current = meta_job_current_value(item);
 	if (current === undefined) {
 		return false;
 	}
+	var defaultValue = meta_job_default_value(item);
 	if (item.type === "checkbox") {
-		return Boolean(Number(current)) !== Boolean(Number(item.value || 0));
+		return Boolean(Number(current)) !== Boolean(Number(defaultValue || 0));
 	}
 	if (item.type === "number") {
 		var currentNumber = parseFloat(current);
-		var defaultNumber = parseFloat(item.value);
+		var defaultNumber = parseFloat(defaultValue);
 		if (!isFinite(currentNumber) || !isFinite(defaultNumber)) {
-			return String(current) !== String(item.value);
+			return String(current) !== String(defaultValue);
 		}
 		return Math.abs(currentNumber - defaultNumber) > 1e-12;
 	}
-	return String(current) !== String(item.value === undefined ? "" : item.value);
+	return String(current) !== String(defaultValue === undefined ? "" : defaultValue);
 }
 
 function meta_job_parameter_items(changedOnly) {
@@ -4149,7 +4161,8 @@ function meta_job_render_parameter_table(force) {
 		} else if (item.type === "select") {
 			var values = [];
 			if (id === "model") {
-				values = (valid_models || []).filter(function(name) { return name !== "AUTO"; });
+				var blocked = {"AUTO": true, "FACTORIAL": true, "RANDOMFOREST": true, "EXTERNAL_GENERATOR": true, "PSEUDORANDOM": true};
+				values = (valid_models || []).filter(function(name) { return !blocked[name]; });
 			} else {
 				values = $("#" + id).find("option").map(function() { return $(this).val(); }).get();
 				if (!values.length) {

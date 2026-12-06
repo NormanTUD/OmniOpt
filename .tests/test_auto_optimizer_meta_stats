@@ -222,19 +222,17 @@ def test_incompatible_models_are_skipped_and_canonicalized() -> None:
         _check("at least two" in auto.auto_meta_model_skip_reason("OPTUNA_NSGAII", case), "multi-objective-only model was not skipped")
 
 
-def test_fork_commands_reuse_the_seed_run() -> None:
+def test_fork_commands_reuse_the_seed_and_sobol_phase() -> None:
     with tempfile.TemporaryDirectory() as tmp_dir:
         config = _make_config(tmp_dir)
         case = config.cases[0]
         seed = config.seeds[0]
-        seed_command = auto.auto_meta_build_seed_command(config, case, seed, "seed_exp")
         fork_command = auto.auto_meta_build_fork_command(
-            config, case, config.settings[1], seed, "fork_exp", "/tmp/seed_run"
+            config, case, config.settings[1], seed, "fork_exp"
         )
-        _check("SOBOL" in seed_command, "the seed run is not SOBOL")
-        _check("--continue_previous_job" in fork_command, "the fork does not continue the seed run")
-        _check("/tmp/seed_run" in fork_command, "the fork lost the seed run folder")
-        _check(fork_command[fork_command.index("--num_random_steps") + 1] == "0", "the fork repeats SOBOL steps")
+        _check("--continue_previous_job" not in fork_command, "the fork must not load fragile Ax continuation state")
+        _check(fork_command[fork_command.index("--seed") + 1] == str(seed), "the fork does not reuse the seed")
+        _check(fork_command[fork_command.index("--num_random_steps") + 1] == str(config.num_random_steps), "the fork does not reuse the SOBOL phase")
         expected_model = config.settings[1].model or config.model
         _check(fork_command[fork_command.index("--model") + 1] == expected_model, "the fork lost the optimizer")
 
@@ -340,7 +338,7 @@ def main() -> int:
         test_learning_scores_cover_max_and_multi_objective,
         test_measurements_store_curves_without_result_names,
         test_incompatible_models_are_skipped_and_canonicalized,
-        test_fork_commands_reuse_the_seed_run,
+        test_fork_commands_reuse_the_seed_and_sobol_phase,
         test_learning_stores_curves_and_difficulty,
         test_real_run_learning_updates_and_replaces,
         test_learning_merge_preserves_real_runs_and_weights_evidence,

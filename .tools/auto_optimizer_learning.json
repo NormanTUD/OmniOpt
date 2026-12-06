@@ -24,7 +24,8 @@
       "OPTUNA_CMAES": 0.0,
       "OPTUNA_GP": 0.0,
       "OPTUNA_GRID": 0.0,
-      "OPTUNA_QMC": 0.0
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0
     },
     "tabular": {
       "BOTORCH_MODULAR": 0.8559123335180174,
@@ -40,7 +41,7 @@
       "SAASBO": 1.0
     }
   },
-  "generated_at": "2026-12-06T13:43:40Z",
+  "generated_at": "2026-12-06T13:46:39Z",
   "groups": {
     "cheap_local": {
       "BOTORCH_MODULAR": 0.928,
@@ -62,7 +63,8 @@
       "OPTUNA_CMAES": 0.0,
       "OPTUNA_GP": 0.0,
       "OPTUNA_GRID": 0.0,
-      "OPTUNA_QMC": 0.0
+      "OPTUNA_QMC": 0.0,
+      "OPTUNA_RANDOM": 0.0
     },
     "smooth_low_dimensional": {
       "BOTORCH_MODULAR": 0.928,

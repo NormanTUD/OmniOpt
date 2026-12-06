@@ -135,25 +135,6 @@
       "SOBOL": 0.4,
       "TPE": 0.05
     },
-    "multi_objective": {
-      "BOTORCH_MODULAR": 1.0,
-      "BO_MIXED": 0.2,
-      "FACTORIAL": 0.5,
-      "OPTUNA_BruteForce": 0.1,
-      "OPTUNA_CMAES": 0.1,
-      "OPTUNA_GP": 0.1,
-      "OPTUNA_GRID": 0.1,
-      "OPTUNA_MOTPE": 0.85,
-      "OPTUNA_NSGAII": 0.9,
-      "OPTUNA_NSGAIII": 0.9,
-      "OPTUNA_QMC": 0.5,
-      "OPTUNA_RANDOM": 0.5,
-      "OPTUNA_TPE": 0.1,
-      "RANDOMFOREST": 0.1,
-      "SAASBO": 0.1,
-      "SOBOL": 0.5,
-      "TPE": 0.1
-    },
     "multi_modal": {
       "BOTORCH_MODULAR": 0.6,
       "BO_MIXED": 0.5,
@@ -172,6 +153,25 @@
       "SAASBO": 0.5,
       "SOBOL": 0.55,
       "TPE": 0.9
+    },
+    "multi_objective": {
+      "BOTORCH_MODULAR": 1.0,
+      "BO_MIXED": 0.2,
+      "FACTORIAL": 0.5,
+      "OPTUNA_BruteForce": 0.1,
+      "OPTUNA_CMAES": 0.1,
+      "OPTUNA_GP": 0.1,
+      "OPTUNA_GRID": 0.1,
+      "OPTUNA_MOTPE": 0.85,
+      "OPTUNA_NSGAII": 0.9,
+      "OPTUNA_NSGAIII": 0.9,
+      "OPTUNA_QMC": 0.5,
+      "OPTUNA_RANDOM": 0.5,
+      "OPTUNA_TPE": 0.1,
+      "RANDOMFOREST": 0.1,
+      "SAASBO": 0.1,
+      "SOBOL": 0.5,
+      "TPE": 0.1
     },
     "near_zero_heavy": {
       "BOTORCH_MODULAR": 0.7,
@@ -323,7 +323,7 @@
       "multi_objective": false
     },
     "FACTORIAL": {
-      "auto_select": true,
+      "auto_select": false,
       "cost": "low",
       "description": "Exhaustive grid. Only sensible for small discrete search spaces.",
       "high_dim": 0.1,
@@ -400,7 +400,7 @@
       "multi_objective": false
     },
     "RANDOMFOREST": {
-      "auto_select": true,
+      "auto_select": false,
       "cost": "low",
       "description": "Tree ensemble search. Fast, robust to noise and good for high dimensional or discrete data.",
       "high_dim": 0.9,

@@ -11076,7 +11076,7 @@ def simulate_load_data_from_existing_run_folders(_paths: List[str]) -> int:
             for old_trial_index in old_trials:
                 old_trial = old_trials[old_trial_index]
                 trial_status = old_trial.status
-                trial_status_str = trial_status.__repr__
+                trial_status_str = trial_status.__repr__()
 
                 if "COMPLETED".lower() not in str(trial_status_str).lower():
                     continue

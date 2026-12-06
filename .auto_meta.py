@@ -1728,7 +1728,6 @@ def auto_meta_run(
                     "model": setting.model or config.model,
                     "seed": seed,
                     "fork_mode": fork_mode,
-                    "seed_run_folder": seed_folder,
                     "run_index": index,
                     "run_folder": os.path.abspath(run_folder) if run_folder else "",
                     "output_dir": config.output_dir,

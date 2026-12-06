@@ -471,14 +471,18 @@
 
 	function ao_l_render_model_structure(array $case): void {
 		$layers = ao_l_model_layers($case);
-		echo "<div class='ao_l_anatomy'>";
+		echo "<div class='ao_l_anatomy ao_l_structure_panel'>";
 		echo "<h4>Model structure</h4>";
-		echo "<div class='ao_l_layers'>";
+		echo "<div class='ao_l_layers_vertical'>";
 		foreach ($layers as $index => $layer) {
 			$has_params = isset($layer["params"]) && is_array($layer["params"]) && count($layer["params"]);
-			echo "<div class='ao_l_layer" . ($has_params ? " param" : "") . "'>";
+			echo "<div class='ao_l_layer_node" . ($has_params ? " param" : "") . "'>";
+			echo "<span class='ao_l_layer_index'>" . ao_l_escape((string)($index + 1)) . "</span>";
+			echo "<div class='ao_l_layer_content'>";
+			echo "<div class='ao_l_layer_head'>";
 			echo "<span class='ao_l_layer_label'>" . ao_l_escape(isset($layer["label"]) ? $layer["label"] : "Layer") . "</span>";
 			echo "<strong class='ao_l_layer_value'>" . ao_l_escape(isset($layer["value"]) ? $layer["value"] : "") . "</strong>";
+			echo "</div>";
 			if ($has_params) {
 				echo "<div class='ao_l_layer_tags'>";
 				foreach ($layer["params"] as $parameter) {
@@ -487,8 +491,9 @@
 				echo "</div>";
 			}
 			echo "</div>";
+			echo "</div>";
 			if ($index < count($layers) - 1) {
-				echo "<span class='ao_l_layer_arrow'>→</span>";
+				echo "<div class='ao_l_layer_connector'>↓</div>";
 			}
 		}
 		echo "</div>";
@@ -501,43 +506,64 @@
 			return;
 		}
 		$models = $top_models;
-		echo "<div class='ao_l_anatomy'>";
-		echo "<h4>" . (count($models) ? "Parameter space and best observed values" : "Parameter space") . "</h4>";
-		echo "<div class='ao_l_param_table_wrap'><table class='ao_l_table ao_l_param_table'>";
-		echo "<thead><tr><th>Parameter</th><th>Bounds / choices</th>";
-		foreach ($models as $model_row) {
-			$model = isset($model_row["model"]) ? (string)$model_row["model"] : "";
-			echo "<th>" . ao_l_escape($model) . "</th>";
-		}
-		echo "</tr></thead><tbody>";
+		echo "<div class='ao_l_anatomy ao_l_param_panel'>";
+		echo "<h4>" . (count($models) ? "Best observed values" : "Parameter bounds") . "</h4>";
+		echo "<div class='ao_l_param_table_wrap'><table class='ao_l_table ao_l_param_table ao_l_param_table_wide'>";
+		echo "<thead><tr><th>Model</th>";
 		foreach ($parameters as $parameter) {
 			if (!is_array($parameter)) {
 				continue;
 			}
 			$name = isset($parameter["name"]) ? (string)$parameter["name"] : "?";
 			$kind = isset($parameter["kind"]) ? strtolower((string)$parameter["kind"]) : "unknown";
-			echo "<tr><td><code>" . ao_l_escape($name) . "</code><span class='ao_l_param_kind'>" . ao_l_escape($kind) . "</span></td>";
-			echo "<td class='ao_l_param_bounds'>" . ao_l_escape(ao_l_param_bounds_text($parameter)) . "</td>";
-			foreach ($models as $model_row) {
-				$model = isset($model_row["model"]) ? (string)$model_row["model"] : "";
-				$best_parameters = ao_l_model_best_parameters($case, $model);
-				$value = array_key_exists($name, $best_parameters) ? $best_parameters[$name] : null;
-				echo "<td class='ao_l_param_cell'>";
-				if ($value === null) {
-					echo "<span class='ao_l_muted'>—</span>";
-				} elseif ($kind === "range" && is_numeric($value) && isset($parameter["lower"], $parameter["upper"]) && is_numeric($parameter["lower"]) && is_numeric($parameter["upper"])) {
-					$lower = (float)$parameter["lower"];
-					$upper = (float)$parameter["upper"];
-					$percent = $upper > $lower ? ((float)$value - $lower) / ($upper - $lower) * 100.0 : 50.0;
-					$percent = max(0.0, min(100.0, $percent));
-					echo "<span class='ao_l_param_value'>" . ao_l_param_value_text($value) . "</span>";
-					echo "<span class='ao_l_meter'><i style='left:" . number_format($percent, 2, ".", "") . "%'></i></span>";
-				} else {
-					echo "<span class='ao_l_param_value'>" . ao_l_param_value_text($value) . "</span>";
+			echo "<th class='ao_l_param_header'><code>" . ao_l_escape($name) . "</code>";
+			echo "<span class='ao_l_param_header_bounds'>" . ao_l_escape(ao_l_param_bounds_text($parameter)) . "</span>";
+			echo "<span class='ao_l_param_kind'>" . ao_l_escape($kind) . "</span></th>";
+		}
+		echo "</tr></thead><tbody>";
+		if (!count($models)) {
+			echo "<tr><td class='ao_l_model_cell'><strong>Bounds</strong></td>";
+			foreach ($parameters as $parameter) {
+				if (!is_array($parameter)) {
+					continue;
 				}
-				echo "</td>";
+				echo "<td class='ao_l_param_cell ao_l_param_bounds_cell'>" . ao_l_escape(ao_l_param_bounds_text($parameter)) . "</td>";
 			}
 			echo "</tr>";
+		} else {
+			foreach ($models as $model_row) {
+				$model = isset($model_row["model"]) ? (string)$model_row["model"] : "";
+				$score = isset($model_row["score"]) && is_numeric($model_row["score"]) ? (float)$model_row["score"] : null;
+				echo "<tr><td class='ao_l_model_cell'><code>" . ao_l_escape($model) . "</code>";
+				if ($score !== null) {
+					echo "<span class='ao_l_param_score'>score " . ao_l_escape(number_format($score, 3)) . "</span>";
+				}
+				echo "</td>";
+				$best_parameters = ao_l_model_best_parameters($case, $model);
+				foreach ($parameters as $parameter) {
+					if (!is_array($parameter)) {
+						continue;
+					}
+					$name = isset($parameter["name"]) ? (string)$parameter["name"] : "?";
+					$kind = isset($parameter["kind"]) ? strtolower((string)$parameter["kind"]) : "unknown";
+					$value = array_key_exists($name, $best_parameters) ? $best_parameters[$name] : null;
+					echo "<td class='ao_l_param_cell'>";
+					if ($value === null) {
+						echo "<span class='ao_l_muted'>—</span>";
+					} elseif ($kind === "range" && is_numeric($value) && isset($parameter["lower"], $parameter["upper"]) && is_numeric($parameter["lower"]) && is_numeric($parameter["upper"])) {
+						$lower = (float)$parameter["lower"];
+						$upper = (float)$parameter["upper"];
+						$percent = $upper > $lower ? ((float)$value - $lower) / ($upper - $lower) * 100.0 : 50.0;
+						$percent = max(0.0, min(100.0, $percent));
+						echo "<span class='ao_l_param_value'>" . ao_l_param_value_text($value) . "</span>";
+						echo "<span class='ao_l_meter'><i style='left:" . number_format($percent, 2, ".", "") . "%'></i></span>";
+					} else {
+						echo "<span class='ao_l_param_value'>" . ao_l_param_value_text($value) . "</span>";
+					}
+					echo "</td>";
+				}
+				echo "</tr>";
+			}
 		}
 		echo "</tbody></table></div>";
 		echo "</div>";

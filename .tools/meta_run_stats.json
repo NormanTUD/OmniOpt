@@ -2008,19 +2008,19 @@
         "loss": {
           "case_id": "math",
           "improvement": 0.0,
-          "mean": 0.0181817754,
+          "mean": 0.312809947208,
           "relative_improvement_pct": 0.0,
           "setting_id": "BO_MIXED"
         }
       },
       "counts": {
         "cases": 8,
-        "individual_runs": 12,
+        "individual_runs": 19,
         "seeds": 3,
         "settings": 14,
-        "successful_runs": 11
+        "successful_runs": 18
       },
-      "generated_at": "2026-12-06T15:00:56Z",
+      "generated_at": "2026-12-06T15:22:09Z",
       "groups": [
         {
           "case_id": "math",
@@ -2052,183 +2052,183 @@
           "case_id": "math",
           "results": {
             "loss": {
-              "baseline_mean": 0.0181817754,
+              "baseline_mean": 0.312809947208,
               "best": 0.0181817754,
-              "ci95": 0.0,
-              "count": 1,
+              "ci95": 0.57747121674368,
+              "count": 2,
               "improvement": 0.0,
               "improvement_ci95": 0.0,
-              "max": 0.0181817754,
-              "mean": 0.0181817754,
-              "median": 0.0181817754,
+              "max": 0.607438119016,
+              "mean": 0.312809947208,
+              "median": 0.312809947208,
               "min": 0.0181817754,
               "mode": "min",
-              "paired_count": 1,
+              "paired_count": 2,
               "relative_improvement_pct": 0.0,
-              "std": 0.0,
-              "stderr": 0.0
+              "std": 0.41666715642806396,
+              "stderr": 0.294628171808
             }
           },
           "setting_id": "BO_MIXED",
-          "success_count": 1,
+          "success_count": 2,
           "success_rate": 1.0,
-          "total": 1
+          "total": 2
         },
         {
           "case_id": "math",
           "results": {
             "loss": {
-              "baseline_mean": 0.0181817754,
-              "best": 6.52220313372,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -6.504021358319999,
-              "improvement_ci95": 0.0,
+              "baseline_mean": 0.312809947208,
+              "best": 3.299997998,
+              "ci95": 3.1577610330056,
+              "count": 2,
+              "improvement": -4.598290618651999,
+              "improvement_ci95": 3.735232249749279,
               "max": 6.52220313372,
-              "mean": 6.52220313372,
-              "median": 6.52220313372,
-              "min": 6.52220313372,
+              "mean": 4.91110056586,
+              "median": 4.91110056586,
+              "min": 3.299997998,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -35772.201642750464,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 2,
+              "relative_improvement_pct": -1469.995011250205,
+              "std": 2.2784431018417317,
+              "stderr": 1.61110256786
             }
           },
           "setting_id": "OPTUNA_BruteForce",
-          "success_count": 1,
+          "success_count": 2,
           "success_rate": 1.0,
-          "total": 1
+          "total": 2
         },
         {
           "case_id": "math",
           "results": {
             "loss": {
-              "baseline_mean": 0.0181817754,
-              "best": 6.52220313372,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -6.504021358319999,
-              "improvement_ci95": 0.0,
+              "baseline_mean": 0.312809947208,
+              "best": 3.299997998,
+              "ci95": 3.1577610330056,
+              "count": 2,
+              "improvement": -4.598290618651999,
+              "improvement_ci95": 3.735232249749279,
               "max": 6.52220313372,
-              "mean": 6.52220313372,
-              "median": 6.52220313372,
-              "min": 6.52220313372,
+              "mean": 4.91110056586,
+              "median": 4.91110056586,
+              "min": 3.299997998,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -35772.201642750464,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 2,
+              "relative_improvement_pct": -1469.995011250205,
+              "std": 2.2784431018417317,
+              "stderr": 1.61110256786
             }
           },
           "setting_id": "OPTUNA_CMAES",
-          "success_count": 1,
+          "success_count": 2,
           "success_rate": 1.0,
-          "total": 1
+          "total": 2
         },
         {
           "case_id": "math",
           "results": {
             "loss": {
-              "baseline_mean": 0.0181817754,
-              "best": 6.52220313372,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -6.504021358319999,
-              "improvement_ci95": 0.0,
+              "baseline_mean": 0.312809947208,
+              "best": 3.299997998,
+              "ci95": 3.1577610330056,
+              "count": 2,
+              "improvement": -4.598290618651999,
+              "improvement_ci95": 3.735232249749279,
               "max": 6.52220313372,
-              "mean": 6.52220313372,
-              "median": 6.52220313372,
-              "min": 6.52220313372,
+              "mean": 4.91110056586,
+              "median": 4.91110056586,
+              "min": 3.299997998,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -35772.201642750464,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 2,
+              "relative_improvement_pct": -1469.995011250205,
+              "std": 2.2784431018417317,
+              "stderr": 1.61110256786
             }
           },
           "setting_id": "OPTUNA_GP",
-          "success_count": 1,
+          "success_count": 2,
           "success_rate": 1.0,
-          "total": 1
+          "total": 2
         },
         {
           "case_id": "math",
           "results": {
             "loss": {
-              "baseline_mean": 0.0181817754,
-              "best": 6.52220313372,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -6.504021358319999,
-              "improvement_ci95": 0.0,
+              "baseline_mean": 0.312809947208,
+              "best": 3.299997998,
+              "ci95": 3.1577610330056,
+              "count": 2,
+              "improvement": -4.598290618651999,
+              "improvement_ci95": 3.735232249749279,
               "max": 6.52220313372,
-              "mean": 6.52220313372,
-              "median": 6.52220313372,
-              "min": 6.52220313372,
+              "mean": 4.91110056586,
+              "median": 4.91110056586,
+              "min": 3.299997998,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -35772.201642750464,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 2,
+              "relative_improvement_pct": -1469.995011250205,
+              "std": 2.2784431018417317,
+              "stderr": 1.61110256786
             }
           },
           "setting_id": "OPTUNA_GRID",
-          "success_count": 1,
+          "success_count": 2,
           "success_rate": 1.0,
-          "total": 1
+          "total": 2
         },
         {
           "case_id": "math",
           "results": {
             "loss": {
-              "baseline_mean": 0.0181817754,
-              "best": 6.52220313372,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -6.504021358319999,
-              "improvement_ci95": 0.0,
+              "baseline_mean": 0.312809947208,
+              "best": 3.299997998,
+              "ci95": 3.1577610330056,
+              "count": 2,
+              "improvement": -4.598290618651999,
+              "improvement_ci95": 3.735232249749279,
               "max": 6.52220313372,
-              "mean": 6.52220313372,
-              "median": 6.52220313372,
-              "min": 6.52220313372,
+              "mean": 4.91110056586,
+              "median": 4.91110056586,
+              "min": 3.299997998,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -35772.201642750464,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 2,
+              "relative_improvement_pct": -1469.995011250205,
+              "std": 2.2784431018417317,
+              "stderr": 1.61110256786
             }
           },
           "setting_id": "OPTUNA_QMC",
-          "success_count": 1,
+          "success_count": 2,
           "success_rate": 1.0,
-          "total": 1
+          "total": 2
         },
         {
           "case_id": "math",
           "results": {
             "loss": {
-              "baseline_mean": 0.0181817754,
-              "best": 6.52220313372,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -6.504021358319999,
-              "improvement_ci95": 0.0,
+              "baseline_mean": 0.312809947208,
+              "best": 3.299997998,
+              "ci95": 3.1577610330056,
+              "count": 2,
+              "improvement": -4.598290618651999,
+              "improvement_ci95": 3.735232249749279,
               "max": 6.52220313372,
-              "mean": 6.52220313372,
-              "median": 6.52220313372,
-              "min": 6.52220313372,
+              "mean": 4.91110056586,
+              "median": 4.91110056586,
+              "min": 3.299997998,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -35772.201642750464,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 2,
+              "relative_improvement_pct": -1469.995011250205,
+              "std": 2.2784431018417317,
+              "stderr": 1.61110256786
             }
           },
           "setting_id": "OPTUNA_RANDOM",
-          "success_count": 1,
+          "success_count": 2,
           "success_rate": 1.0,
-          "total": 1
+          "total": 2
         },
         {
           "case_id": "math",

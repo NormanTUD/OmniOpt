@@ -45,6 +45,19 @@ def _catalog_checks() -> None:
         _check(parameter.get("type") in ("int", "float", "choice", "string"), f"{name} has an unknown type")
         _check("default" in parameter, f"{name} has no default")
         _check(parameter.get("omit_if_default") is True, f"{name} must omit its default from commands")
+    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete"):
+        _check(required in catalog["problem_groups"], f"the {required} problem class is missing")
+    modes = {
+        str(result).split("=", 1)[1]
+        for group in catalog["problem_groups"].values()
+        for result in group["result_names"]
+        if "=" in str(result)
+    }
+    _check({"min", "max"}.issubset(modes), "the catalog does not cover minimization and maximization")
+    _check(
+        any(len(group["result_names"]) > 1 for group in catalog["problem_groups"].values()),
+        "the catalog has no multi-objective case",
+    )
 
 
 def _problem_checks() -> None:
@@ -99,6 +112,12 @@ def _generator_checks() -> None:
         programs = [case["run_program"] for case in training["cases"]]
         _check(all("%(size)" not in program for program in programs), "the size placeholder was not resolved")
         _check(any("%(x)" in program for program in programs), "the math parameter placeholders disappeared")
+        _check(all(case.get("auto_groups") for case in training["cases"]), "the AUTO groups are missing from the cases")
+        models = {setting.get("model") for setting in training["settings"]}
+        _check("BOTORCH_MODULAR" in models, "the BoTorch class is not benchmarked")
+        _check("OPTUNA_TPE" in models, "the Optuna TPE class is not benchmarked")
+        _check("SAASBO" in models, "the SAASBO class is not benchmarked")
+        _check(len(models) >= 10, "not all optimizer classes are benchmarked")
         dry = _run(
             [
                 sys.executable,
@@ -111,6 +130,21 @@ def _generator_checks() -> None:
         _check(dry.returncode == 0, dry.stderr.strip())
         dry_payload = json.loads(dry.stdout)
         _check(bool(dry_payload["config"]["warnings"]), "the hardware safety warnings are missing")
+        default_seeds = dry_payload["config"]["seeds"]
+        _check(len(default_seeds) == 5, "the default seed count is not five")
+        _check(len(set(default_seeds)) == 5, "the PRNG seeds are not unique")
+        seven = _run(
+            [
+                sys.executable,
+                str(GENERATOR),
+                "--problems", "math",
+                "--seed-count", "7",
+                "--dry-run",
+            ]
+        )
+        _check(seven.returncode == 0, seven.stderr.strip())
+        seven_payload = json.loads(seven.stdout)
+        _check(len(seven_payload["config"]["seeds"]) == 7, "--seed-count was not honored")
 
 
 def main() -> int:

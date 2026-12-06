@@ -38,6 +38,7 @@ except Exception:
 AO_VERSION = 1
 AO_DEFAULT_TOOLS_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), ".tools")
 AO_DEFAULTS_FILENAME = "auto_optimizer_defaults.json"
+AO_LEARNING_FILENAME = "auto_optimizer_learning.json"
 AO_DECISION_FILENAME = "decision" + ".csv"
 AO_METRICS_FILENAME = "metrics" + ".json" + "l"
 AO_DECISION_JSONL_FILENAME = "decision" + ".json" + "l"
@@ -204,6 +205,53 @@ def auto_defaults_path(path: Optional[str] = None) -> str:
     if override:
         return override
     return os.path.join(auto_get_tools_dir(), AO_DEFAULTS_FILENAME)
+
+
+def auto_learning_path(defaults_path: Optional[str] = None) -> str:
+    """Return the measured learning file that sits next to the defaults."""
+    override = os.environ.get("OMNIOPT_AUTO_OPTIMIZER_LEARNING")
+    if override:
+        return override
+    return os.path.join(os.path.dirname(auto_defaults_path(defaults_path)), AO_LEARNING_FILENAME)
+
+
+def _ao_merge_learning_defaults(defaults: Dict[str, Any], learning_path: str) -> Dict[str, Any]:
+    """Overlay measured group/model scores from explicit benchmark runs."""
+    try:
+        with open(learning_path, mode="r", encoding="utf-8") as handle:
+            learning = json.load(handle)
+    except (OSError, ValueError):
+        return defaults
+    if not isinstance(learning, dict):
+        return defaults
+    learned_groups = learning.get("groups")
+    if not isinstance(learned_groups, dict):
+        return defaults
+    groups = defaults.setdefault("groups", {})
+    if not isinstance(groups, dict):
+        return defaults
+    for group, model_scores in learned_groups.items():
+        if not isinstance(model_scores, dict):
+            continue
+        target = groups.setdefault(str(group), {})
+        if not isinstance(target, dict):
+            target = {}
+            groups[str(group)] = target
+        for model, score in model_scores.items():
+            try:
+                numeric = float(score)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(numeric):
+                target[str(model)] = max(0.0, min(1.0, numeric))
+    defaults["learning"] = {
+        "source": learning_path,
+        "meta_run_id": learning.get("meta_run_id", ""),
+        "meta_run_name": learning.get("meta_run_name", ""),
+        "generated_at": learning.get("generated_at", ""),
+        "best_model_by_group": learning.get("best_model_by_group", {}),
+    }
+    return defaults
 
 
 def _ao_safe_float(value: Any) -> Optional[float]:
@@ -1391,7 +1439,7 @@ def auto_load_defaults(path: Optional[str] = None) -> Dict[str, Any]:
             merged["thresholds"] = thresholds
         else:
             merged[key] = value
-    return merged
+    return _ao_merge_learning_defaults(merged, auto_learning_path(resolved))
 
 
 def _ao_thresholds(defaults: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -1692,12 +1740,12 @@ def _ao_build_explanation(
 
 
 def auto_render_decision(decision: AODecision) -> str:
-    """Render a compact multi-line explanation for rich or plain logs."""
+    """Render a short switch notice for rich or plain logs."""
     lines = [
-        f"Auto optimizer decision for batch {decision.batch_index}",
-        f"Selected model: {decision.selected_model} (previous: {decision.previous_model or 'none'})",
+        f"[auto] batch {decision.batch_index}: {decision.previous_model or 'none'} -> {decision.selected_model}",
+        f"[auto] {decision.n_observations} trials, groups: {', '.join(decision.labels[:4]) or decision.top_group}",
     ]
-    lines.extend(decision.explanation)
+    lines.extend(f"[auto] {line}" for line in list(decision.explanation)[:3])
     return "\n".join(lines)
 
 
@@ -1765,10 +1813,56 @@ def auto_write_metrics(decision: AODecision, tools_dir: Optional[str] = None) ->
     return path
 
 
+def auto_model_class(model: str) -> str:
+    """Return a short human readable optimizer family for a model name."""
+    name = str(model or "").upper()
+    if name.startswith("BOTORCH") or name in ("BO_MIXED", "SAASBO"):
+        return "BoTorch / Bayesian optimization"
+    if name in ("OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE"):
+        return "Optuna multi-objective"
+    if name.startswith("OPTUNA_"):
+        return "Optuna"
+    if name in ("TPE", "RANDOMFOREST"):
+        return "Tree-based search / TPE"
+    if name in ("FACTORIAL", "OPTUNA_GRID", "OPTUNA_BRUTEFORCE"):
+        return "Grid / exhaustive search"
+    if name in ("SOBOL", "UNIFORM", "OPTUNA_RANDOM", "OPTUNA_QMC"):
+        return "Random / quasi-random search"
+    return "OmniOpt model"
+
+
+def _ao_compact_decision_history(history: Optional[Sequence[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    """Keep the last decisions compact enough for the share JSON."""
+    compact: List[Dict[str, Any]] = []
+    for item in list(history or [])[-20:]:
+        if not isinstance(item, dict):
+            continue
+        selected = str(item.get("selected_model", ""))
+        compact.append(
+            {
+                "batch_index": item.get("batch_index", 0),
+                "timestamp": item.get("timestamp", ""),
+                "selected_model": selected,
+                "selected_model_class": auto_model_class(selected),
+                "previous_model": item.get("previous_model", ""),
+                "previous_model_class": auto_model_class(str(item.get("previous_model", ""))),
+                "changed_model": bool(item.get("changed_model", False)),
+                "top_group": item.get("top_group", ""),
+                "labels": list(item.get("labels", [])),
+                "n_observations": item.get("n_observations", 0),
+                "recommendations": list(item.get("recommendations", []))[:3],
+                "explanation": list(item.get("explanation", []))[:4],
+            }
+        )
+    return compact
+
+
 def auto_build_run_manifest(
     decision: Optional[AODecision],
     run_folder: str,
     experiment_name: str,
+    history: Optional[Sequence[Dict[str, Any]]] = None,
+    defaults: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Build a GUI and share friendly manifest for one AUTO run."""
     manifest: Dict[str, Any] = {
@@ -1779,6 +1873,8 @@ def auto_build_run_manifest(
         "decision_file": os.path.join(auto_get_tools_dir(), AO_DECISION_FILENAME),
         "metrics_file": os.path.join(auto_get_tools_dir(), AO_METRICS_FILENAME),
         "selected_model": "",
+        "selected_model_class": "",
+        "selected_model_description": "",
         "top_group": "",
         "labels": [],
         "suspected_data_type": "unknown",
@@ -1786,13 +1882,29 @@ def auto_build_run_manifest(
         "n_observations": 0,
         "site_signature": "",
         "explanation": ["AUTO has not recorded a decision for this run yet."],
+        "metrics": {},
+        "recommendations": [],
+        "decision_history": _ao_compact_decision_history(history),
+        "learning": {},
     }
     if decision is None:
         return manifest
+    config = defaults if defaults is not None else auto_load_defaults()
+    model_info = config.get("models", {}).get(decision.selected_model, {})
+    if not isinstance(model_info, dict):
+        model_info = {}
+    history_source = list(history or [])
+    if not history_source:
+        history_source = [asdict(decision)]
+    manifest["decision_history"] = _ao_compact_decision_history(history_source)
     manifest.update(
         {
             "selected_model": decision.selected_model,
+            "selected_model_class": auto_model_class(decision.selected_model),
+            "selected_model_description": str(model_info.get("description", "")),
             "previous_model": decision.previous_model,
+            "previous_model_class": auto_model_class(decision.previous_model),
+            "changed_model": bool(decision.changed_model),
             "top_group": decision.top_group,
             "labels": decision.labels,
             "suspected_data_type": decision.top_group or (decision.labels[0] if decision.labels else "unknown"),
@@ -1801,8 +1913,11 @@ def auto_build_run_manifest(
             "site_signature": decision.site_signature,
             "measurement_site": decision.measurement_site,
             "groups": decision.groups,
-            "recommendations": decision.recommendations[:5],
+            "metrics": decision.metrics,
+            "recommendations": decision.recommendations[:8],
             "explanation": decision.explanation,
+            "decision_record": asdict(decision),
+            "learning": config.get("learning", {}),
             "batch_index": decision.batch_index,
             "timestamp": decision.timestamp,
         }
@@ -1815,13 +1930,15 @@ def auto_write_run_manifest(
     experiment_name: str,
     decision: Optional[AODecision],
     tools_dir: Optional[str] = None,
+    history: Optional[Sequence[Dict[str, Any]]] = None,
+    defaults: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Write the per-run manifest and append it to the meta-run index."""
     if not run_folder:
         return ""
     try:
         os.makedirs(run_folder, exist_ok=True)
-        manifest = auto_build_run_manifest(decision, run_folder, experiment_name)
+        manifest = auto_build_run_manifest(decision, run_folder, experiment_name, history=history, defaults=defaults)
         run_path = os.path.join(run_folder, "auto_optimizer_meta.json")
         with open(run_path, mode="w", encoding="utf-8") as handle:
             json.dump(_ao_replace_nan(manifest), handle, indent=2, sort_keys=True)

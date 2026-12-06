@@ -28,6 +28,7 @@ META_RUN_MANIFEST_FILENAME = "auto_optimizer_meta" + ".json"
 META_INDEX_FILENAME = "meta_runs" + ".json" + "l"
 META_STATS_FILENAME = "meta_run_stats" + ".json"
 META_STATS_CSV_FILENAME = "meta_run_stats" + ".csv"
+META_LEARNING_FILENAME = "auto_optimizer" + "_learning.json"
 META_INDEX_LIMIT = 10000
 META_STATS_LIMIT = 100
 META_STATS_MAX_ROWS = 500
@@ -44,6 +45,7 @@ class MetaCase:
     run_program: str
     result_specs: List[Tuple[str, str]]
     extra_args: List[str] = field(default_factory=list)
+    auto_groups: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -51,6 +53,7 @@ class MetaSetting:
     setting_id: str
     description: str
     extra_args: List[str] = field(default_factory=list)
+    model: str = ""
 
 
 @dataclass
@@ -188,6 +191,10 @@ def auto_meta_make_case(data: Dict[str, Any]) -> MetaCase:
         raise ValueError(f"Case '{case_id}' needs a result_names list.")
     result_specs = auto_meta_parse_result_specs([str(item) for item in raw_results])
     extra_args = [str(item) for item in (data.get("extra_args") or [])]
+    raw_groups = data.get("auto_groups") or []
+    if not isinstance(raw_groups, list):
+        raise ValueError(f"Case '{case_id}' needs an auto_groups list.")
+    auto_groups = [str(item) for item in raw_groups if str(item).strip()]
     return MetaCase(
         case_id=case_id,
         description=description,
@@ -195,7 +202,18 @@ def auto_meta_make_case(data: Dict[str, Any]) -> MetaCase:
         run_program=encoded if encoded else auto_meta_encode_program(program),
         result_specs=result_specs,
         extra_args=extra_args,
+        auto_groups=auto_groups,
     )
+
+
+def _auto_meta_model_from_args(arguments: Sequence[str]) -> str:
+    try:
+        index = arguments.index("--model")
+    except ValueError:
+        return ""
+    if index + 1 >= len(arguments):
+        return ""
+    return str(arguments[index + 1])
 
 
 def auto_meta_make_setting(data: Dict[str, Any], index: int) -> MetaSetting:
@@ -203,7 +221,8 @@ def auto_meta_make_setting(data: Dict[str, Any], index: int) -> MetaSetting:
     setting_id = auto_meta_safe_name(str(data.get("id") or data.get("setting_id") or f"setting_{index}"))
     description = str(data.get("description") or "")
     extra_args = [str(item) for item in (data.get("extra_args") or [])]
-    return MetaSetting(setting_id=setting_id, description=description, extra_args=extra_args)
+    model = str(data.get("model") or _auto_meta_model_from_args(extra_args))
+    return MetaSetting(setting_id=setting_id, description=description, extra_args=extra_args, model=model)
 
 
 def auto_meta_parse_seeds(raw: Any) -> List[int]:
@@ -382,7 +401,7 @@ def auto_meta_build_command(
         "--max_eval", str(config.max_eval),
         "--num_random_steps", str(config.num_random_steps),
         "--num_parallel_jobs", str(config.num_parallel_jobs),
-        "--model", config.model,
+        "--model", setting.model or config.model,
     ]
     command.extend(config.base_args)
     command.extend(case.extra_args)
@@ -758,6 +777,118 @@ def auto_meta_write_stats(
     return json_path, csv_path, global_path
 
 
+def auto_meta_build_learning(
+    entries: Sequence[Dict[str, Any]],
+    config: MetaConfig,
+) -> Dict[str, Any]:
+    """Turn explicit model benchmark runs into AUTO group/model scores."""
+    case_specs = {case.case_id: case.result_specs for case in config.cases}
+    case_groups = {case.case_id: list(case.auto_groups) for case in config.cases}
+    settings_models = {setting.model for setting in config.settings if setting.model}
+    values: Dict[str, Dict[str, Dict[str, List[float]]]] = {}
+    for entry in entries:
+        if not entry.get("success"):
+            continue
+        case_id = str(entry.get("case_id", ""))
+        model = str(entry.get("model", ""))
+        if not case_id or not model:
+            continue
+        if not case_groups.get(case_id) and isinstance(entry.get("auto_groups"), list):
+            case_groups[case_id] = [str(item) for item in entry["auto_groups"]]
+        for result_name, _mode in case_specs.get(case_id, []):
+            value = _entry_value(entry, result_name)
+            if value is None:
+                continue
+            values.setdefault(case_id, {}).setdefault(model, {}).setdefault(result_name, []).append(value)
+    case_scores: Dict[str, Dict[str, float]] = {}
+    for case_id, model_values in values.items():
+        result_modes = dict(case_specs[case_id])
+        per_result: Dict[str, Dict[str, float]] = {}
+        for result_name, mode in result_modes.items():
+            means = {
+                model: statistics.mean(series)
+                for model, result_values in model_values.items()
+                if (series := result_values.get(result_name))
+            }
+            if not means:
+                continue
+            best = min(means.values()) if mode == "min" else max(means.values())
+            worst = max(means.values()) if mode == "min" else min(means.values())
+            for model, mean_value in means.items():
+                if abs(best - worst) <= 1e-15:
+                    score = 0.5
+                elif mode == "min":
+                    score = (worst - mean_value) / (worst - best)
+                else:
+                    score = (mean_value - worst) / (best - worst)
+                per_result.setdefault(result_name, {})[model] = max(0.0, min(1.0, score))
+        if per_result:
+            all_models = sorted({model for scores in per_result.values() for model in scores})
+            case_scores[case_id] = {
+                model: statistics.mean(
+                    scores[model] for scores in per_result.values() if model in scores
+                )
+                for model in all_models
+            }
+    grouped: Dict[str, Dict[str, List[float]]] = {}
+    for case_id, model_scores in case_scores.items():
+        for group in case_groups.get(case_id, []):
+            for model, score in model_scores.items():
+                grouped.setdefault(group, {}).setdefault(model, []).append(score)
+    groups = {
+        group: {
+            model: round(statistics.mean(series), 4)
+            for model, series in sorted(model_values.items())
+        }
+        for group, model_values in sorted(grouped.items())
+    }
+    best_by_group = {
+        group: max(model_values.items(), key=lambda item: item[1])[0]
+        for group, model_values in groups.items()
+        if model_values
+    }
+    return {
+        "version": META_VERSION,
+        "kind": "omniopt_auto_optimizer_learning",
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "meta_run_id": config.meta_run_id,
+        "meta_run_name": config.meta_run_name,
+        "seeds": list(config.seeds),
+        "models": sorted(settings_models),
+        "groups": groups,
+        "best_model_by_group": best_by_group,
+        "case_scores": case_scores,
+        "provenance": {
+            "output_dir": config.output_dir,
+            "baseline_setting": config.baseline_setting,
+            "cases": [
+                {
+                    "case_id": case.case_id,
+                    "description": case.description,
+                    "auto_groups": list(case.auto_groups),
+                    "result_names": [f"{name}={mode}" for name, mode in case.result_specs],
+                }
+                for case in config.cases
+            ],
+        },
+    }
+
+
+def auto_meta_write_learning(
+    learning: Dict[str, Any],
+    output_dir: str,
+    tools_dir: str,
+) -> Tuple[str, str]:
+    """Write the learned AUTO scores locally and into the shared .tools folder."""
+    if not learning.get("groups"):
+        return "", ""
+    local_path = os.path.join(output_dir, META_LEARNING_FILENAME)
+    global_path = os.path.join(tools_dir, META_LEARNING_FILENAME)
+    auto_meta_write_json(local_path, learning)
+    auto_meta_write_json(global_path, learning)
+    return local_path, global_path
+
+
 def auto_meta_write_progress(
     tools_dir: str,
     output_dir: str,
@@ -874,8 +1005,10 @@ def auto_meta_run(
                     "meta_run_name": config.meta_run_name,
                     "case_id": case.case_id,
                     "case_description": case.description,
+                    "auto_groups": list(case.auto_groups),
                     "setting_id": setting.setting_id,
                     "setting_description": setting.description,
+                    "model": setting.model or config.model,
                     "seed": seed,
                     "run_index": index,
                     "run_folder": os.path.abspath(run_folder) if run_folder else "",
@@ -899,6 +1032,11 @@ def auto_meta_run(
                 auto_meta_write_index(os.path.join(config.tools_dir, META_INDEX_FILENAME), entries[-1:])
                 live_stats = auto_meta_compute_stats(entries, config)
                 auto_meta_write_stats(live_stats, config.output_dir, config.tools_dir)
+                auto_meta_write_learning(
+                    auto_meta_build_learning(entries, config),
+                    config.output_dir,
+                    config.tools_dir,
+                )
     manifest = {
         "version": META_VERSION,
         "kind": "omniopt_auto_optimizer_meta_run",
@@ -918,9 +1056,16 @@ def auto_meta_run(
         auto_meta_write_index(os.path.join(config.tools_dir, META_INDEX_FILENAME), entries)
         stats = auto_meta_compute_stats(entries, config)
         json_path, csv_path, global_path = auto_meta_write_stats(stats, config.output_dir, config.tools_dir)
+        learning_path, global_learning_path = auto_meta_write_learning(
+            auto_meta_build_learning(entries, config),
+            config.output_dir,
+            config.tools_dir,
+        )
         manifest["stats_json"] = json_path
         manifest["stats_csv"] = csv_path
         manifest["global_stats_json"] = global_path
+        manifest["learning_json"] = learning_path
+        manifest["global_learning_json"] = global_learning_path
         auto_meta_write_json(os.path.join(config.output_dir, "manifest.json"), manifest)
     return manifest
 

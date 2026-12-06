@@ -29,15 +29,14 @@ Generate a tiny local experiment for two problem groups:
 ```bash
 .tools/create_meta_optimizer \
     --name first_multi_run \
-    --problems math,neural_network \
-    --size tiny \
-    --seeds 1,2
+    --problems math,math_max,multi_objective \
+    --size tiny
 ```
 
-The generator starts the run immediately after writing the files. Add `--no-run` when you only want to inspect them. The generated folder contains:
+The generator uses five PRNG seeds by default. Use `--seeds 1,2,3` for exact seeds, `--seed-count 8` for a different PRNG count, or `--seed-prng 42` for reproducible generated seeds. It starts the run immediately after writing the files. Add `--no-run` when you only want to inspect them. The generated folder contains:
 
 - `meta_optimizer_config.json` with the selected problems, meta parameters, safe budget, detected hardware and warnings.
-- `auto_training_meta.json` in the format used by `omniopt_auto_meta`.
+- `auto_training_meta.json` with one explicit benchmark setting per auto-selectable optimizer class and the selected min, max and multi-objective cases.
 - `run.sh` with the exact commands for this machine.
 - `manifest.json` with the generated file list and warnings.
 
@@ -54,6 +53,8 @@ Inspect the plan without writing anything:
 The generator detects CPU count, RAM, GPUs and Slurm. It warns when a size asks for more parallel jobs or memory than the machine should give, but it does not silently start a dangerous run. Use `--size tiny` or `--size small` on an old laptop. Use `--size medium` or `--size hpc` only when you have the matching hardware or Slurm.
 
 The problem groups have a synthetic variant that works offline. The catalog also lists free real datasets for later runs, for example `mnist`, `fashion_mnist`, `cifar10`, `iris`, `wine` and small language model text. Real datasets are opt-in; the first synthetic run must stay cheap.
+
+The generated training phase measures all auto-selectable models on every selected case and seed. Its measured scores are written to `.tools/auto_optimizer_learning.json`, together with the best model per AUTO group and the source meta run. AUTO loads this file next to `.tools/auto_optimizer_defaults.json`, so later single runs use measured evidence instead of only hand-written defaults.
 
 ## Compare OmniOpt settings across cases and seeds
 
@@ -87,6 +88,7 @@ The result files are written into the output folder and into the shared index:
 
 - `.tools/meta_runs.jsonl` is the shared index of all multi-runs.
 - `.tools/meta_run_stats.json` has the statistics used by the GUI.
+- `.tools/auto_optimizer_learning.json` has the measured model scores that AUTO uses.
 - Every run folder has its own manifest and normal OmniOpt results.
 
 The important statistics are `mean`, `median`, `std`, `ci95`, `best`, `success_rate` and the paired improvement against `baseline_setting`. A single best value is not evidence. Use several seeds and compare the confidence interval.
@@ -217,7 +219,7 @@ Keep the final `SCORE: <number>` line on stdout. That is the value the outer mul
 
 ## Inspect multi-run results in the GUI
 
-The AUTO page in the GUI shows the shared multi-run statistics and the individual runs. It also reloads when a live snapshot changes. The share page has an AUTO tab for runs that contain `auto_optimizer_meta.json`.
+The AUTO page in the GUI shows the shared multi-run statistics and the individual runs. It also reloads when a live snapshot changes. The share page has an AUTO tab for runs that contain `auto_optimizer_meta.json`. That tab now shows the model class, the full model ranking, the measurements, the decision history, the measured learning source and the plain English reasons, so a colleague can reconstruct why AUTO changed its model.
 
 The next layer adds a dedicated multi-run view with problem groups, rankings, parameter influence, quality versus cost, convergence and heat maps. The data for it already comes from the same JSON and CSV files, so no separate result format is needed.
 

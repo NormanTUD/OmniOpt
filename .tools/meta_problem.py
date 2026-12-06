@@ -121,6 +121,50 @@ def _families() -> Dict[str, Dict[str, Any]]:
             ],
             "evaluate": _eval_simulation_high_dim,
         },
+        "math_max": {
+            "title": "Simple math maximization",
+            "auto_groups": ["cheap_local", "smooth_low_dimensional"],
+            "parameters": [_float("x", 0.0, -5.0, 5.0), _float("y", 0.0, -5.0, 5.0)],
+            "evaluate": _eval_math_max,
+        },
+        "multi_objective": {
+            "title": "Two objective tradeoff",
+            "auto_groups": ["multi_objective", "cheap_local"],
+            "parameters": [_float("x", 0.0, -5.0, 5.0), _float("y", 0.0, -5.0, 5.0)],
+            "evaluate": _eval_multi_objective,
+        },
+        "many_objective": {
+            "title": "Three objective tradeoff",
+            "auto_groups": ["many_objective", "multi_objective"],
+            "parameters": [
+                _float("x", 0.0, -5.0, 5.0),
+                _float("y", 0.0, -5.0, 5.0),
+                _float("z", 0.0, -5.0, 5.0),
+            ],
+            "evaluate": _eval_many_objective,
+        },
+        "noisy": {
+            "title": "Noisy math",
+            "auto_groups": ["noisy", "multi_modal"],
+            "parameters": [_float("x", 0.0, -5.0, 5.0), _float("y", 0.0, -5.0, 5.0)],
+            "evaluate": _eval_noisy,
+        },
+        "plateau": {
+            "title": "Plateau math",
+            "auto_groups": ["plateau_or_stagnation", "multi_modal"],
+            "parameters": [_float("x", 0.0, -5.0, 5.0), _float("y", 0.0, -5.0, 5.0)],
+            "evaluate": _eval_plateau,
+        },
+        "discrete": {
+            "title": "Discrete configuration",
+            "auto_groups": ["discrete_combinatorial"],
+            "parameters": [
+                _choice("backend", "cpu", ["cpu", "gpu", "tpu"]),
+                _int("workers", 2, 1, 16),
+                _choice("precision", "fp32", ["fp16", "bf16", "fp32", "fp64"]),
+            ],
+            "evaluate": _eval_discrete,
+        },
     }
 
 
@@ -287,6 +331,57 @@ def _eval_simulation_high_dim(params: Dict[str, Any], size: str, seed: int) -> D
     active = (0, 3, 7, 11)
     loss = sum(float(params.get(f"x{index}", 0.0)) ** 2 for index in active)
     loss += 0.5 * float(params.get("x0", 0.0)) * float(params.get("x3", 0.0))
+    return {"loss": loss}
+
+
+def _eval_math_max(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    loss = _eval_math(params, size, seed)["loss"]
+    return {"reward": -loss}
+
+
+def _eval_multi_objective(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    x = float(params["x"])
+    y = float(params["y"])
+    loss = (x - 1.0) ** 2 + (y + 2.0) ** 2
+    distance = abs(x + y)
+    balance = abs(x - 1.0) + abs(y + 2.0)
+    return {"loss": loss, "distance": distance, "balance": balance}
+
+
+def _eval_many_objective(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    x = float(params["x"])
+    y = float(params["y"])
+    z = float(params["z"])
+    return {
+        "loss": (x - 1.0) ** 2 + (y + 2.0) ** 2 + (z - 0.5) ** 2,
+        "distance": abs(x + y + z),
+        "balance": abs(x - 1.0) + abs(y + 2.0) + abs(z - 0.5),
+    }
+
+
+def _eval_noisy(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    rng = np.random.default_rng(seed)
+    noise = float(rng.normal(scale=0.35))
+    loss = _eval_math(params, size, seed)["loss"] + noise
+    return {"loss": loss}
+
+
+def _eval_plateau(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    x = float(params["x"])
+    y = float(params["y"])
+    loss = math.floor(abs(x - 1.0) * 2.0) + math.floor(abs(y + 2.0) * 2.0)
+    return {"loss": float(loss)}
+
+
+def _eval_discrete(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    backend_cost = {"cpu": 0.0, "gpu": 0.6, "tpu": 1.2}[str(params["backend"])]
+    precision_cost = {"fp64": 0.8, "fp32": 0.1, "bf16": 0.05, "fp16": 0.0}[str(params["precision"])]
+    workers = int(params["workers"])
+    loss = backend_cost + precision_cost + abs(math.log2(workers) - 2.0) * 0.2
     return {"loss": loss}
 
 

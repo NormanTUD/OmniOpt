@@ -4374,6 +4374,29 @@ $onclick_string
 		return $markdown;
 	}
 
+	function auto_optimizer_model_class($model) {
+		$name = strtoupper((string)$model);
+		if(strpos($name, "BOTORCH") === 0 || in_array($name, ["BO_MIXED", "SAASBO"], true)) {
+			return "BoTorch / Bayesian optimization";
+		}
+		if(in_array($name, ["OPTUNA_NSGAII", "OPTUNA_NSGAIII", "OPTUNA_MOTPE"], true)) {
+			return "Optuna multi-objective";
+		}
+		if(strpos($name, "OPTUNA_") === 0) {
+			return "Optuna";
+		}
+		if(in_array($name, ["TPE", "RANDOMFOREST"], true)) {
+			return "Tree-based search / TPE";
+		}
+		if(in_array($name, ["FACTORIAL", "OPTUNA_GRID", "OPTUNA_BRUTEFORCE"], true)) {
+			return "Grid / exhaustive search";
+		}
+		if(in_array($name, ["SOBOL", "UNIFORM", "OPTUNA_RANDOM", "OPTUNA_QMC"], true)) {
+			return "Random / quasi-random search";
+		}
+		return "OmniOpt model";
+	}
+
 	function add_auto_optimizer_tab($tabs, $warnings, $run_dir) {
 		$file = "$run_dir/auto_optimizer_meta.json";
 		if(!is_file($file)) {
@@ -4400,19 +4423,76 @@ $onclick_string
 		}
 		$labels = isset($meta["labels"]) && is_array($meta["labels"]) ? implode(", ", array_map(function($item) { return (string)$item; }, $meta["labels"])) : "";
 		$selected_model = (string)($meta["selected_model"] ?? "");
+		$selected_model_class = (string)($meta["selected_model_class"] ?? "");
+		$selected_model_description = (string)($meta["selected_model_description"] ?? "");
+		$previous_model = (string)($meta["previous_model"] ?? "");
+		$previous_model_class = (string)($meta["previous_model_class"] ?? "");
+		$changed_model = !empty($meta["changed_model"]) ? "yes" : "no";
+		$batch_index = (string)($meta["batch_index"] ?? "");
 		$top_group = (string)($meta["top_group"] ?? "");
 		$site = (string)($meta["site_signature"] ?? "");
 		$n_observations = (string)($meta["n_observations"] ?? "");
 		$groups = $meta["groups"] ?? array();
+		$metrics = $meta["metrics"] ?? array();
+		$recommendations = $meta["recommendations"] ?? array();
+		$history = $meta["decision_history"] ?? array();
+		$learning = $meta["learning"] ?? array();
 		$html = "<h2>AUTO optimizer decision</h2>";
 		$html .= "<p><strong>Suspected data type:</strong> " . my_htmlentities($suspected) . "</p>";
 		$html .= "<p><strong>Top problem group:</strong> " . my_htmlentities($top_group) . "</p>";
 		$html .= "<p><strong>Labels:</strong> " . my_htmlentities($labels) . "</p>";
 		$html .= "<p><strong>Selected model:</strong> " . my_htmlentities($selected_model) . "</p>";
+		if($selected_model_class !== "") {
+			$html .= "<p><strong>Selected model class:</strong> " . my_htmlentities($selected_model_class) . "</p>";
+		}
+		if($selected_model_description !== "") {
+			$html .= "<p><strong>What this class does:</strong> " . my_htmlentities($selected_model_description) . "</p>";
+		}
+		if($previous_model !== "") {
+			$html .= "<p><strong>Previous model:</strong> " . my_htmlentities($previous_model);
+			if($previous_model_class !== "") {
+				$html .= " (" . my_htmlentities($previous_model_class) . ")";
+			}
+			$html .= "</p>";
+		}
+		$html .= "<p><strong>Model changed in this decision:</strong> " . my_htmlentities($changed_model) . "</p>";
+		if($batch_index !== "") {
+			$html .= "<p><strong>Decision batch:</strong> " . my_htmlentities($batch_index) . "</p>";
+		}
 		$html .= "<p><strong>Observations used:</strong> " . my_htmlentities($n_observations) . "</p>";
 		$html .= "<p><strong>Why this was chosen:</strong> " . my_htmlentities($why) . "</p>";
 		if($site !== "") {
 			$html .= "<p><strong>Measurement site:</strong> <code>" . my_htmlentities($site) . "</code></p>";
+		}
+		if(is_array($learning) && !empty($learning)) {
+			$learning_name = (string)($learning["meta_run_name"] ?? "");
+			$learning_id = (string)($learning["meta_run_id"] ?? "");
+			if($learning_name !== "" || $learning_id !== "") {
+				$html .= "<p><strong>Measured AUTO knowledge:</strong> " . my_htmlentities($learning_name !== "" ? $learning_name : $learning_id);
+				$html .= " <code>" . my_htmlentities($learning_id) . "</code></p>";
+			}
+		}
+		if(is_array($recommendations) && count($recommendations)) {
+			$html .= "<h3>Model ranking used for the decision</h3>";
+			$html .= "<table><thead><tr><th>Rank</th><th>Model</th><th>Class</th><th>Score</th><th>Reason</th></tr></thead><tbody>";
+			foreach(array_values($recommendations) as $index => $entry) {
+				if(!is_array($entry)) {
+					continue;
+				}
+				$entry_model = (string)($entry["model"] ?? "");
+				$entry_reasons = isset($entry["reasons"]) && is_array($entry["reasons"]) ? implode("; ", array_map(function($item) { return (string)$item; }, $entry["reasons"])) : "";
+				$html .= "<tr><td>" . my_htmlentities((string)($index + 1)) . "</td>";
+				$html .= "<td>" . my_htmlentities($entry_model) . "</td>";
+				$html .= "<td>" . my_htmlentities(auto_optimizer_model_class($entry_model)) . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($entry["score"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities($entry_reasons) . "</td></tr>";
+			}
+			$html .= "</tbody></table>";
+		}
+		if(is_array($metrics) && count($metrics)) {
+			$html .= "<h3>Measurements behind the decision</h3><pre>";
+			$html .= my_htmlentities(json_encode($metrics, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+			$html .= "</pre>";
 		}
 		if(isset($meta["explanation"]) && is_array($meta["explanation"]) && count($meta["explanation"])) {
 			$html .= "<h3>Explanation steps</h3><ul>";
@@ -4420,6 +4500,25 @@ $onclick_string
 				$html .= "<li>" . my_htmlentities((string)$step) . "</li>";
 			}
 			$html .= "</ul>";
+		}
+		if(is_array($history) && count($history)) {
+			$html .= "<h3>Decision history</h3>";
+			$html .= "<table><thead><tr><th>Batch</th><th>Changed</th><th>Previous</th><th>Selected</th><th>Class</th><th>Top group</th><th>Trials</th><th>Why</th></tr></thead><tbody>";
+			foreach($history as $step) {
+				if(!is_array($step)) {
+					continue;
+				}
+				$step_why = isset($step["explanation"]) && is_array($step["explanation"]) ? implode(" ", array_slice(array_map(function($item) { return (string)$item; }, $step["explanation"]), 0, 2)) : "";
+				$html .= "<tr><td>" . my_htmlentities((string)($step["batch_index"] ?? "")) . "</td>";
+				$html .= "<td>" . (!empty($step["changed_model"]) ? "yes" : "no") . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($step["previous_model"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($step["selected_model"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($step["selected_model_class"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($step["top_group"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($step["n_observations"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities($step_why) . "</td></tr>";
+			}
+			$html .= "</tbody></table>";
 		}
 		if(is_array($groups) && count($groups)) {
 			$html .= "<h3>Measured group scores</h3><pre>";

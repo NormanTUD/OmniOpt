@@ -83,14 +83,15 @@ def _make_config(tmp_dir: str, fake: Path) -> Any:
         "cases": [
             {
                 "id": "case",
+                "auto_groups": ["cheap_local"],
                 "parameters": [["x", "range", "0", "1", "float"]],
                 "run_program": "echo RESULT: %(x)",
                 "result_names": ["RESULT=min"],
             }
         ],
         "settings": [
-            {"id": "default", "extra_args": []},
-            {"id": "fast", "extra_args": ["--auto_optimizer_min_observations", "1"]},
+            {"id": "default", "model": "BOTORCH_MODULAR", "extra_args": []},
+            {"id": "fast", "model": "OPTUNA_TPE", "extra_args": ["--auto_optimizer_min_observations", "1"]},
         ],
     }
     return auto.auto_meta_config_from_dict(data, args)
@@ -127,6 +128,14 @@ def main() -> int:
         with open(index_path, mode="r", encoding="utf-8") as stream:
             index_rows = [json.loads(line) for line in stream if line.strip()]
         _check(len(index_rows) == 4, "the shared index does not contain every run")
+        _check(all(row.get("model") for row in index_rows), "the optimizer model is missing from the index")
+        learning_path = os.path.join(config.tools_dir, auto.META_LEARNING_FILENAME)
+        with open(learning_path, mode="r", encoding="utf-8") as stream:
+            learning = json.load(stream)
+        _check("cheap_local" in learning["groups"], "the learned AUTO group scores are missing")
+        _check("OPTUNA_TPE" in learning["groups"]["cheap_local"], "the measured optimizer is missing")
+        _check(learning["best_model_by_group"]["cheap_local"] == "OPTUNA_TPE", "the best measured model was not chosen")
+        _check(learning["seeds"] == [1, 2], "the learning file lost the seeds")
         print("[auto-meta-fake] step 3/3: all meta run checks passed")
     return 0
 

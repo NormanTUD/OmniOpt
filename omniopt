@@ -13058,26 +13058,24 @@ def auto_optimizer_minimum_observations(state: Any) -> int:
         return 4
 
 def auto_optimizer_log_decision(decision: Any) -> None:
-    """Show the full decision and the reasons as a rich panel."""
+    """Show one short panel only when AUTO really changes the model."""
     try:
         table = Table(show_header=False, box=box.SIMPLE)
         table.add_column("Field", style="bold cyan")
         table.add_column("Value")
-        table.add_row("Measurement site", decision.site_signature)
-        table.add_row("Completed trials", str(decision.n_observations))
-        table.add_row("Problem groups", ", ".join(decision.labels) if decision.labels else decision.top_group)
-        table.add_row("Previous model", decision.previous_model or "none")
-        table.add_row("Chosen model", decision.selected_model)
-        for highlight in auto_optimizer.auto_summarize_metric_groups(decision.metrics):
-            table.add_row("Measurement", highlight)
-        for index, entry in enumerate(decision.recommendations[:3], start=1):
-            table.add_row(
-                f"Option {index}",
-                f"{entry.get('model')} (score {entry.get('score')})",
-            )
-        text_lines = list(decision.explanation)
-        table.add_row("Why", "\n".join(text_lines))
-        console.print(Panel(table, title="AUTO optimizer decision", border_style="cyan"))
+        table.add_row(
+            "Model switch",
+            f"{decision.previous_model or 'none'} -> {decision.selected_model} "
+            f"({auto_optimizer.auto_model_class(decision.selected_model)})",
+        )
+        table.add_row("Trials", str(decision.n_observations))
+        table.add_row(
+            "Problem groups",
+            ", ".join(decision.labels[:4]) if decision.labels else decision.top_group,
+        )
+        table.add_row("Why", "\n".join(list(decision.explanation)[:3]))
+        table.add_row("Details", "See auto_optimizer_meta.json in the run folder or OmniOpt share")
+        console.print(Panel(table, title="AUTO changed model", border_style="cyan"))
     except Exception as e:
         print_debug(f"[auto] Rich rendering failed: {e}")
         original_print(auto_optimizer.auto_render_decision(decision))
@@ -13126,10 +13124,15 @@ def auto_optimizer_write_manifest(decision: Any = None) -> None:
             experiment_name = str(global_vars.get("experiment_name", ""))
         except Exception:
             experiment_name = ""
+        history = []
+        if state is not None and isinstance(getattr(state, "history", None), list):
+            history = list(state.history)
         auto_optimizer.auto_write_run_manifest(
             get_current_run_folder(),
             experiment_name,
             chosen,
+            history=history,
+            defaults=state.get_defaults() if state is not None else None,
         )
     except Exception as e:
         print_red(
@@ -13180,12 +13183,14 @@ def auto_optimizer_apply_before_generation() -> None:
             )
         state.record(decision)
         auto_optimizer_write_manifest(decision)
-        auto_optimizer_log_decision(decision)
         AUTO_OPTIMIZER_LAST_OBSERVATIONS = decision.n_observations
-        if global_gs is None or decision.selected_model != AUTO_OPTIMIZER_CURRENT_MODEL:
+        changed_model = bool(decision.selected_model != AUTO_OPTIMIZER_CURRENT_MODEL)
+        if global_gs is None or changed_model:
             remaining = max_eval - count_done_jobs() + get_nr_of_imported_jobs()
             if auto_optimizer_rebuild_generation_strategy(decision.selected_model, remaining):
                 AUTO_OPTIMIZER_CURRENT_MODEL = decision.selected_model
+                if changed_model:
+                    auto_optimizer_log_decision(decision)
     except Exception as e:
         print_red(auto_optimizer.auto_format_error("choosing the next algorithm", e))
         print_yellow(

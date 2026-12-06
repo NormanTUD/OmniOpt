@@ -192,6 +192,10 @@ def test_run_manifest_is_gui_friendly() -> None:
         _check(manifest["explanation"], "the run manifest has no explanation")
         _check(manifest["suspected_data_type"] != "", "the run manifest has no suspected data type")
         _check(manifest["why_selected"] != "", "the run manifest has no selection reason")
+        _check(manifest["selected_model_class"] != "", "the run manifest has no model class")
+        _check("metrics" in manifest, "the run manifest has no full metrics")
+        _check(manifest["recommendations"], "the run manifest has no model ranking")
+        _check(len(manifest["decision_history"]) >= 1, "the run manifest has no decision history")
         _check(manifest["run_folder"] == run_dir, "the run manifest points to the wrong run folder")
         auto.auto_write_run_manifest(run_dir, "demo", decision, tools_dir=tmp_dir)
         with open(os.path.join(tmp_dir, "meta_runs.jsonl"), mode="r", encoding="utf-8") as handle:
@@ -226,6 +230,40 @@ def test_dataclass_module_loads_with_registration() -> None:
         sys.modules.pop(spec.name, None)
 
 
+def test_learning_file_overrides_group_scores() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        defaults_path = os.path.join(tmp_dir, "auto_optimizer_defaults.json")
+        learning_path = os.path.join(tmp_dir, "auto_optimizer_learning.json")
+        with open(defaults_path, mode="w", encoding="utf-8") as handle:
+            json.dump(auto._ao_builtin_defaults(), handle)
+        learning = {
+            "version": 1,
+            "kind": "omniopt_auto_optimizer_learning",
+            "meta_run_id": "unit_learning",
+            "groups": {"cheap_local": {"OPTUNA_TPE": 1.0}},
+            "best_model_by_group": {"cheap_local": "OPTUNA_TPE"},
+        }
+        with open(learning_path, mode="w", encoding="utf-8") as handle:
+            json.dump(learning, handle)
+        old_defaults = os.environ.get("OMNIOPT_AUTO_OPTIMIZER_DEFAULTS")
+        old_learning = os.environ.get("OMNIOPT_AUTO_OPTIMIZER_LEARNING")
+        os.environ["OMNIOPT_AUTO_OPTIMIZER_DEFAULTS"] = defaults_path
+        os.environ["OMNIOPT_AUTO_OPTIMIZER_LEARNING"] = learning_path
+        try:
+            defaults = auto.auto_load_defaults()
+        finally:
+            if old_defaults is None:
+                os.environ.pop("OMNIOPT_AUTO_OPTIMIZER_DEFAULTS", None)
+            else:
+                os.environ["OMNIOPT_AUTO_OPTIMIZER_DEFAULTS"] = old_defaults
+            if old_learning is None:
+                os.environ.pop("OMNIOPT_AUTO_OPTIMIZER_LEARNING", None)
+            else:
+                os.environ["OMNIOPT_AUTO_OPTIMIZER_LEARNING"] = old_learning
+        _check(defaults["groups"]["cheap_local"]["OPTUNA_TPE"] == 1.0, "the learned group score was not applied")
+        _check(defaults["learning"]["meta_run_id"] == "unit_learning", "the learning provenance is missing")
+
+
 def test_defaults_file_is_valid() -> None:
     defaults = auto.auto_load_defaults()
     _check(defaults["version"] == 1, "defaults version is missing")
@@ -242,6 +280,7 @@ def main() -> int:
         test_multi_objective_filtering,
         test_decision_files,
         test_defaults_file_is_valid,
+        test_learning_file_overrides_group_scores,
         test_omniopt_loader_registers_the_module,
         test_dataclass_module_loads_with_registration,
         test_run_manifest_is_gui_friendly,

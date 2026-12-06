@@ -12,6 +12,7 @@ import argparse
 import copy
 import json
 import os
+import random
 import shlex
 import shutil
 import subprocess
@@ -23,6 +24,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 THIS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THIS_DIR.parent
 CATALOG = THIS_DIR / "meta_optimizer_catalog.json"
+AUTO_DEFAULTS = THIS_DIR / "auto_optimizer_defaults.json"
 
 
 def _read_json(path: Path) -> Dict[str, Any]:
@@ -102,9 +104,9 @@ def _split_problems(values: Sequence[str]) -> List[str]:
     return result
 
 
-def _seeds(values: Sequence[str] | None, fallback: Sequence[int]) -> List[int]:
+def _parse_seeds(values: Sequence[str] | None) -> List[int]:
     if not values:
-        return [int(value) for value in fallback]
+        return []
     result: List[int] = []
     for value in values:
         for part in str(value).split(","):
@@ -114,9 +116,22 @@ def _seeds(values: Sequence[str] | None, fallback: Sequence[int]) -> List[int]:
             seed = int(text)
             if seed not in result:
                 result.append(seed)
-    if not result:
-        raise ValueError("At least one seed is required.")
     return result
+
+
+def _prng_seeds(count: int, prng_seed: Optional[int]) -> List[int]:
+    if count < 1:
+        raise ValueError("At least one seed is required.")
+    generator = random.Random(prng_seed) if prng_seed is not None else random.SystemRandom()
+    return generator.sample(range(1, 1_000_000_000), count)
+
+
+def _resolve_seeds(args: argparse.Namespace, defaults: Dict[str, Any]) -> List[int]:
+    explicit = _parse_seeds(args.seeds)
+    if explicit:
+        return explicit
+    count = args.seed_count if args.seed_count is not None else int(defaults.get("seed_count", 5))
+    return _prng_seeds(count, args.seed_prng)
 
 
 def _safe_numbers(catalog: Dict[str, Any], size_name: str, hardware: Dict[str, Any], mode: str) -> Tuple[Dict[str, int], List[str]]:
@@ -181,6 +196,7 @@ def _cases(catalog: Dict[str, Any], problems: Sequence[str], size_name: str) -> 
             {
                 "id": name,
                 "description": str(group["title"]),
+                "auto_groups": copy.deepcopy(group.get("auto_groups", [])),
                 "parameters": copy.deepcopy(group["parameters"]),
                 "run_program": _replace_size(str(group["run_program"]), size_name),
                 "result_names": copy.deepcopy(group["result_names"]),
@@ -190,6 +206,29 @@ def _cases(catalog: Dict[str, Any], problems: Sequence[str], size_name: str) -> 
     return cases
 
 
+def _training_models() -> List[str]:
+    defaults = _read_json(AUTO_DEFAULTS)
+    models = defaults.get("models", {})
+    if not isinstance(models, dict):
+        raise ValueError("auto_optimizer_defaults.json has no models object")
+    names = [str(name) for name, info in models.items() if isinstance(info, dict) and bool(info.get("auto_select", True))]
+    if not names:
+        raise ValueError("auto_optimizer_defaults.json has no auto-selectable models")
+    return sorted(names)
+
+
+def _benchmark_settings(models: Sequence[str]) -> List[Dict[str, Any]]:
+    return [
+        {
+            "id": model,
+            "description": f"Measured performance of {model}",
+            "model": model,
+            "extra_args": [],
+        }
+        for model in models
+    ]
+
+
 def _auto_training_config(
     args: argparse.Namespace,
     catalog: Dict[str, Any],
@@ -197,10 +236,13 @@ def _auto_training_config(
     numbers: Dict[str, int],
     mode: str,
     seeds: Sequence[int],
+    models: Sequence[str],
 ) -> Dict[str, Any]:
     return {
         "meta_run_name": f"{args.name}_auto_training",
         "model": "AUTO",
+        "strategy": "explicit_model_benchmark",
+        "models": list(models),
         "seeds": list(seeds),
         "max_eval": numbers["max_eval"],
         "num_random_steps": numbers["num_random_steps"],
@@ -214,19 +256,7 @@ def _auto_training_config(
             "--no_sleep",
         ],
         "cases": _cases(catalog, problems, args.size),
-        "settings": [
-            {"id": "default", "description": "Central defaults", "extra_args": []},
-            {
-                "id": "early_switch",
-                "description": "Switch earlier to the measured best model",
-                "extra_args": ["--auto_optimizer_min_observations", "1", "--auto_optimizer_hysteresis_margin", "0"],
-            },
-            {
-                "id": "explore_more",
-                "description": "Prefer exploration for longer",
-                "extra_args": ["--auto_optimizer_exploration_jitter", "0.1"],
-            },
-        ],
+        "settings": _benchmark_settings(models),
     }
 
 
@@ -287,7 +317,9 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser.add_argument("--problems", action="append", default=None, help="Problem group or comma separated groups.")
     parser.add_argument("--size", choices=list(catalog["sizes"]), default=defaults["size"], help="Problem size preset.")
     parser.add_argument("--output-dir", default=None, help="Output folder. Default: runs/meta_optimizer/<name>.")
-    parser.add_argument("--seeds", action="append", default=None, help="Seed or comma separated seeds, repeat for many seeds.")
+    parser.add_argument("--seeds", action="append", default=None, help="Explicit seed or comma separated seeds, repeat for many seeds.")
+    parser.add_argument("--seed-count", type=int, default=None, help="How many PRNG seeds to generate when --seeds is omitted. Default: catalog seed_count.")
+    parser.add_argument("--seed-prng", type=int, default=None, help="PRNG seed for reproducible generated seeds. Default: OS entropy.")
     parser.add_argument("--max-eval", type=int, default=None, help="Outer evaluations.")
     parser.add_argument("--num-random-steps", type=int, default=None, help="Outer SOBOL steps.")
     parser.add_argument("--num-parallel-jobs", type=int, default=None, help="Parallel workers.")
@@ -351,13 +383,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         numbers["max_eval"] = max(1, int(args.max_eval))
     if args.num_random_steps is not None:
         numbers["num_random_steps"] = max(1, int(args.num_random_steps))
-    seeds = _seeds(args.seeds, catalog["defaults"].get("seeds", [1, 2]))
+    seeds = _resolve_seeds(args, catalog["defaults"])
+    models = _training_models()
     output_dir = Path(args.output_dir) if args.output_dir else REPO_ROOT / "runs" / "meta_optimizer" / args.name
     if output_dir.exists() and not args.force:
         print(f"Output folder already exists: {output_dir}", file=sys.stderr)
         print("Use --force to overwrite it.", file=sys.stderr)
         return 3
-    auto_training = _auto_training_config(args, catalog, problems, numbers, mode, seeds)
+    auto_training = _auto_training_config(args, catalog, problems, numbers, mode, seeds, models)
     config = {
         "version": 1,
         "kind": "omniopt_multi_run_config",
@@ -370,6 +403,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "meta_parameters": copy.deepcopy(catalog["meta_parameters"]),
         "budget": numbers,
         "seeds": seeds,
+        "seed_source": "explicit" if _parse_seeds(args.seeds) else ("prng_reproducible" if args.seed_prng is not None else "prng_os_entropy"),
+        "training_models": models,
         "hardware": hardware,
         "warnings": warnings,
     }

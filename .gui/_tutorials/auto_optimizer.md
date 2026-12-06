@@ -66,8 +66,11 @@ The important files are:
 - `.tools/decision.csv` for the selected model and the reason.
 - `.tools/metrics.jsonl` for the measured features, such as dimension, noise, roughness, coverage and runtime.
 - `auto_optimizer_meta.json` for the portable summary used by the GUI and the share page.
+- `.tools/auto_optimizer_learning.json` for measured model scores from explicit multi-run benchmarks.
 
-Every decision must be explainable in plain English. If the explanation does not match your intuition, adjust the matching threshold or the model score in `.tools/auto_optimizer_defaults.json`.
+The terminal only prints a short panel when AUTO really changes the model. Every decision is still stored in the files, including the model class, the full ranking, the measurements, the explanation steps and the decision history. The share tab shows all of that, so a colleague can reconstruct exactly how AUTO reached its decision.
+
+Every decision must be explainable in plain English. If the explanation does not match your intuition, adjust the matching threshold or the model score in `.tools/auto_optimizer_defaults.json`. Measured scores from `.tools/auto_optimizer_learning.json` are overlaid on top of those hand-written defaults.
 
 ## Tune the AUTO defaults safely
 
@@ -95,7 +98,7 @@ Open the AUTO entry in the GUI navigation. The page shows the central defaults, 
 
 The page prints repository-relative paths only. It must work in every checkout and on every cluster account. If you see an absolute path or a user name in the AUTO page, report it as a bug.
 
-The share page has an AUTO tab. It reads `auto_optimizer_meta.json` and shows the suspected data type, the selected model and the reasons. Use it when you send a run to a colleague.
+The share page has an AUTO tab. It reads `auto_optimizer_meta.json` and shows the suspected data type, the selected model, its optimizer class, the full ranking, the measurements, the decision history and the reasons. Use it when you send a run to a colleague.
 
 ## Check AUTO with tests
 

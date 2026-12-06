@@ -493,68 +493,21 @@ def auto_meta_build_command(
     return command
 
 
-def auto_meta_build_seed_command(
-    config: MetaConfig,
-    case: MetaCase,
-    seed: int,
-    experiment_name: str,
-) -> List[str]:
-    """Build the shared initial SOBOL run that every optimizer forks from."""
-    steps = max(1, int(config.num_random_steps))
-    command = [
-        config.omniopt_cmd,
-        "--experiment_name", experiment_name,
-        "--run_dir", os.path.join(config.output_dir, "runs"),
-        "--seed", str(seed),
-        "--max_eval", str(steps),
-        "--num_random_steps", str(steps),
-        "--num_parallel_jobs", str(config.num_parallel_jobs),
-        "--model", "SOBOL",
-    ]
-    command.extend(config.base_args)
-    command.extend(case.extra_args)
-    command.append("--run_program")
-    command.append(case.run_program)
-    command.append("--result_names")
-    command.extend(f"{result_name}={result_mode}" for result_name, result_mode in case.result_specs)
-    for parameter in case.parameters:
-        command.append("--parameter")
-        command.extend(parameter)
-    return command
-
-
 def auto_meta_build_fork_command(
     config: MetaConfig,
     case: MetaCase,
     setting: MetaSetting,
     seed: int,
     experiment_name: str,
-    seed_run_folder: str,
 ) -> List[str]:
-    """Continue from the shared SOBOL run with exactly the same start points."""
-    remaining = max(1, int(config.max_eval) - int(config.num_random_steps))
-    command = [
-        config.omniopt_cmd,
-        "--experiment_name", experiment_name,
-        "--run_dir", os.path.join(config.output_dir, "runs"),
-        "--seed", str(seed),
-        "--max_eval", str(remaining),
-        "--num_random_steps", "0",
-        "--num_parallel_jobs", str(config.num_parallel_jobs),
-        "--model", setting.model or config.model,
-        "--continue_previous_job", seed_run_folder,
-    ]
-    command.extend(config.base_args)
-    command.extend(case.extra_args)
-    command.extend(setting.extra_args)
-    command.append("--run_program")
-    command.append(case.run_program)
-    command.append("--result_names")
-    command.extend(f"{result_name}={result_mode}" for result_name, result_mode in case.result_specs)
-    for parameter in case.parameters:
-        command.append("--parameter")
-        command.extend(parameter)
-    return command
+    """Build a run whose deterministic SOBOL phase matches every other run.
+
+    Reusing the same seed and the same SOBOL phase gives every optimizer the
+    exact same initial points without loading another run's Ax state.  This is
+    intentionally a normal run: Ax continuation state is fragile across custom
+    generation nodes and must not decide whether a benchmark is comparable.
+    """
+    return auto_meta_build_command(config, case, setting, seed, experiment_name)
 
 
 def auto_meta_read_best_values(
@@ -1211,7 +1164,6 @@ def _auto_meta_case_scores(
 ) -> Dict[str, Dict[str, float]]:
     case_scores: Dict[str, Dict[str, float]] = {}
     for case_id, model_values in raw.items():
-        modes = dict(case_specs.get(case_id, []))
         per_result: Dict[int, Dict[str, float]] = {}
         for model, result_map in model_values.items():
             for index, series in result_map.items():
@@ -1242,7 +1194,6 @@ def auto_meta_build_learning(
     """Turn explicit model benchmark runs into AUTO group/model measurements."""
     case_specs = {case.case_id: case.result_specs for case in config.cases}
     case_groups = {case.case_id: list(case.auto_groups) for case in config.cases}
-    case_by_id = {case.case_id: case for case in config.cases}
     settings_models = {auto_meta_canonical_model(setting.model) for setting in config.settings if setting.model}
     final_values: Dict[str, Dict[str, Dict[str, List[float]]]] = {}
     auc_values: Dict[str, Dict[str, Dict[str, List[float]]]] = {}
@@ -1264,7 +1215,6 @@ def auto_meta_build_learning(
         if not series:
             continue
         for index, result in enumerate(series):
-            mode = str(result.get("mode", specs[index][1] if index < len(specs) else "min"))
             final = result.get("final_best")
             auc = result.get("auc")
             if final is not None:
@@ -1688,35 +1638,8 @@ def auto_meta_run(
     skipped: List[Dict[str, Any]] = []
     total = len(config.cases) * len(config.settings) * len(config.seeds)
     index = 0
-    seed_cache: Dict[Tuple[str, int], str] = {}
     for case in config.cases:
         for seed in config.seeds:
-            seed_folder = ""
-            if config.fork_sobol and int(config.num_random_steps) > 0:
-                seed_name = auto_meta_safe_name(
-                    f"{config.meta_run_id}_{case.case_id}_s{seed}_sobol_seed"
-                )
-                seed_command = auto_meta_build_seed_command(config, case, seed, seed_name)
-                if config.dry_run:
-                    printer("[auto-meta] dry run seed: " + " ".join(shlex.quote(part) for part in seed_command))
-                    seed_folder = "<dry-run-seed>"
-                else:
-                    seed_tools = os.path.join(config.output_dir, "run_tools", seed_name)
-                    os.makedirs(seed_tools, exist_ok=True)
-                    seed_env = os.environ.copy()
-                    seed_env["OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR"] = seed_tools
-                    seed_env["DONT_SHOW_DONT_INSTALL_MESSAGE"] = "1"
-                    seed_log = os.path.join(log_root, seed_name + ".log")
-                    printer(f"[auto-meta] seed SOBOL case={case.case_id} seed={seed}")
-                    seed_rc, _seed_output = auto_meta_stream_command(seed_command, seed_env, seed_log, printer)
-                    if seed_rc == 0:
-                        seed_folder = auto_meta_find_run_folder(run_root, seed_name)
-                    if not seed_folder:
-                        printer(
-                            f"[auto-meta] seed run failed for case={case.case_id} seed={seed}; "
-                            "falling back to independent runs for this case/seed."
-                        )
-                seed_cache[(case.case_id, seed)] = seed_folder
             for setting in config.settings:
                 skip_reason = auto_meta_model_skip_reason(
                     setting.model or config.model,
@@ -1746,10 +1669,9 @@ def auto_meta_run(
                         f"setting={setting.setting_id} model={setting.model or config.model}: {skip_reason}"
                     )
                     continue
-                seed_folder = seed_cache.get((case.case_id, seed), "")
-                if seed_folder:
+                if config.fork_sobol and int(config.num_random_steps) > 0:
                     command = auto_meta_build_fork_command(
-                        config, case, setting, seed, experiment_name, seed_folder
+                        config, case, setting, seed, experiment_name
                     )
                     fork_mode = "exact_sobol"
                 else:

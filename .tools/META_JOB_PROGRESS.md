@@ -113,14 +113,23 @@ next to it and uses the same measurement-first style.
       `fashion_mnist_cnn`, `cifar10_cnn`) with cached downloads, a configurable
       `conv_layers` hyperparameter and a synthetic fallback when data or torch
       is unavailable.
-- [x] Animated 3D heat-field example and a generated 4x4 image-generation
-      target pattern on the learning page.
+- [x] Lorenz attractor example: the GIF shows a 10,000-step trajectory; the
+      NN training task uses 100,000 consecutive points and predicts the next
+      state.
+- [x] Generated 4x4 image-generation target pattern on the learning page.
 - [x] Problem-class bars are clickable and show a per-model score breakdown:
       best-so-far, final, used score, rank per case and measured run count.
 - [x] Spider charts compare top models on best-so-far, final, early, late and
       evidence. Groups without case-level scores are skipped.
-- [x] Example images open in a lightbox; the animated 3D heat field can be
+- [x] Example images open in a lightbox; the animated Lorenz trajectory can be
       enlarged to full size.
+- [x] Selection-score formula now has plain-English definitions for g, m, i,
+      N, AUC, norm and best-so-far.
+- [x] Spider-chart axes now explain meaning, data source and direction.
+- [x] Two page tabs: by problem class and by algorithm. The algorithm tab
+      shows measured group score, rank, early/late stage and run evidence.
+- [x] Best-observed tables are full width, stacked, and aggregate-only classes
+      show score/evidence instead of empty dash tables.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary

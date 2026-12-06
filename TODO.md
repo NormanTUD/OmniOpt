@@ -9,7 +9,8 @@
 - [x] YOLO: compact model summary; `η/E/B/S/λ/M` glossary above the formula.
 - [x] Remove the extra visual boxes; keep examples/datasets visible.
 - [x] Image generation: real 4×4 generated target pattern.
-- [x] 3D simulation: animated heat-field GIF with visible pulses, diffusion, cooling and rotating view.
+- [x] 3D simulation: replaced with a Lorenz time-series task; GIF shows a 10,000-step trajectory.
+- [x] Lorenz NN training uses 100,000 consecutive (x,y,z) points and predicts the next state; last 20% held out.
 - [x] Plotly line charts: individual runs, mean, median, right-side legend and checkbox toggles.
 - [x] Wider page/cards for the wide parameter tables.
 - [x] Real `mnist_cnn`, `fashion_mnist_cnn`, `cifar10_cnn` families with cached downloads, `conv_layers` and synthetic fallback.
@@ -19,10 +20,14 @@
 - [x] Catalog/generator/tests for smooth cases and parallel/random flags.
 - [x] Clickable Problem-class bars with per-model score breakdown: best-so-far, final, used score, tie-aware rank, run count and explanation.
 - [x] Spider/radar charts for model strengths/weaknesses: best-so-far, final, early, late and evidence. Groups without case-level scores are skipped.
-- [x] Example images open in a lightbox; animated 3D field can be enlarged.
+- [x] Example images open in a lightbox; animated Lorenz trajectory can be enlarged.
+- [x] Selection-score formula is explained with definitions for g, m, i, N, AUC, norm and best-so-far.
+- [x] Spider-chart axes are explained with meaning, data source and direction.
+- [x] Learning page has two tabs: “By problem class” (current index) and “By algorithm” (algorithm index with data-backed use-when reasons).
+- [x] Best-observed tables are full width and stacked under model summaries; aggregate-only classes show score/evidence instead of all-dash tables.
 
 ## Blocked / environment
-- [ ] Full `.tests/main` completion. It stops at `Basic tests` and `Share end-to-end` because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. This is an environment blocker, not a catalog/page failure.
+- [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. `Basic tests`, `Share end-to-end` and `AUTO end to end decision log` hit the same blocker.
 - [ ] Get a working Python 3.12/3.13 OmniOpt venv. Current blocker: `scikit-learn` has no musllinux wheel and fails to build on Alpine/Python 3.12.
 
 ## Next
@@ -36,10 +41,13 @@
 ## Verification notes
 - PHP page verified with a local PHP 8.3 built-in server and `php -l`.
 - `php .gui/tests_coverage_extra.php` passes (expected warning/error-path output only).
-- `.tests/main --tags=suite:meta` passes.
-- `test_meta_optimizer_catalog`, `test_auto_optimizer_meta_stats`, `test_auto_optimizer_problem_suite --scale quick` and `test_omniopt_param_meta` pass.
+- Exact `.tests/main --exit_on_first_error --num_parallel_jobs=1 --num_random_steps=1 --max_eval=2` was run; first failure is the missing musl `torch`/botorch stack.
+- With `DONT_INSTALL_MODULES=1`, `.tests/main --tags=suite:meta` passes.
+- `.tests/main --tags=suite:meta_optimizer` passes after fixing a comma in the catalog test name.
+- `.tests/main --tags=suite:share` passes PHP coverage and share-UUID routing; only `Share end-to-end` is blocked by the same torch dependency.
+- `.tests/main --tags=suite:auto_optimizer` passes `AUTO metric and grouping checks`; the end-to-end test is blocked by the torch dependency.
 - `python3 .tools/meta_problem.py --self-check` passes.
-- 3D example is `meta_example_simulation_3d_v2.gif`; the old file had almost no frame-to-frame difference.
+- Lorenz example is `meta_example_lorenz_attractor.gif` (10,000 steps, 42 frames).
 
 ## Notes
 - Alpine root filesystem is read-only; packages must be installed in the Docker image, not live.

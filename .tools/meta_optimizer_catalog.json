@@ -578,7 +578,7 @@
       ]
     },
     "simulation_3d": {
-      "title": "Three dimensional simulation",
+      "title": "Lorenz time-series prediction",
       "family": "simulation_3d",
       "auto_groups": [
         "simulation_3d",
@@ -589,49 +589,55 @@
         "gpu",
         "slurm"
       ],
-      "run_program": "python3 .tools/meta_problem.py --family simulation_3d --size %(size) --resolution %(resolution) --steps %(steps) --conductivity %(conductivity) --dt %(dt) --source %(source) --cooling %(cooling)",
+      "run_program": "python3 .tools/meta_problem.py --family simulation_3d --size %(size) --hidden %(hidden) --learning_rate %(learning_rate) --epochs %(epochs) --batch_size %(batch_size) --dropout %(dropout) --weight_decay %(weight_decay)",
       "parameters": [
         [
-          "resolution",
+          "hidden",
           "range",
           "4",
-          "64",
-          "int"
+          "128",
+          "int",
+          "false"
         ],
         [
-          "steps",
+          "learning_rate",
+          "range",
+          "1e-05",
+          "1.0",
+          "float",
+          "true"
+        ],
+        [
+          "epochs",
           "range",
           "1",
-          "200",
-          "int"
+          "100",
+          "int",
+          "false"
         ],
         [
-          "conductivity",
+          "batch_size",
           "range",
-          "0",
-          "1",
-          "float"
+          "32",
+          "4096",
+          "int",
+          "false"
         ],
         [
-          "dt",
+          "dropout",
           "range",
-          "0.000001",
-          "0.1",
-          "float"
+          "0.0",
+          "0.8",
+          "float",
+          "false"
         ],
         [
-          "source",
+          "weight_decay",
           "range",
-          "0",
-          "10",
-          "float"
-        ],
-        [
-          "cooling",
-          "range",
-          "0",
-          "1",
-          "float"
+          "0.0",
+          "0.01",
+          "float",
+          "false"
         ]
       ],
       "result_names": [
@@ -642,17 +648,49 @@
         "downloaded": false
       },
       "real_datasets": [],
-      "formula": "\\begin{aligned}\\min_{\\kappa,\\Delta t,S,c}\\;&(\\|\\nabla T\\|_2^2-0.02)^2+0.01\\|T\\|_2^2\\\\&T_{t+1}=T_t+\\kappa\\Delta t\\nabla^2T_t-c\\Delta tT_t+S\\\\\\text{data: }&\\text{synthetic 3D heat field}\\end{aligned}",
+      "formula": "\\begin{aligned}\\min_{\\theta}\\;&\\frac{1}{N}\\sum_{t=1}^{N}\\frac{\\|f_\\theta(u_t)-u_{t+1}\\|_2^2}{\\overline{\\|u\\|_2^2}}\\\\&u_t=(x_t,y_t,z_t),\\quad f_\\theta\\text{ is a small MLP}\\\\\\text{data: }&100{,}000\\text{ consecutive Lorenz points from a measured time series}\\\\&\\text{true system: }\\sigma=10,\\ \\rho=28,\\ \\beta=8/3\\end{aligned}",
       "examples": [
         {
-          "title": "Internal heat field (animated)",
+          "title": "Lorenz attractor \u00b7 10,000-step trajectory (animated)",
           "kind": "image",
-          "url": "imgs/meta_example_simulation_3d_v2.gif"
+          "url": "imgs/meta_example_lorenz_attractor.gif"
         },
         {
-          "title": "What moves and why",
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "The animation shows a 10,000-step Lorenz trajectory. For training, the measured series contains 100,000 consecutive (x,y,z) points. The MLP sees the current state u_t and must predict the next state u_{t+1}; the last 20% of points are held out for validation."
+        },
+        {
+          "title": "What you see",
           "kind": "text",
-          "text": "A short heat pulse is injected in the centre every 12 steps. Between pulses the Laplacian term spreads heat to neighbouring cells and the cooling term removes energy, so you can watch the hot region grow and fade. The 3D view also rotates. Left: XY slice through the centre. Middle: XZ slice. Right: voxels above the hot threshold."
+          "text": "Left: the 3D Lorenz state moving along the butterfly-shaped attractor for 10,000 steps. Right: the measured x, y and z time series with the current time marker. A good NN follows the same local transition rule and keeps the normalized validation MSE low."
+        },
+        {
+          "title": "Model summary",
+          "kind": "model_summary",
+          "text": "Input: x, y, z at time t\nHidden layer: tanh MLP, size = hidden\nOutput: x, y, z at time t+1\nData: 100,000 consecutive Lorenz points\nLoss: normalized MSE on the held-out last 20%"
+        }
+      ],
+      "formula_symbols": [
+        {
+          "symbol": "\u03b8",
+          "name": "MLP weights and biases"
+        },
+        {
+          "symbol": "u_t",
+          "name": "current Lorenz state (x,y,z)"
+        },
+        {
+          "symbol": "u_{t+1}",
+          "name": "next Lorenz state"
+        },
+        {
+          "symbol": "N",
+          "name": "number of training points"
+        },
+        {
+          "symbol": "f_\u03b8",
+          "name": "predicted next state"
         }
       ]
     },

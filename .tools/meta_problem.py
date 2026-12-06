@@ -138,15 +138,15 @@ def _families() -> Dict[str, Dict[str, Any]]:
             "evaluate": _eval_llm,
         },
         "simulation_3d": {
-            "title": "Three dimensional simulation",
+            "title": "Lorenz time-series prediction",
             "auto_groups": ["simulation_3d", "expensive_hpc"],
             "parameters": [
-                _int("resolution", 8, 4, 64),
-                _int("steps", 10, 1, 200),
-                _float("conductivity", 0.1, 0.0, 1.0),
-                _float("dt", 0.01, 0.000001, 0.1, True),
-                _float("source", 1.0, 0.0, 10.0),
-                _float("cooling", 0.01, 0.0, 1.0),
+                _int("hidden", 32, 4, 128),
+                _float("learning_rate", 0.01, 0.00001, 1.0, True),
+                _int("epochs", 10, 1, 100),
+                _int("batch_size", 512, 32, 4096),
+                _float("dropout", 0.0, 0.0, 0.8),
+                _float("weight_decay", 0.0, 0.0, 0.01),
             ],
             "evaluate": _eval_simulation_3d,
         },
@@ -446,28 +446,108 @@ def _eval_llm(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
     return {"loss": loss}
 
 
+_LORENZ_TRAIN_POINTS = 100_000
+_LORENZ_BURN_IN = 1_000
+_LORENZ_SERIES_CACHE: Dict[str, np.ndarray] = {}
+_LORENZ_DATA_CACHE: Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
+
+
+def _lorenz_trajectory(sigma: float, rho: float, beta: float, state: Sequence[float], steps: int, dt: float = 0.01) -> np.ndarray:
+    trajectory = np.zeros((steps + 1, 3), dtype=float)
+    trajectory[0] = np.asarray(state, dtype=float)
+    current = trajectory[0].copy()
+
+    def derivative(point: np.ndarray) -> np.ndarray:
+        x, y, z = point
+        return np.asarray([sigma * (y - x), x * (rho - z) - y, x * y - beta * z], dtype=float)
+
+    for index in range(steps):
+        k1 = derivative(current)
+        k2 = derivative(current + 0.5 * dt * k1)
+        k3 = derivative(current + 0.5 * dt * k2)
+        k4 = derivative(current + dt * k3)
+        current = current + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        trajectory[index + 1] = current
+    return trajectory
+
+
+def _lorenz_series(steps: int) -> np.ndarray:
+    key = str(steps)
+    if key not in _LORENZ_SERIES_CACHE:
+        _LORENZ_SERIES_CACHE[key] = _lorenz_trajectory(10.0, 28.0, 8.0 / 3.0, [1.0, 1.0, 1.0], steps)
+    return _LORENZ_SERIES_CACHE[key]
+
+
+def _lorenz_training_data() -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    key = "train"
+    if key in _LORENZ_DATA_CACHE:
+        return _LORENZ_DATA_CACHE[key]
+    total = _LORENZ_BURN_IN + _LORENZ_TRAIN_POINTS + 1
+    series = _lorenz_series(total)[_LORENZ_BURN_IN:total]
+    mean = series.mean(axis=0)
+    std = series.std(axis=0) + 1e-9
+    normalized = (series - mean) / std
+    inputs = normalized[:-1].astype(np.float32)
+    targets = normalized[1:].astype(np.float32)
+    split = int(len(inputs) * 0.8)
+    _LORENZ_DATA_CACHE[key] = (inputs[:split], targets[:split], inputs[split:], targets[split:])
+    return _LORENZ_DATA_CACHE[key]
+
+
+def _train_lorenz_predictor(params: Dict[str, Any], size: str, seed: int) -> float:
+    x_train, y_train, x_test, y_test = _lorenz_training_data()
+    hidden = min(max(4, int(params["hidden"])), 256)
+    epochs = min(max(1, int(params["epochs"])), int(_scale(size)["epochs"]))
+    learning_rate = max(1e-8, float(params["learning_rate"]))
+    batch_size = min(max(16, int(params["batch_size"])), len(x_train))
+    dropout = max(0.0, min(0.9, float(params["dropout"])))
+    weight_decay = max(0.0, float(params["weight_decay"]))
+    rng = np.random.default_rng(seed)
+    w1 = rng.normal(scale=0.25, size=(x_train.shape[1], hidden)).astype(np.float32)
+    b1 = np.zeros(hidden, dtype=np.float32)
+    w2 = rng.normal(scale=0.25, size=(hidden, y_train.shape[1])).astype(np.float32)
+    b2 = np.zeros(y_train.shape[1], dtype=np.float32)
+    vw1 = np.zeros_like(w1)
+    vb1 = np.zeros_like(b1)
+    vw2 = np.zeros_like(w2)
+    vb2 = np.zeros_like(b2)
+    momentum = 0.9
+    loss = 1e6
+    for _ in range(epochs):
+        order = rng.permutation(len(x_train))
+        for start in range(0, len(order), batch_size):
+            indices = order[start:start + batch_size]
+            batch_x = x_train[indices]
+            batch_y = y_train[indices]
+            hidden_out = np.tanh(batch_x @ w1 + b1)
+            if dropout > 0.0:
+                mask = (rng.random(hidden_out.shape) > dropout).astype(np.float32)
+                hidden_out = hidden_out * mask / max(1e-9, 1.0 - dropout)
+            prediction = hidden_out @ w2 + b2
+            error = prediction - batch_y
+            gradient = (2.0 * error / max(1, len(batch_y))).astype(np.float32)
+            grad_w2 = hidden_out.T @ gradient + weight_decay * w2
+            grad_b2 = np.sum(gradient, axis=0)
+            grad_hidden = (gradient @ w2.T) * (1.0 - hidden_out ** 2)
+            grad_w1 = batch_x.T @ grad_hidden + weight_decay * w1
+            grad_b1 = np.sum(grad_hidden, axis=0)
+            vw1 = momentum * vw1 - learning_rate * grad_w1
+            vb1 = momentum * vb1 - learning_rate * grad_b1
+            vw2 = momentum * vw2 - learning_rate * grad_w2
+            vb2 = momentum * vb2 - learning_rate * grad_b2
+            w1 += vw1
+            b1 += vb1
+            w2 += vw2
+            b2 += vb2
+        test_prediction = np.tanh(x_test @ w1 + b1) @ w2 + b2
+        loss = float(np.mean((test_prediction - y_test) ** 2))
+        if not np.isfinite(loss):
+            return 1e6
+    return loss
+
+
 def _eval_simulation_3d(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
-    del seed
-    scale = _scale(size)
-    resolution = min(max(4, int(params["resolution"])), scale["resolution"] * 2)
-    steps = min(max(1, int(params["steps"])), scale["steps"] * 2)
-    conductivity = float(params["conductivity"])
-    dt = max(1e-9, float(params["dt"]))
-    source = float(params["source"])
-    cooling = max(0.0, float(params["cooling"]))
-    field = np.zeros((resolution, resolution, resolution), dtype=float)
-    center = resolution // 2
-    field[center, center, center] = source
-    for _ in range(steps):
-        laplacian = np.roll(field, 1, axis=0) + np.roll(field, -1, axis=0)
-        laplacian = laplacian + np.roll(field, 1, axis=1) + np.roll(field, -1, axis=1)
-        laplacian = laplacian + np.roll(field, 1, axis=2) + np.roll(field, -1, axis=2)
-        laplacian = laplacian - 6.0 * field
-        field = field + conductivity * dt * laplacian - cooling * dt * field
-        field[center, center, center] += source * dt
-    gradient = np.gradient(field)
-    gradient_norm = sum(float(np.mean(component ** 2)) for component in gradient)
-    return {"loss": (gradient_norm - 0.02) ** 2 + 0.01 * float(np.mean(field ** 2))}
+    return {"loss": _train_lorenz_predictor(params, size, seed)}
 
 
 def _eval_simulation_high_dim(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
@@ -825,10 +905,19 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
             ],
         },
         "simulation_3d": {
-            "formula": r"\begin{aligned}\min_{\kappa,\Delta t,S,c}\;&(\|\nabla T\|_2^2-0.02)^2+0.01\|T\|_2^2\\&T_{t+1}=T_t+\kappa\Delta t\nabla^2T_t-c\Delta tT_t+S\\\text{data: }&\text{synthetic 3D heat field}\end{aligned}",
+            "formula": r"\begin{aligned}\min_{\theta}\;&\frac{1}{N}\sum_{t=1}^{N}\frac{\|f_\theta(u_t)-u_{t+1}\|_2^2}{\overline{\|u\|_2^2}}\\&u_t=(x_t,y_t,z_t),\quad f_\theta\text{ is a small MLP}\\\text{data: }&100{,}000\text{ consecutive Lorenz points from a measured time series}\\&\text{true system: }\sigma=10,\ \rho=28,\ \beta=8/3\end{aligned}",
+            "formula_symbols": [
+                {"symbol": "θ", "name": "MLP weights and biases"},
+                {"symbol": "u_t", "name": "current Lorenz state (x,y,z)"},
+                {"symbol": "u_{t+1}", "name": "next Lorenz state"},
+                {"symbol": "N", "name": "number of training points"},
+                {"symbol": "f_θ", "name": "predicted next state"},
+            ],
             "examples": [
-                {"title": "Internal heat field (animated)", "kind": "image", "url": "imgs/meta_example_simulation_3d_v2.gif"},
-                {"title": "What moves and why", "kind": "text", "text": "A short heat pulse is injected in the centre every 12 steps. Between pulses the Laplacian term spreads heat to neighbouring cells and the cooling term removes energy, so you can watch the hot region grow and fade. The 3D view also rotates. Left: XY slice through the centre. Middle: XZ slice. Right: voxels above the hot threshold."},
+                {"title": "Lorenz attractor · 10,000-step trajectory (animated)", "kind": "image", "url": "imgs/meta_example_lorenz_attractor.gif"},
+                {"title": "Dataset", "kind": "dataset", "text": "The animation shows a 10,000-step Lorenz trajectory. For training, the measured series contains 100,000 consecutive (x,y,z) points. The MLP sees the current state u_t and must predict the next state u_{t+1}; the last 20% of points are held out for validation."},
+                {"title": "What you see", "kind": "text", "text": "Left: the 3D Lorenz state moving along the butterfly-shaped attractor for 10,000 steps. Right: the measured x, y and z time series with the current time marker. A good NN follows the same local transition rule and keeps the normalized validation MSE low."},
+                {"title": "Model summary", "kind": "model_summary", "text": "Input: x, y, z at time t\nHidden layer: tanh MLP, size = hidden\nOutput: x, y, z at time t+1\nData: 100,000 consecutive Lorenz points\nLoss: normalized MSE on the held-out last 20%"},
             ],
         },
         "simulation_high_dim": {

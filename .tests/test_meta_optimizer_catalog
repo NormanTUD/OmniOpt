@@ -45,12 +45,19 @@ def _catalog_checks() -> None:
         _check(parameter.get("type") in ("int", "float", "choice", "string"), f"{name} has an unknown type")
         _check("default" in parameter, f"{name} has no default")
         _check(parameter.get("omit_if_default") is True, f"{name} must omit its default from commands")
-    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete", "yolo_detection", "smooth_quadratic_5d", "smooth_quadratic_10d", "smooth_quadratic_20d", "mnist_cnn", "fashion_mnist_cnn", "cifar10_cnn"):
+    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete", "yolo_detection", "smooth_quadratic_5d", "smooth_quadratic_10d", "smooth_quadratic_20d", "mnist_cnn", "fashion_mnist_cnn", "cifar10_cnn", "simulation_3d"):
         _check(required in catalog["problem_groups"], f"the {required} problem class is missing")
     for real_dataset in ("mnist_cnn", "fashion_mnist_cnn", "cifar10_cnn"):
         _check(catalog["problem_groups"][real_dataset].get("real_datasets"), f"{real_dataset} has no real dataset name")
         _check("conv_layers" in [row[0] for row in catalog["problem_groups"][real_dataset]["parameters"]], f"{real_dataset} is missing the conv_layers parameter")
     _check(len(catalog["problem_groups"]["smooth_quadratic_10d"]["parameters"]) == 10, "the 10D smooth case does not have ten parameters")
+    lorenz = catalog["problem_groups"]["simulation_3d"]
+    _check([row[0] for row in lorenz["parameters"]] == ["hidden", "learning_rate", "epochs", "batch_size", "dropout", "weight_decay"], "the Lorenz case does not expose the NN training parameters")
+    _check("Lorenz" in str(lorenz.get("title", "")), "the 3D simulation is not the Lorenz case")
+    lorenz_images = [item for item in lorenz.get("examples", []) if isinstance(item, dict) and item.get("kind") == "image"]
+    _check(bool(lorenz_images), "the Lorenz problem has no attractor image example")
+    for item in lorenz_images:
+        _check((REPO_ROOT / ".gui" / str(item.get("url", ""))).is_file(), f"missing Lorenz example image {item.get('url')}")
     yolo_examples = catalog["problem_groups"]["yolo_detection"].get("examples", [])
     yolo_images = [item for item in yolo_examples if isinstance(item, dict) and item.get("kind") == "image"]
     _check(bool(yolo_images), "the YOLO problem has no training image example")
@@ -91,6 +98,20 @@ def _problem_run() -> None:
     completed = _run([sys.executable, str(PROBLEMS), "--self-check"])
     _check(completed.returncode == 0, completed.stderr.strip())
     _check("OK" in completed.stdout, "the problem self-check did not report success")
+    info = _run([sys.executable, "-c", "import sys; sys.path.insert(0, '.tools'); import meta_problem as m; print(m._LORENZ_TRAIN_POINTS); print(len(m._lorenz_training_data()[0]) + len(m._lorenz_training_data()[2]))"])
+    _check(info.returncode == 0, info.stderr.strip())
+    point_counts = [int(line) for line in info.stdout.splitlines() if line.strip()]
+    _check(point_counts and point_counts[0] == 100000, f"the Lorenz training set is not 100,000 points: {point_counts}")
+    _check(point_counts[-1] == 100000, f"the Lorenz train+validation split is not 100,000 points: {point_counts}")
+    trained = _run([sys.executable, str(PROBLEMS), "--family", "simulation_3d", "--size", "tiny", "--hidden", "16", "--learning_rate", "0.01", "--epochs", "2", "--batch_size", "512", "--dropout", "0", "--weight_decay", "0"])
+    _check(trained.returncode == 0, trained.stderr.strip())
+    def _loss(output: str) -> float:
+        for line in output.splitlines():
+            if line.startswith("loss:"):
+                return float(line.split(":", 1)[1].strip())
+        raise AssertionError(f"no loss in output: {output}")
+    trained_loss = _loss(trained.stdout)
+    _check(0.0 <= trained_loss < 1e6, f"the Lorenz NN training loss is invalid: {trained_loss}")
 
 
 def _generator_checks() -> None:

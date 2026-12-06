@@ -963,7 +963,7 @@ tests:
 
   - id: meta_optimizer_catalog
     class: meta_optimizer_catalog
-    name: "Multi-run catalog, problem families and generator"
+    name: "Multi-run catalog and problem families"
     cmd: "python3 {REPO_ROOT}/.tests/test_meta_optimizer_catalog"
     wanted_exit_code: 0
     tags: [suite:meta_optimizer, quick:no]

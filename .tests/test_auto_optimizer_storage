@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Check that normal AUTO runs write into the run folder and developers use their config."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Dict, List
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+AUTO_PATH = REPO_ROOT / ".auto_optimizer.py"
+OMNIOPT_PATH = REPO_ROOT / "omniopt"
+
+auto = SourceFileLoader("auto_optimizer_storage_test", str(AUTO_PATH)).load_module()
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _records() -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    for index in range(12):
+        x = -2.0 + 4.0 * index / 11.0
+        rows.append(
+            {
+                "trial_index": index,
+                "trial_status": "COMPLETED",
+                "generation_node": "SOBOL",
+                "run_time": 0.5,
+                "queue_time": 0.0,
+                "x": x,
+                "y": x * x,
+                "loss": (x - 0.4) ** 2,
+            }
+        )
+    return rows
+
+
+def _decision(state: Any) -> Any:
+    observations = auto.auto_observations_from_records(_records(), ["loss"], ["x", "y"])
+    return state.decide(
+        observations=observations,
+        result_names=["loss"],
+        parameter_names=["x", "y"],
+        minimize_flags={"loss": True},
+        completed_jobs=len(observations),
+        fixed_sobol_steps=2,
+        current_model="BOTORCH_MODULAR",
+        progress_fraction=0.4,
+    )
+
+
+def _clear_env() -> Dict[str, str | None]:
+    keys = (
+        "OMNIOPT_AUTO_OPTIMIZER_DEFAULTS",
+        "OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR",
+        "OMNIOPT_AUTO_OPTIMIZER_LEARNING",
+    )
+    old = {key: os.environ.get(key) for key in keys}
+    for key in keys:
+        os.environ.pop(key, None)
+    return old
+
+
+def _restore_env(old: Dict[str, str | None]) -> None:
+    for key, value in old.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+
+
+def test_developer_mode_detection() -> None:
+    old = _clear_env()
+    try:
+        _check(not auto.auto_uses_developer_config(), "normal runs were misdetected as developer runs")
+        _check(auto.auto_uses_developer_config("/tmp/dev/defaults.json"), "an explicit defaults file did not enable developer mode")
+        _check(auto.auto_developer_output_dir("/tmp/dev/defaults.json") == "/tmp/dev", "developer output was not placed next to the defaults file")
+        os.environ["OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR"] = "/tmp/dev/tools"
+        _check(auto.auto_uses_developer_config(), "the tools-dir override did not enable developer mode")
+        _check(auto.auto_developer_output_dir("/tmp/other/defaults.json") == "/tmp/dev/tools", "the tools-dir override did not win")
+        os.environ.pop("OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR", None)
+        os.environ["OMNIOPT_AUTO_OPTIMIZER_DEFAULTS"] = "/tmp/environment/defaults.json"
+        _check(auto.auto_uses_developer_config(), "the defaults environment override did not enable developer mode")
+        _check(auto.auto_developer_output_dir() == "/tmp/environment", "the defaults environment override chose the wrong output directory")
+        os.environ.pop("OMNIOPT_AUTO_OPTIMIZER_DEFAULTS", None)
+        os.environ["OMNIOPT_AUTO_OPTIMIZER_LEARNING"] = "/tmp/learning/learning.json"
+        _check(auto.auto_uses_developer_config(), "the learning environment override did not enable developer mode")
+    finally:
+        _restore_env(old)
+
+
+def test_normal_run_writes_only_into_run_folder() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tools_dir = os.path.join(tmp_dir, "tools")
+        run_dir = os.path.join(tmp_dir, "runs", "demo", "0")
+        state = auto.AOState(tools_dir=run_dir)
+        decision = _decision(state)
+        state.record(decision)
+
+        for name in ("decision.csv", "decision.jsonl", "metrics.jsonl"):
+            _check(os.path.isfile(os.path.join(run_dir, name)), f"normal run did not create {name} in the run folder")
+            _check(not os.path.exists(os.path.join(tools_dir, name)), f"normal run wrote {name} into the tools folder")
+
+        manifest_path = auto.auto_write_run_manifest(run_dir, "demo", decision)
+        _check(os.path.isfile(manifest_path), "the run manifest was not written")
+        _check(not os.path.exists(os.path.join(tools_dir, "meta_runs.jsonl")), "normal run wrote the developer index")
+        manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+        _check(manifest["decision_file"] == os.path.join(run_dir, "decision.csv"), "the manifest points to the wrong decision file")
+        _check(manifest["metrics_file"] == os.path.join(run_dir, "metrics.jsonl"), "the manifest points to the wrong metrics file")
+
+
+def test_developer_run_writes_next_to_selected_config() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        developer_dir = os.path.join(tmp_dir, "developer")
+        run_dir = os.path.join(tmp_dir, "runs", "demo", "0")
+        os.makedirs(developer_dir, exist_ok=True)
+        state = auto.AOState(tools_dir=developer_dir)
+        decision = _decision(state)
+        state.record(decision)
+
+        for name in ("decision.csv", "decision.jsonl", "metrics.jsonl"):
+            _check(os.path.isfile(os.path.join(developer_dir, name)), f"developer run did not create {name}")
+            _check(not os.path.exists(os.path.join(run_dir, name)), f"developer run also wrote {name} into the run folder")
+
+        manifest_path = auto.auto_write_run_manifest(
+            run_dir,
+            "demo",
+            decision,
+            tools_dir=developer_dir,
+            data_dir=developer_dir,
+        )
+        _check(os.path.isfile(os.path.join(developer_dir, "meta_runs.jsonl")), "developer run did not append the aggregate index")
+        manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+        _check(manifest["decision_file"] == os.path.join(developer_dir, "decision.csv"), "developer manifest points to the run folder")
+        _check(manifest["metrics_file"] == os.path.join(developer_dir, "metrics.jsonl"), "developer manifest points to the wrong metrics file")
+
+
+def test_omniopt_wires_run_and_developer_storage() -> None:
+    content = OMNIOPT_PATH.read_text(encoding="utf-8")
+    _check("auto_optimizer.auto_uses_developer_config(defaults_file)" in content, "OmniOpt does not detect developer mode")
+    _check("tools_dir=output_dir" in content, "OmniOpt does not pass the per-run output folder into the AUTO state")
+    _check("tools_dir=data_dir if developer_mode else None" in content, "OmniOpt always writes the developer index")
+    _check("if not auto_optimizer.auto_uses_developer_config(defaults_file):" in content, "normal runs can still update the developer learning file")
+
+
+def main() -> int:
+    tests = [
+        test_developer_mode_detection,
+        test_normal_run_writes_only_into_run_folder,
+        test_developer_run_writes_next_to_selected_config,
+        test_omniopt_wires_run_and_developer_storage,
+    ]
+    for test in tests:
+        print(f"[auto-storage] running {test.__name__} ...")
+        test()
+        print(f"[auto-storage] ok {test.__name__}")
+    print("[auto-storage] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except AssertionError as error:
+        print(f"[auto-storage] FAILED: {error}")
+        raise SystemExit(1) from error

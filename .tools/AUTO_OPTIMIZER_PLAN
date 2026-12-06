@@ -30,7 +30,7 @@ Planned pieces
      3D simulation, high-dimensional simulation, near-zero-heavy).
    - Rank all existing OmniOpt algorithms against the groups.
    - Learn from this run: per-model observed performance gets a bonus.
-   - Write .tools/decision.csv and .tools/metrics.jsonl.
+   - Write decision.csv and metrics.jsonl into the run folder; developer runs use their config folder.
    - Render a human-readable explanation for rich logs.
 2. .tools/auto_optimizer_defaults.json
    - Editable sane defaults: model strengths, group mapping, thresholds.
@@ -263,7 +263,7 @@ Open work after the loader fix
 Portability and output polish (2026-12-06)
 ------------------------------------------
 [x] The AUTO GUI page no longer prints absolute checkout paths or user names.
-    It shows .tools/auto_optimizer_defaults.json and .tools/decision.csv as
+    It shows .tools/auto_optimizer_defaults.json and run-folder decision files as
     repository-relative paths. A static GUI security check now fails if an
     absolute defaults or decision path is rendered again.
 [x] The share failure hint no longer contains a hardcoded personal checkout

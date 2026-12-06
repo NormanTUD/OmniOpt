@@ -144,6 +144,11 @@ next to it and uses the same measurement-first style.
       emitted explanation is checked for groups, evidence, choice reasons,
       model switches and runners-up.
 - [x] Registered the new AUTO test scripts in the normal smoke-test list.
+- [x] Normal AUTO runs keep decision/metrics/manifest files inside the run
+      folder so the share includes them. Developer runs with an explicit AUTO
+      config write next to that config, and only those runs update `.tools`
+      indexes and measured learning.
+- [x] Updated the GUI help, tutorial and storage regression test for this split.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary

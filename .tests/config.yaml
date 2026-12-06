@@ -844,6 +844,13 @@ tests:
     wanted_exit_code: 0
     tags: [suite:auto_optimizer, quick:no]
 
+  - id: auto_optimizer_storage
+    class: auto_optimizer_meta
+    name: "AUTO run-folder and developer storage split"
+    cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_storage"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
+
   - id: auto_optimizer_runtime
     class: auto_optimizer_runtime
     name: "AUTO end to end decision log"
@@ -1028,6 +1035,7 @@ smoke_tests:
   - test_auto_optimizer_stage_fallback
   - test_auto_optimizer_selection_plausibility
   - test_auto_optimizer_pipeline_plausibility
+  - test_auto_optimizer_storage
   - php_unit_tests
   - php_gui_localhost
   - js_gui_unit_tests

@@ -61,7 +61,7 @@ MAX_FILE_SIZE = 1 << 30
 DEFAULT_BASE_URL = "https://imageseg.scads.de/omniax"
 
 # Whitelisted file extensions for the top-level of a run dir.
-TOP_LEVEL_EXTENSIONS = (".csv", ".txt", ".log", ".json")
+TOP_LEVEL_EXTENSIONS = (".csv", ".txt", ".log", ".json", ".jsonl")
 
 # Extensionless files that have a fixed meaning in the GUI.
 TOP_LEVEL_EXTENSIONLESS_FILES = ("outfile", "log", "progressbar", "install_errors", "trial_index_to_params")

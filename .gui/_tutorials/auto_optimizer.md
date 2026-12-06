@@ -38,23 +38,25 @@ The fixed SOBOL phase is not optional. AUTO needs those first measured points be
 
 ## Read the AUTO decision
 
-The run folder contains normal OmniOpt results. The `.tools` folder contains the explanation and the central defaults.
+A normal AUTO run writes its explanation into the run folder. Sharing that run therefore sends the decision, the measurements and the manifest automatically.
 
 ```bash
 latest=$(ls -dt runs/auto_demo/* | head -1)
 printf 'run: %s\n' "$latest"
-printf 'decisions: %s\n' ".tools/decision.csv"
-printf 'metrics:   %s\n' ".tools/metrics.jsonl"
+printf 'decisions: %s\n' "$latest/decision.csv"
+printf 'metrics:   %s\n' "$latest/metrics.jsonl"
 printf 'manifest:  %s\n' "$latest/auto_optimizer_meta.json"
 ```
 
 Read the last decisions with Python:
 
 ```bash
-python3 - <<'PY'
+latest=$(ls -dt runs/auto_demo/* | head -1)
+python3 - "$latest" <<'PY'
 import csv
+import sys
 from pathlib import Path
-rows = list(csv.DictReader(Path(".tools/decision.csv").open()))
+rows = list(csv.DictReader((Path(sys.argv[1]) / "decision.csv").open()))
 for row in rows[-3:]:
     print(row.get("batch_index"), row.get("selected_model"), row.get("explanation"))
 PY
@@ -63,12 +65,14 @@ PY
 The important files are:
 
 - `results.csv` for every trial and its result.
-- `.tools/decision.csv` for the selected model and the reason.
-- `.tools/metrics.jsonl` for the measured features, such as dimension, noise, roughness, coverage and runtime.
+- `decision.csv` in the run folder for the selected model and the reason.
+- `metrics.jsonl` in the run folder for the measured features, such as dimension, noise, roughness, coverage and runtime.
 - `auto_optimizer_meta.json` for the portable summary used by the GUI and the share page.
-- `.tools/auto_optimizer_learning.json` for measured model scores from synthetic benchmarks and real AUTO runs. Real AUTO runs append compact curves, problem features, difficulty classes and stage measurements automatically; fixed-model runs are not changed.
+- `.tools/auto_optimizer_learning.json` for measured model scores from developer-controlled synthetic benchmarks and training runs. Normal user runs do not modify it.
 
-The terminal only prints a short panel when AUTO really changes the model. Every decision is still stored in the files, including the model class, the full ranking, the measurements, the explanation steps and the decision history. The share tab shows all of that, so a colleague can reconstruct exactly how AUTO reached its decision.
+The terminal only prints a short panel when AUTO really changes the model. Every decision is still stored in the run folder, including the model class, the full ranking, the measurements, the explanation steps and the decision history. The share tab shows all of that, so a colleague can reconstruct exactly how AUTO reached its decision.
+
+Developer runs with an explicit `--auto_optimizer_defaults_file` are different: AUTO writes `decision.csv`, `metrics.jsonl`, the aggregate `meta_runs.jsonl` and the learning data next to that configuration. This keeps benchmark runs reproducible without touching the run folder layout.
 
 Every decision must be explainable in plain English. If the explanation does not match your intuition, adjust the matching threshold or the model score in `.tools/auto_optimizer_defaults.json`. Measured scores from `.tools/auto_optimizer_learning.json` are overlaid on top of those hand-written defaults.
 
@@ -94,7 +98,7 @@ Change one thing at a time. If you change a threshold and the selected group cha
 
 ## Inspect AUTO in the GUI
 
-Open the AUTO entry in the GUI navigation. The page shows the central defaults, the decision log, the meta-run statistics and the individual AUTO runs. Each run row shows the selected model, the problem group, the trial count and the explanation.
+Open the AUTO entry in the GUI navigation. The page shows the central defaults, the developer meta-run statistics and the indexed AUTO runs. Each run row shows the selected model, the problem group, the trial count and the explanation. For a normal run, open its run folder or share page to see the per-run decision files.
 
 The **AUTO learning lab** is linked from that page. It reads `.tools/auto_optimizer_learning.json` and renders the measured problem classes, difficulty classes, stage winners, score formulas with Temml, best-so-far curves and available example images, texts or model summaries. The selection score and the test-problem formula are shown next to each class so the result is reproducible instead of being a black box.
 

@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""End-to-end AUTO checks against an independent reference implementation."""
+
+from __future__ import annotations
+
+import json
+import math
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any, Dict, List, Sequence, Tuple
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+AUTO_PATH = REPO_ROOT / ".auto_optimizer.py"
+DEFAULTS_PATH = REPO_ROOT / ".tools" / "auto_optimizer_defaults.json"
+
+auto = SourceFileLoader("auto_optimizer_pipeline_plausibility_test", str(AUTO_PATH)).load_module()
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _clamp(value: float) -> float:
+    return max(0.0, min(1.0, value))
+
+
+def _defaults() -> Dict[str, Any]:
+    with open(DEFAULTS_PATH, mode="r", encoding="utf-8") as handle:
+        config = json.load(handle)
+    config["selection"]["exploration_jitter"] = 0.0
+    config["selection"]["hysteresis_margin"] = 0.0
+    config.pop("learning", None)
+    return config
+
+
+def _record(
+    index: int,
+    params: Dict[str, Any],
+    results: Dict[str, float],
+    run_time: float,
+) -> Dict[str, Any]:
+    row: Dict[str, Any] = {
+        "trial_index": index,
+        "trial_status": "COMPLETED",
+        "generation_node": "SOBOL",
+        "run_time": run_time,
+        "queue_time": 0.0,
+    }
+    row.update(params)
+    row.update(results)
+    return row
+
+
+def _reference_ranking(
+    metrics: Dict[str, Any],
+    classification: Dict[str, Any],
+    config: Dict[str, Any],
+) -> List[Tuple[str, float]]:
+    """Independent selection implementation using only the defaults file rules."""
+    models = config["models"]
+    group_map = config.get("groups", {})
+    groups = classification.get("groups", {})
+    settings = config.get("selection", {})
+    default_score = float(config.get("default_group_score", 0.3))
+    active_groups = [(name, float(score)) for name, score in groups.items() if float(score) > 0.0]
+    objective_count = int(metrics.get("n_objectives", 1))
+    unique_ratio = float(metrics.get("parameter_metrics", {}).get("unique_ratio", 1.0))
+    parameter_count = int(metrics.get("n_parameters", 0))
+    ranking: List[Tuple[str, float]] = []
+    for model, info in models.items():
+        if not bool(info.get("auto_select", True)):
+            continue
+        if objective_count > 1 and not bool(info.get("multi_objective", False)):
+            continue
+        if model == "FACTORIAL" and unique_ratio > 0.5:
+            continue
+
+        total_weight = sum(weight for _, weight in active_groups)
+        if total_weight > 0.0:
+            base = sum(
+                weight * float(group_map.get(group, {}).get(model, default_score))
+                for group, weight in active_groups
+            ) / total_weight
+        else:
+            base = default_score
+
+        adjustment = 0.0
+        high_dim = float(info.get("high_dim", 0.5))
+        if parameter_count >= 20:
+            adjustment += (high_dim - 0.5) * 0.4
+        if float(groups.get("sparse_high_dimensional", 0.0)) >= 0.5 and model == "SAASBO":
+            adjustment += 0.25
+        if float(groups.get("expensive_hpc", 0.0)) >= 0.5:
+            cost = str(info.get("cost", "medium"))
+            if cost == "high":
+                adjustment -= 0.15
+            elif cost == "low":
+                adjustment += 0.05
+        performance = metrics.get("algorithm_performance", {}).get(model, {})
+        if isinstance(performance, dict) and int(performance.get("count", 0)) >= 2:
+            bonus = float(settings.get("performance_bonus", 0.25))
+            adjustment += bonus * _clamp(1.0 - float(performance.get("mean_norm", 1.0)))
+
+        ranking.append((model, round(base + adjustment, 6)))
+    ranking.sort(key=lambda item: item[1], reverse=True)
+    return ranking
+
+
+def _decision(
+    records: Sequence[Dict[str, Any]],
+    result_names: Sequence[str],
+    parameter_names: Sequence[str],
+    minimize_flags: Dict[str, bool],
+    config: Dict[str, Any],
+    current_model: str = "",
+) -> Any:
+    observations = auto.auto_observations_from_records(records, result_names, parameter_names)
+    return auto.auto_build_decision(
+        observations=observations,
+        result_names=result_names,
+        parameter_names=parameter_names,
+        minimize_flags=minimize_flags,
+        completed_jobs=len(records),
+        fixed_sobol_steps=4,
+        current_model=current_model,
+        batch_index=3,
+        defaults=config,
+        site_signature="pipeline-plausibility",
+        progress_fraction=0.3,
+    )
+
+
+def _assert_explanation(decision: Any, expected_label: str, evidence_phrase: str | None = None) -> None:
+    text = " | ".join(decision.explanation)
+    _check(decision.explanation, "the decision has no explanation")
+    _check(decision.explanation[0].startswith("Measured "), "the explanation does not start with the measurement summary")
+    _check("The strongest problem groups are:" in text, "the explanation does not name the detected problem groups")
+    _check(expected_label in text, f"the explanation does not mention the detected group {expected_label}")
+    _check(any(line.startswith("Evidence:") for line in decision.explanation), "the explanation has no evidence lines")
+    _check(any(line.startswith("Reason:") for line in decision.explanation), "the explanation has no model-choice reason")
+    _check(decision.selected_model in text, "the explanation does not mention the selected model")
+    _check(bool(decision.recommendations), "the decision has no ranked alternatives")
+    _check(decision.recommendations[0]["model"] == decision.selected_model, "the selected model is not the top recommendation")
+    if evidence_phrase is not None:
+        _check(evidence_phrase in text, f"the explanation misses the expected evidence: {evidence_phrase}")
+    if len(decision.recommendations) > 1:
+        _check("Other close options were:" in text, "the explanation does not mention the runners-up")
+
+
+def test_small_problem_detection_matches_independent_selection() -> None:
+    config = _defaults()
+    cheap_local: List[Dict[str, Any]] = []
+    for index in range(30):
+        x = -2.0 + 4.0 * index / 29.0
+        y = -1.5 + 3.0 * ((index * 7) % 30) / 29.0
+        loss = (x - 0.3) ** 2 + (y + 0.2) ** 2 + 0.01 * math.sin(x * y)
+        cheap_local.append(_record(index, {"x": x, "y": y}, {"loss": loss}, run_time=0.1))
+
+    sparse_high_dim: List[Dict[str, Any]] = []
+    active = [0, 3, 7, 11, 19]
+    for index in range(30):
+        params = {f"x{dim}": 0.0 for dim in range(40)}
+        for dim in active:
+            params[f"x{dim}"] = math.sin(index * (dim + 1)) * 2.0
+        loss = sum(params[f"x{dim}"] ** 2 for dim in active)
+        sparse_high_dim.append(_record(index, params, {"loss": loss}, run_time=60.0))
+
+    expensive_hpc: List[Dict[str, Any]] = []
+    for index in range(30):
+        x = -2.0 + 4.0 * index / 29.0
+        y = -1.5 + 3.0 * ((index * 11) % 30) / 29.0
+        loss = (x - 1.0) ** 2 + (y - 2.0) ** 2 + 0.02 * math.cos(x + y)
+        expensive_hpc.append(_record(index, {"x": x, "y": y}, {"loss": loss}, run_time=700.0))
+
+    multi_objective: List[Dict[str, Any]] = []
+    for index in range(30):
+        x = index / 29.0
+        multi_objective.append(
+            _record(index, {"x": x}, {"loss_a": (x - 0.2) ** 2, "loss_b": (x - 0.8) ** 2}, run_time=1.0)
+        )
+
+    discrete: List[Dict[str, Any]] = []
+    for index in range(30):
+        x = index % 3
+        y = (index * 2) % 3
+        z = (index * 7) % 5
+        loss = (x - 1.0) ** 2 + y * y + (z - 2.0) ** 2 + 0.01 * (index % 2)
+        discrete.append(_record(index, {"x": x, "y": y, "z": z}, {"loss": loss}, run_time=0.1))
+
+    cases = [
+        (
+            "cheap local",
+            cheap_local,
+            ["loss"],
+            ["x", "y"],
+            {"loss": True},
+            "cheap_local",
+            "Trials finish quickly, so cheap exploration is possible.",
+            "OPTUNA_CMAES",
+            {"cheap_local"},
+        ),
+        (
+            "sparse high dimensional",
+            sparse_high_dim,
+            ["loss"],
+            [f"x{dim}" for dim in range(40)],
+            {"loss": True},
+            "high_dimensional",
+            "The problem has 40 parameters.",
+            "",
+            {"high_dimensional", "sparse_high_dimensional"},
+        ),
+        (
+            "expensive HPC",
+            expensive_hpc,
+            ["loss"],
+            ["x", "y"],
+            {"loss": True},
+            "expensive_hpc",
+            "Median runtime or queue time is high, so this looks like HPC work.",
+            "",
+            {"expensive_hpc"},
+        ),
+        (
+            "multi objective",
+            multi_objective,
+            ["loss_a", "loss_b"],
+            ["x"],
+            {"loss_a": True, "loss_b": True},
+            "multi_objective",
+            None,
+            "",
+            {"multi_objective"},
+        ),
+        (
+            "discrete combinatorial",
+            discrete,
+            ["loss"],
+            ["x", "y", "z"],
+            {"loss": True},
+            "discrete_combinatorial",
+            "Many parameters are discrete or have few distinct values.",
+            "",
+            {"discrete_combinatorial"},
+        ),
+    ]
+
+    for name, records, result_names, parameter_names, flags, expected_label, evidence, current_model, required_labels in cases:
+        decision = _decision(records, result_names, parameter_names, flags, config, current_model=current_model)
+        classification = auto.auto_classify_problem(decision.metrics, config)
+        reference = _reference_ranking(decision.metrics, classification, config)
+        actual = [(entry["model"], float(entry["score"])) for entry in decision.recommendations]
+        _check(actual == reference[:len(actual)], f"{name}: production ranking differs from the independent reference")
+        _check(bool(reference), f"{name}: the independent reference found no viable model")
+        _check(decision.selected_model == reference[0][0], f"{name}: selected model differs from the independent reference")
+        _check(required_labels <= set(decision.labels), f"{name}: detected labels {decision.labels} miss {sorted(required_labels)}")
+        _assert_explanation(decision, expected_label, evidence)
+        if name == "cheap local":
+            _check(decision.top_group == "cheap_local", f"cheap local problem was classified as {decision.top_group}")
+            _check(
+                any(line.startswith(f"I switch from OPTUNA_CMAES to {decision.selected_model}") for line in decision.explanation),
+                "the explanation does not explain the model switch",
+            )
+        if name == "sparse high dimensional":
+            _check(decision.top_group in {"high_dimensional", "sparse_high_dimensional"}, f"high dimensional problem top group is {decision.top_group}")
+            _check(
+                "designed for sparse high-dimensional data" in " | ".join(decision.explanation)
+                or "expected to handle many parameters" in " | ".join(decision.explanation),
+                "the explanation does not justify the high dimensional model choice",
+            )
+        if name == "expensive HPC":
+            _check(decision.top_group == "expensive_hpc", f"expensive problem top group is {decision.top_group}")
+
+    _check(not any(label == "multi_objective" for label in _decision(cheap_local, ["loss"], ["x", "y"], {"loss": True}, config).labels),
+           "a cheap local problem was wrongly labelled multi objective")
+
+
+def main() -> int:
+    test_small_problem_detection_matches_independent_selection()
+    print("[auto-pipeline] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except AssertionError as error:
+        print(f"[auto-pipeline] FAILED: {error}")
+        raise SystemExit(1) from error

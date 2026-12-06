@@ -200,7 +200,7 @@ Also send:
 - the last 100 lines of the command output,
 - `runs/*/hpc_metrics_summary.json` for nested runs,
 - `runs/*/auto_optimizer_meta.json` and `runs/*/results.csv` for one good run,
-- `runs/*/.tools/decision.jsonl` and `runs/*/.tools/metrics.jsonl` for one run.
+- `runs/*/decision.jsonl` and `runs/*/metrics.jsonl` for one run.
 
 Remove user names, host names and passwords from files before sending.
 

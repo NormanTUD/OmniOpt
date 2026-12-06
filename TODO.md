@@ -30,6 +30,8 @@
 - [x] Added `test_auto_optimizer_selection_plausibility`: checks representative real problem classes, viability filtering, hysteresis boundaries, safety fallback, and 250 randomized ranking scenarios.
 - [x] Added `test_auto_optimizer_pipeline_plausibility`: small synthetic problems are classified, selected through the real pipeline, and compared with an independent defaults-file reference implementation; explanations are checked for groups, evidence, reasons, switches and runners-up.
 - [x] Registered the new AUTO checks in the normal `smoke_tests` list, so they run automatically with the complete smoke suite.
+- [x] Normal AUTO runs now write `decision.csv`, `decision.jsonl`, `metrics.jsonl` and `auto_optimizer_meta.json` into the run folder; developer runs with explicit AUTO config write next to that config and only they update `.tools` indexes/learning.
+- [x] GUI text, tutorial and storage regression test updated for the run-folder/developer split.
 
 ## Blocked / environment
 - [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. `Basic tests`, `Share end-to-end` and `AUTO end to end decision log` hit the same blocker.
@@ -54,6 +56,7 @@
 - `auto_optimizer_stage_fallback` passes and verifies that missing stage groups fall back to base measured scores, while measured stage scores still override them.
 - `auto_optimizer_selection_plausibility` passes: no filtered model is selected, rankings are finite/sorted, near ties keep the current model, and far-below-best models are never chosen.
 - `auto_optimizer_pipeline_plausibility` passes: cheap-local, sparse high-dimensional, expensive HPC, multi-objective and discrete toy problems match an independent selection implementation and produce evidence/reason explanations.
+- `auto_optimizer_storage` passes: normal runs write only into the run folder, developer runs write next to the explicit config, and normal runs do not update `.tools` indexes or learning.
 - `python3 .tools/meta_problem.py --self-check` passes.
 - Lorenz example is `meta_example_lorenz_attractor.gif` (10,000 steps, 42 frames).
 

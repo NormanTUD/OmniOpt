@@ -13026,11 +13026,9 @@ def auto_optimizer_init_state() -> None:
             AUTO_OPTIMIZER_STATE = auto_optimizer.AOState(
                 defaults_path=defaults_file,
                 tools_dir=output_dir,
-                run_dir=run_dir,
             )
         else:
             AUTO_OPTIMIZER_STATE.tools_dir = output_dir
-            AUTO_OPTIMIZER_STATE.run_dir = run_dir
         AUTO_OPTIMIZER_STATE.set_overrides(auto_optimizer_cli_overrides())
         defaults_path = (
             auto_optimizer.auto_ensure_defaults_file(defaults_file)
@@ -13052,7 +13050,6 @@ def auto_optimizer_init_state() -> None:
             run_dir = get_current_run_folder()
             AUTO_OPTIMIZER_STATE = auto_optimizer.AOState(
                 tools_dir=run_dir or os.path.join(tempfile.gettempdir(), "omniopt_auto_optimizer"),
-                run_dir=run_dir,
             )
         except Exception as fallback_error:
             AUTO_OPTIMIZER_STATE = None

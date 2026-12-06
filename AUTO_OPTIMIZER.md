@@ -42,13 +42,16 @@ Blocked in this sandbox:
 ## What is new
 
 - `--model AUTO` measures finished trials, classifies the problem and chooses
-  the next optimizer model for each batch. Every choice is written to
-  `.tools/decision.csv`, `.tools/decision.jsonl` and `.tools/metrics.jsonl`.
+  the next optimizer model for each batch. A normal run writes `decision.csv`,
+  `decision.jsonl` and `metrics.jsonl` into its own run folder, so sharing the
+  run sends the full explanation with it. Only developer-controlled runs with
+  an explicit `--auto_optimizer_defaults_file` write these files next to that
+  configuration.
 - `.tools/auto_optimizer_defaults.json` is the central place for thresholds,
   model preferences and selection defaults. The command line and the GUI read
   the same file.
-- Every AUTO run writes `auto_optimizer_meta.json` into its run folder and adds
-  one line to `.tools/meta_runs.jsonl`.
+- Every AUTO run writes `auto_optimizer_meta.json` into its run folder. Only
+  developer or meta-run executions add a line to `.tools/meta_runs.jsonl`.
 - `omniopt_auto_meta` starts a meta run. A meta run executes many normal
   OmniOpt runs, for example several AUTO settings across several seeds, and
   collects the results in one index.
@@ -56,8 +59,9 @@ Blocked in this sandbox:
   mean, median, standard deviation, standard error, 95 percent confidence
   interval, minimum, maximum, best value, success rate and paired improvement
   against a baseline setting.
-- The GUI page `.gui/auto_optimizer.php` shows the meta runs, their statistics,
-  the individual runs, the selected model and the explanation for every choice.
+- The GUI page `.gui/auto_optimizer.php` shows the developer meta runs, their
+  statistics and indexed runs. Normal AUTO runs keep their selected model and
+  explanation in the run folder and in the share AUTO tab.
 
 ## Files you will use
 
@@ -68,7 +72,7 @@ Blocked in this sandbox:
 | `.auto_meta.py` | Implementation of the meta-run runner and statistics. |
 | `.auto_optimizer.py` | AUTO metrics, classification, model ranking and manifests. |
 | `.tools/auto_optimizer_defaults.json` | Editable AUTO defaults and thresholds. |
-| `.tools/meta_runs.jsonl` | Shared index of normal AUTO runs and meta-run instances. |
+| `.tools/meta_runs.jsonl` | Developer/meta-run index; normal runs do not write it. |
 | `.tools/meta_run_stats.json` | Shared statistics that the GUI reads. |
 | `.gui/auto_optimizer.php` | GUI page for AUTO runs and meta-run statistics. |
 | `.tests/test_auto_optimizer_meta_stats` | Fast statistics and index tests. |

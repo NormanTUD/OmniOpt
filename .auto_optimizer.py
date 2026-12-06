@@ -142,7 +142,6 @@ class AOState:
 
     tools_dir: str = field(default_factory=_ao_state_tools_dir)
     defaults_path: Optional[str] = None
-    run_dir: Optional[str] = None
     batch_index: int = 0
     last_decision: Optional[AODecision] = None
     history: List[Dict[str, Any]] = field(default_factory=list)
@@ -192,10 +191,9 @@ class AOState:
         self._defaults = auto_apply_overrides(auto_load_defaults(self.defaults_path), self.overrides)
 
     def record(self, decision: AODecision) -> None:
-        """Persist a decision in the run folder, or in the developer tools folder."""
-        directory = self.run_dir or self.tools_dir
-        auto_write_decision(decision, directory)
-        auto_write_metrics(decision, directory)
+        """Persist a decision and its metrics in the configured output folder."""
+        auto_write_decision(decision, self.tools_dir)
+        auto_write_metrics(decision, self.tools_dir)
 
 
 # ---------------------------------------------------------------------------

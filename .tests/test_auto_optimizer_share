@@ -33,6 +33,9 @@ def main() -> int:
         run_dir = Path(tmp_dir) / "run"
         run_dir.mkdir()
         (run_dir / "results.csv").write_text("trial_index,trial_status,RESULT\n0,COMPLETED,1.0\n", encoding="utf-8")
+        (run_dir / "decision.csv").write_text("batch_index,selected_model,explanation\n0,BOTORCH_MODULAR,smooth\n", encoding="utf-8")
+        (run_dir / "decision.jsonl").write_text('{"selected_model":"BOTORCH_MODULAR"}\n', encoding="utf-8")
+        (run_dir / "metrics.jsonl").write_text('{"metrics":{"n_parameters":2}}\n', encoding="utf-8")
         manifest = {
             "kind": "omniopt_auto_optimizer_run",
             "selected_model": "BOTORCH_MODULAR",
@@ -46,7 +49,8 @@ def main() -> int:
         (run_dir / "auto_optimizer_meta.json").write_text(json.dumps(manifest), encoding="utf-8")
         files = share.collect_shareable_files(str(run_dir))
         paths = {str(item["archive_path"]) for item in files}
-        _check("auto_optimizer_meta.json" in paths, "the AUTO run manifest is not shared")
+        for name in ("auto_optimizer_meta.json", "decision.csv", "decision.jsonl", "metrics.jsonl"):
+            _check(name in paths, f"{name} is not shared")
         built = share.build_manifest(
             run_dir=str(run_dir),
             user_id="test_user",
@@ -58,7 +62,8 @@ def main() -> int:
             include_state_files=False,
         )
         names = {str(item["archive_path"]) for item in built["files"]}
-        _check("auto_optimizer_meta.json" in names, "the AUTO run manifest is missing from the share manifest")
+        for name in ("auto_optimizer_meta.json", "decision.csv", "decision.jsonl", "metrics.jsonl"):
+            _check(name in names, f"{name} is missing from the share manifest")
         _check("results.csv" in names, "the normal result file was lost")
         print("[auto-share] all checks passed")
     return 0

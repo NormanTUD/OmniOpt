@@ -368,6 +368,11 @@ Documentation checker regression (2026-12-06)
     planned dedicated multi-run view.
 [x] Re-ran python3 .tests/doc_has_outdated_params, find_typos_in_md and
     find_missing_toc_in_md_files after the split; all pass.
+[x] Added .gui/_tutorials/meta_optimizer_quickstart.md with the short view:
+    list all classes, run one class, run all classes, local and HPC commands,
+    the real problem each class models and the real dataset names. It also
+    states clearly that the generated first run uses the safe synthetic
+    run programs.
 [x] pylint on .auto_optimizer.py now passes 10.00/10. Removed the unnecessary
     lambda by using a lazy module function, and used current_model in the
     recommendation records instead of leaving it unused. Re-ran the AUTO metric

@@ -106,6 +106,30 @@ def test_outer_and_inner_commands() -> None:
         _check("--model" in inner and "TPE" in inner, "the tuned model was not forwarded")
         _check("--max_eval" in inner and "5" in inner, "the tuned max_eval was not forwarded")
         _check(metadata["result_specs"] == [("loss", "min")], "the result specs were not parsed")
+        _check("--seed" in inner and inner[inner.index("--seed") + 1] == "1", "inner trials do not share the fixed seed")
+
+
+def test_flag_parameters() -> None:
+    with tempfile.TemporaryDirectory(prefix="param_meta_flag_") as tmp:
+        config = _config(tmp)
+        config["outer"]["tuned_parameters"].append(
+            {"name": "live_share", "type": "flag", "flag": "--live_share"}
+        )
+        path = Path(tmp) / "meta_job.json"
+        runner._write_json(path, config)
+        outer, _seed_dir, _experiment = runner._build_outer_command(
+            path, config, 1, Path(tmp) / "out", "local", sys.executable
+        )
+        _check(outer.count("--parameter") == 3, "flag parameters are missing from the outer command")
+        _check("live_share,on,off" in outer, "flag parameters are not encoded as on/off choices")
+        inner, _root, _experiment, _metadata = runner._build_inner_command(
+            config, {"model": "TPE", "max_eval": "5", "live_share": "off"}, Path(tmp) / "out"
+        )
+        _check("--live_share" not in inner, "an off flag was forwarded to the inner command")
+        inner_on, _root, _experiment, _metadata = runner._build_inner_command(
+            config, {"model": "TPE", "max_eval": "5", "live_share": "on"}, Path(tmp) / "out"
+        )
+        _check("--live_share" in inner_on, "an on flag was not forwarded to the inner command")
 
 
 def test_worker_end_to_end() -> None:
@@ -214,7 +238,9 @@ def test_gui_hooks() -> None:
     _check('id="meta_job_outer"' in php, "the outer meta-job layer is missing")
     _check('id="meta_job_inner_frame"' in php, "the inner job frame is missing")
     _check('id="inner_raw_command"' in php, "the raw inner command field is missing")
-    _check(".tools/omniopt_param_meta" in js, "the GUI does not call the meta-job runner")
+    _check("meta_job_runner_source_b64" in php, "the GUI does not embed the meta-job runner")
+    _check("meta_job_parameter_items" in js and "meta_job_collect_specs" in js, "the GUI does not list all tunable parameters")
+    _check("install_omniax.sh" in js, "the meta-job command does not use the normal install command")
     _check("meta_job_shell_command" in js and "download_meta_job_json" in js, "the GUI output actions are missing")
     _check('live_share: $("#live_share").is(":checked")' in js, "the GUI does not forward the live-share option")
 
@@ -223,6 +249,7 @@ def main() -> int:
     tests = [
         test_self_check,
         test_outer_and_inner_commands,
+        test_flag_parameters,
         test_worker_end_to_end,
         test_live_share_and_inner_isolation,
         test_worker_writes_meta_share_files,

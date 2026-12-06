@@ -133,9 +133,11 @@ next to it and uses the same measurement-first style.
 - [x] Added `yolo_detection` with a license-free synthetic YOLO dataset and
       optional real Ultralytics training on large/HPC GPU runs.
 - [x] Learning page shows training sample images, parameter bounds, best
-      observed parameter values and an abstract model/layer structure. Case
+      observed parameter values and a `model.summary()`-style table. Case
       details are shown only once across overlapping AUTO groups; parameters are
-      columns and models are rows; model layers run top-to-bottom beside them.
+      columns and models are rows. Curves use real Plotly charts with a
+      right-side legend, hover values and click-to-hide model groups. Secondary
+      tables, formulas and examples are collapsed by default.
 - [x] Added `smooth_quadratic_5d`, `smooth_quadratic_10d` and
       `smooth_quadratic_20d` for smoother dimensionality coverage.
 - [x] Added `--append`/`--parallel` for non-overwriting parallel runs and

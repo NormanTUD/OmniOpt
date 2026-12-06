@@ -1,91 +1,51 @@
 {
   "best_model_by_group": {
-    "cheap_local": "SAASBO",
-    "smooth_low_dimensional": "SAASBO"
+    "cheap_local": "BO_MIXED",
+    "expensive_hpc": "BOTORCH_MODULAR",
+    "neural_network_training": "BOTORCH_MODULAR",
+    "smooth_low_dimensional": "BO_MIXED"
   },
   "case_auc_scores": {
-    "math": {
-      "BOTORCH_MODULAR": 0.4481455925898563,
-      "BO_MIXED": 0.4481455925898563,
-      "OPTUNA_BruteForce": 0.0,
-      "OPTUNA_CMAES": 0.0,
-      "OPTUNA_GP": 0.0,
-      "OPTUNA_GRID": 0.0,
-      "OPTUNA_QMC": 0.0,
-      "OPTUNA_RANDOM": 0.6095107812537609,
-      "OPTUNA_TPE": 0.6095107812537609,
-      "SAASBO": 1.0
+    "yolo_detection": {
+      "BOTORCH_MODULAR": 1.0,
+      "BO_MIXED": 1.0,
+      "OPTUNA_BruteForce": 0.0
     }
   },
   "case_scores": {
-    "math": {
+    "yolo_detection": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.0,
-      "OPTUNA_CMAES": 0.0,
-      "OPTUNA_GP": 0.0,
-      "OPTUNA_GRID": 0.0,
-      "OPTUNA_QMC": 0.0,
-      "OPTUNA_RANDOM": 0.10505976314902842,
-      "OPTUNA_TPE": 0.10505976314902842,
-      "SAASBO": 0.5555895903492694
+      "OPTUNA_BruteForce": 0.0
     }
   },
   "case_stage_scores": {
     "0-10": {
-      "math": {
-        "BOTORCH_MODULAR": 2.7436589695401117e-13,
-        "BO_MIXED": 2.7436589695401117e-13,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.9999999999995889,
-        "OPTUNA_TPE": 0.9999999999995889,
-        "SAASBO": 1.0
+      "yolo_detection": {
+        "BOTORCH_MODULAR": 0.0,
+        "BO_MIXED": 0.0,
+        "OPTUNA_BruteForce": 1.0
       }
     },
     "10-30": {
-      "math": {
+      "yolo_detection": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 0.007239958072619317,
-        "OPTUNA_CMAES": 0.007239958072619317,
-        "OPTUNA_GP": 0.007239958072619317,
-        "OPTUNA_GRID": 0.007239958072619317,
-        "OPTUNA_QMC": 0.007239958072619317,
-        "OPTUNA_RANDOM": 0.9999999999986068,
-        "OPTUNA_TPE": 0.9999999999986068,
-        "SAASBO": 1.0
+        "OPTUNA_BruteForce": 1.0
       }
     },
     "30-60": {
-      "math": {
-        "BOTORCH_MODULAR": 0.9590607099870858,
-        "BO_MIXED": 0.9590607099870858,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.009440290762742927,
-        "OPTUNA_TPE": 0.009440290762742927,
-        "SAASBO": 1.0
+      "yolo_detection": {
+        "BOTORCH_MODULAR": 1.0,
+        "BO_MIXED": 1.0,
+        "OPTUNA_BruteForce": 0.0
       }
     },
     "60-100": {
-      "math": {
+      "yolo_detection": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.10505976314902842,
-        "OPTUNA_TPE": 0.10505976314902842,
-        "SAASBO": 0.5555895903492694
+        "OPTUNA_BruteForce": 0.0
       }
     }
   },
@@ -93,151 +53,122 @@
     "costly": {
       "BOTORCH_MODULAR": 1.0,
       "BO_MIXED": 1.0,
-      "OPTUNA_BruteForce": 0.0,
-      "OPTUNA_CMAES": 0.0,
-      "OPTUNA_GP": 0.0,
-      "OPTUNA_GRID": 0.0,
-      "OPTUNA_QMC": 0.0,
-      "OPTUNA_RANDOM": 0.1051,
-      "OPTUNA_TPE": 0.1051,
-      "SAASBO": 0.5556
+      "OPTUNA_BruteForce": 0.0
     }
   },
-  "generated_at": "2026-12-06T15:48:21Z",
+  "generated_at": "2026-12-06T16:03:27Z",
   "group_evidence": {
     "cheap_local": {
-      "BOTORCH_MODULAR": 3,
+      "BOTORCH_MODULAR": 4,
       "BO_MIXED": 3,
       "OPTUNA_BruteForce": 3,
       "OPTUNA_CMAES": 3,
       "OPTUNA_GP": 3,
       "OPTUNA_GRID": 3,
       "OPTUNA_QMC": 3,
-      "OPTUNA_RANDOM": 2,
-      "OPTUNA_TPE": 2,
-      "SAASBO": 2
+      "OPTUNA_RANDOM": 3,
+      "OPTUNA_TPE": 3,
+      "SAASBO": 3
+    },
+    "expensive_hpc": {
+      "BOTORCH_MODULAR": 1,
+      "BO_MIXED": 1,
+      "OPTUNA_BruteForce": 1
+    },
+    "neural_network_training": {
+      "BOTORCH_MODULAR": 1,
+      "BO_MIXED": 1,
+      "OPTUNA_BruteForce": 1
     },
     "smooth_low_dimensional": {
-      "BOTORCH_MODULAR": 3,
+      "BOTORCH_MODULAR": 4,
       "BO_MIXED": 3,
       "OPTUNA_BruteForce": 3,
       "OPTUNA_CMAES": 3,
       "OPTUNA_GP": 3,
       "OPTUNA_GRID": 3,
       "OPTUNA_QMC": 3,
-      "OPTUNA_RANDOM": 2,
-      "OPTUNA_TPE": 2,
-      "SAASBO": 2
+      "OPTUNA_RANDOM": 3,
+      "OPTUNA_TPE": 3,
+      "SAASBO": 3
     }
   },
   "groups": {
     "cheap_local": {
-      "BOTORCH_MODULAR": 0.4481,
-      "BO_MIXED": 0.4481,
+      "BOTORCH_MODULAR": 0.75,
+      "BO_MIXED": 1.0,
       "OPTUNA_BruteForce": 0.0,
       "OPTUNA_CMAES": 0.0,
       "OPTUNA_GP": 0.0,
       "OPTUNA_GRID": 0.0,
       "OPTUNA_QMC": 0.0,
-      "OPTUNA_RANDOM": 0.6095,
-      "OPTUNA_TPE": 0.6095,
-      "SAASBO": 1.0
+      "OPTUNA_RANDOM": 0.0,
+      "OPTUNA_TPE": 0.0,
+      "SAASBO": 0.0997
+    },
+    "expensive_hpc": {
+      "BOTORCH_MODULAR": 1.0,
+      "BO_MIXED": 1.0,
+      "OPTUNA_BruteForce": 0.0
+    },
+    "neural_network_training": {
+      "BOTORCH_MODULAR": 1.0,
+      "BO_MIXED": 1.0,
+      "OPTUNA_BruteForce": 0.0
     },
     "smooth_low_dimensional": {
-      "BOTORCH_MODULAR": 0.4481,
-      "BO_MIXED": 0.4481,
+      "BOTORCH_MODULAR": 0.75,
+      "BO_MIXED": 1.0,
       "OPTUNA_BruteForce": 0.0,
       "OPTUNA_CMAES": 0.0,
       "OPTUNA_GP": 0.0,
       "OPTUNA_GRID": 0.0,
       "OPTUNA_QMC": 0.0,
-      "OPTUNA_RANDOM": 0.6095,
-      "OPTUNA_TPE": 0.6095,
-      "SAASBO": 1.0
+      "OPTUNA_RANDOM": 0.0,
+      "OPTUNA_TPE": 0.0,
+      "SAASBO": 0.0997
     }
   },
   "groups_by_metric": {
     "best_so_far": {
-      "cheap_local": {
-        "BOTORCH_MODULAR": 0.4481,
-        "BO_MIXED": 0.4481,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.6095,
-        "OPTUNA_TPE": 0.6095,
-        "SAASBO": 1.0
+      "expensive_hpc": {
+        "BOTORCH_MODULAR": 1.0,
+        "BO_MIXED": 1.0,
+        "OPTUNA_BruteForce": 0.0
       },
-      "smooth_low_dimensional": {
-        "BOTORCH_MODULAR": 0.4481,
-        "BO_MIXED": 0.4481,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.6095,
-        "OPTUNA_TPE": 0.6095,
-        "SAASBO": 1.0
+      "neural_network_training": {
+        "BOTORCH_MODULAR": 1.0,
+        "BO_MIXED": 1.0,
+        "OPTUNA_BruteForce": 0.0
       }
     },
     "combined": {
-      "cheap_local": {
-        "BOTORCH_MODULAR": 0.724,
-        "BO_MIXED": 0.724,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.3573,
-        "OPTUNA_TPE": 0.3573,
-        "SAASBO": 0.7778
+      "expensive_hpc": {
+        "BOTORCH_MODULAR": 1.0,
+        "BO_MIXED": 1.0,
+        "OPTUNA_BruteForce": 0.0
       },
-      "smooth_low_dimensional": {
-        "BOTORCH_MODULAR": 0.724,
-        "BO_MIXED": 0.724,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.3573,
-        "OPTUNA_TPE": 0.3573,
-        "SAASBO": 0.7778
+      "neural_network_training": {
+        "BOTORCH_MODULAR": 1.0,
+        "BO_MIXED": 1.0,
+        "OPTUNA_BruteForce": 0.0
       }
     },
     "final": {
-      "cheap_local": {
+      "expensive_hpc": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.1051,
-        "OPTUNA_TPE": 0.1051,
-        "SAASBO": 0.5556
+        "OPTUNA_BruteForce": 0.0
       },
-      "smooth_low_dimensional": {
+      "neural_network_training": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.1051,
-        "OPTUNA_TPE": 0.1051,
-        "SAASBO": 0.5556
+        "OPTUNA_BruteForce": 0.0
       }
     }
   },
   "kind": "omniopt_auto_optimizer_learning",
-  "meta_run_id": "all_classes_auto_training_20261206_143054_1299927",
+  "meta_run_id": "all_classes_auto_training_20261206_154857_1374961",
   "meta_run_name": "all_classes_auto_training",
   "models": [
     "BOTORCH_MODULAR",
@@ -260,212 +191,104 @@
     "cases": [
       {
         "auto_groups": [
-          "cheap_local",
-          "smooth_low_dimensional"
+          "neural_network_training",
+          "expensive_hpc"
         ],
-        "average_runtime_seconds": 169.16542436458445,
-        "case_id": "math",
-        "description": "Simple math",
+        "average_runtime_seconds": 289.6331373850505,
+        "case_id": "yolo_detection",
+        "description": "YOLO object detection",
         "difficulty": "costly",
         "examples": [
           {
-            "kind": "text",
-            "text": "x in [-5, 5], y in [-5, 5]",
-            "title": "Two continuous parameters"
+            "kind": "image",
+            "title": "Training sample with YOLO boxes",
+            "url": "imgs/meta_example_yolo_detection.png"
+          },
+          {
+            "kind": "dataset",
+            "text": "License-free synthetic shapes generated locally. No external image download is required. Larger sizes can train a real Ultralytics YOLO detector when the optional package and a GPU are available.",
+            "title": "Dataset"
+          },
+          {
+            "kind": "model_summary",
+            "text": "YOLO detector\nInput: 320x320 RGB\nBackbone: CSPDarknet\nNeck: PAN-FPN\nHead: anchor-free detect\nClasses: circle / square / triangle\nLearning rate: configurable\nEpochs: configurable\nBatch size: configurable\nImage size: configurable\nWeight decay: configurable\nMosaic: configurable",
+            "title": "Model summary"
           }
         ],
-        "formula": "\\begin{aligned}\\min_{x,y\\in[-5,5]}\\;&(x-1)^2+(y+2)^2+0.1\\sin(3x)\\cos(3y)\\\\\\text{input: }&x,y\\in\\mathbb{R}\\text{ (no dataset)}\\end{aligned}",
+        "formula": "\\begin{aligned}\\min_{\\eta,E,B,S,\\lambda,M}\\;&\\mathcal{L}_{\\mathrm{YOLO}}(\\eta,E,B,S,\\lambda,M)\\\\\\text{data: }&\\text{license-free synthetic 320x320 images with YOLO boxes}\\\\\\text{model: }&\\text{YOLO detector with CSP backbone, PAN neck and detect head}\\end{aligned}",
         "models": {
           "BOTORCH_MODULAR": {
             "auc": [
               [
-                4.4139796914
-              ],
-              [
-                2.759720148102
-              ],
-              [
-                13.21336422678125
+                1.3060152008
               ]
             ],
             "best_parameters": [
               [
                 {
-                  "x": 1.200713870092963,
-                  "y": -1.8829719363686177
-                }
-              ],
-              [
-                {
-                  "x": 0.272419311481221,
-                  "y": -1.8414044423264517
-                }
-              ],
-              [
-                {
-                  "x": 1.248274843316636,
-                  "y": -3.098088233299836
+                  "batch_size": 1.0,
+                  "epochs": 44.0,
+                  "imgsz": 298.0,
+                  "learning_rate": 0.004068606641498345,
+                  "mosaic": 0.23605279399173615,
+                  "weight_decay": 0.009872278107274039
                 }
               ]
             ],
             "curves": [
               [
                 {
-                  "auc": 4.4139796914,
+                  "auc": 1.3060152008,
                   "best_so_far": [
-                    9.3210193368,
-                    9.3210193368,
-                    9.3210193368,
-                    5.9152616112,
-                    0.6985771794,
-                    0.6985771794,
-                    0.0181817754,
-                    0.0181817754
+                    1.4704106925,
+                    1.3981327883,
+                    1.3981327883,
+                    1.3081437367,
+                    1.2250727639,
+                    1.2250727639,
+                    1.2250727639,
+                    1.1980833089
                   ],
-                  "final_best": 0.0181817754,
-                  "improvement": 9.302837561399999,
+                  "final_best": 1.1980833089,
+                  "improvement": 0.2723273836,
                   "mode": "min",
                   "shape": {
-                    "abs_max": 28.9845802392,
-                    "abs_median": 4.7588938979,
+                    "abs_max": 1.5889012921,
+                    "abs_median": 1.3531382625,
                     "count": 8,
-                    "max": 28.9845802392,
-                    "mean": 9.5094418243285,
-                    "median": 4.7588938979,
-                    "min": 0.0181817754,
+                    "max": 1.5889012921,
+                    "mean": 1.368913093425,
+                    "median": 1.3531382625,
+                    "min": 1.1980833089,
                     "near_zero_fraction": 0.0,
                     "negative_fraction": 0.0,
                     "positive_fraction": 1.0,
-                    "span": 28.9663984638,
-                    "std": 11.201093993029104,
+                    "span": 0.39081798320000005,
+                    "std": 0.12796238132210894,
                     "unique_ratio": 1.0
                   },
                   "stages": {
-                    "0-10": 9.3210193368,
-                    "10-30": 9.3210193368,
-                    "30-60": 0.6985771794,
-                    "60-100": 0.0181817754
+                    "0-10": 1.4704106925,
+                    "10-30": 1.3981327883,
+                    "30-60": 1.2250727639,
+                    "60-100": 1.1980833089
                   },
                   "values": [
-                    9.3210193368,
-                    27.4170342547,
-                    28.9845802392,
-                    5.9152616112,
-                    0.6985771794,
-                    3.6025261846000003,
-                    0.0181817754,
-                    0.118354013328
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 2.759720148102,
-                  "best_so_far": [
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    1.6703350778,
-                    0.607438119016
-                  ],
-                  "final_best": 0.607438119016,
-                  "improvement": 2.6925598789840004,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 16.8763253599,
-                    "abs_median": 7.5568832672,
-                    "count": 8,
-                    "max": 16.8763253599,
-                    "mean": 7.8312654014645,
-                    "median": 7.5568832672,
-                    "min": 0.607438119016,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 16.268887240884002,
-                    "std": 5.602362932515154,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.2999979980000003,
-                    "10-30": 3.2999979980000003,
-                    "30-60": 3.2999979980000003,
-                    "60-100": 0.607438119016
-                  },
-                  "values": [
-                    3.2999979980000003,
-                    16.8763253599,
-                    9.66083659,
-                    14.1591637321,
-                    10.9230963905,
-                    5.4529299444,
-                    1.6703350778,
-                    0.607438119016
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 13.21336422678125,
-                  "best_so_far": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0783229155,
-                    13.2237082871,
-                    4.7385161047,
-                    4.7385161047,
-                    4.7385161047,
-                    1.32368637455
-                  ],
-                  "final_best": 1.32368637455,
-                  "improvement": 41.46363863295,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 42.7873250075,
-                    "abs_median": 12.9577526716,
-                    "count": 8,
-                    "max": 42.7873250075,
-                    "mean": 17.36330695305625,
-                    "median": 12.9577526716,
-                    "min": 1.32368637455,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 41.46363863295,
-                    "std": 14.172745759149393,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 42.7873250075,
-                    "10-30": 17.0783229155,
-                    "30-60": 4.7385161047,
-                    "60-100": 1.32368637455
-                  },
-                  "values": [
-                    42.7873250075,
-                    17.0783229155,
-                    38.17332872,
-                    13.2237082871,
-                    4.7385161047,
-                    8.889771159,
-                    12.6917970561,
-                    1.32368637455
+                    1.4704106925,
+                    1.3981327883,
+                    1.5889012921,
+                    1.3081437367,
+                    1.2250727639,
+                    1.2875438774,
+                    1.4750162876,
+                    1.1980833089
                   ]
                 }
               ]
             ],
             "final": [
               [
-                0.0181817754
-              ],
-              [
-                0.607438119016
-              ],
-              [
-                1.32368637455
+                1.1980833089
               ]
             ],
             "result_modes": [
@@ -475,88 +298,42 @@
               {
                 "best_parameters": [
                   {
-                    "x": 1.200713870092963,
-                    "y": -1.8829719363686177
+                    "batch_size": 1.0,
+                    "epochs": 44.0,
+                    "imgsz": 298.0,
+                    "learning_rate": 0.004068606641498345,
+                    "mosaic": 0.23605279399173615,
+                    "weight_decay": 0.009872278107274039
                   }
                 ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_BOTORCH_MODULAR_s1/0",
-                "runtime_seconds": 125.45996570587158,
+                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes__20261206T154857540420Z_1374950/auto_training_runs/runs/all_classes_auto_training_20261206_154857_1374961_yolo_detection_BOTORCH_MODULAR_s1/0",
+                "runtime_seconds": 336.29637026786804,
                 "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": 0.272419311481221,
-                    "y": -1.8414044423264517
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_BOTORCH_MODULAR_s5/0",
-                "runtime_seconds": 120.26145672798157,
-                "seed": 5,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": 1.248274843316636,
-                    "y": -3.098088233299836
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_BOTORCH_MODULAR_s3/0",
-                "runtime_seconds": 125.36696219444275,
-                "seed": 3,
                 "success": true
               }
             ],
             "seeds": [
-              1,
-              5,
-              3
+              1
             ],
             "stages": {
               "0-10": [
                 [
-                  9.3210193368
-                ],
-                [
-                  3.2999979980000003
-                ],
-                [
-                  42.7873250075
+                  1.4704106925
                 ]
               ],
               "10-30": [
                 [
-                  9.3210193368
-                ],
-                [
-                  3.2999979980000003
-                ],
-                [
-                  17.0783229155
+                  1.3981327883
                 ]
               ],
               "30-60": [
                 [
-                  0.6985771794
-                ],
-                [
-                  3.2999979980000003
-                ],
-                [
-                  4.7385161047
+                  1.2250727639
                 ]
               ],
               "60-100": [
                 [
-                  0.0181817754
-                ],
-                [
-                  0.607438119016
-                ],
-                [
-                  1.32368637455
+                  1.1980833089
                 ]
               ]
             }
@@ -564,193 +341,75 @@
           "BO_MIXED": {
             "auc": [
               [
-                4.4139796914
-              ],
-              [
-                2.759720148102
-              ],
-              [
-                13.21336422678125
+                1.3060152008
               ]
             ],
             "best_parameters": [
               [
                 {
-                  "x": 1.200713870092963,
-                  "y": -1.8829719363686177
-                }
-              ],
-              [
-                {
-                  "x": 0.272419311481221,
-                  "y": -1.8414044423264517
-                }
-              ],
-              [
-                {
-                  "x": 1.248274843316636,
-                  "y": -3.098088233299836
+                  "batch_size": 1.0,
+                  "epochs": 44.0,
+                  "imgsz": 298.0,
+                  "learning_rate": 0.004068606641498345,
+                  "mosaic": 0.23605279399173615,
+                  "weight_decay": 0.009872278107274039
                 }
               ]
             ],
             "curves": [
               [
                 {
-                  "auc": 4.4139796914,
+                  "auc": 1.3060152008,
                   "best_so_far": [
-                    9.3210193368,
-                    9.3210193368,
-                    9.3210193368,
-                    5.9152616112,
-                    0.6985771794,
-                    0.6985771794,
-                    0.0181817754,
-                    0.0181817754
+                    1.4704106925,
+                    1.3981327883,
+                    1.3981327883,
+                    1.3081437367,
+                    1.2250727639,
+                    1.2250727639,
+                    1.2250727639,
+                    1.1980833089
                   ],
-                  "final_best": 0.0181817754,
-                  "improvement": 9.302837561399999,
+                  "final_best": 1.1980833089,
+                  "improvement": 0.2723273836,
                   "mode": "min",
                   "shape": {
-                    "abs_max": 28.9845802392,
-                    "abs_median": 4.7588938979,
+                    "abs_max": 1.5889012921,
+                    "abs_median": 1.3531382625,
                     "count": 8,
-                    "max": 28.9845802392,
-                    "mean": 9.5094418243285,
-                    "median": 4.7588938979,
-                    "min": 0.0181817754,
+                    "max": 1.5889012921,
+                    "mean": 1.368913093425,
+                    "median": 1.3531382625,
+                    "min": 1.1980833089,
                     "near_zero_fraction": 0.0,
                     "negative_fraction": 0.0,
                     "positive_fraction": 1.0,
-                    "span": 28.9663984638,
-                    "std": 11.201093993029104,
+                    "span": 0.39081798320000005,
+                    "std": 0.12796238132210894,
                     "unique_ratio": 1.0
                   },
                   "stages": {
-                    "0-10": 9.3210193368,
-                    "10-30": 9.3210193368,
-                    "30-60": 0.6985771794,
-                    "60-100": 0.0181817754
+                    "0-10": 1.4704106925,
+                    "10-30": 1.3981327883,
+                    "30-60": 1.2250727639,
+                    "60-100": 1.1980833089
                   },
                   "values": [
-                    9.3210193368,
-                    27.4170342547,
-                    28.9845802392,
-                    5.9152616112,
-                    0.6985771794,
-                    3.6025261846000003,
-                    0.0181817754,
-                    0.118354013328
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 2.759720148102,
-                  "best_so_far": [
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    1.6703350778,
-                    0.607438119016
-                  ],
-                  "final_best": 0.607438119016,
-                  "improvement": 2.6925598789840004,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 16.8763253599,
-                    "abs_median": 7.5568832672,
-                    "count": 8,
-                    "max": 16.8763253599,
-                    "mean": 7.8312654014645,
-                    "median": 7.5568832672,
-                    "min": 0.607438119016,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 16.268887240884002,
-                    "std": 5.602362932515154,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.2999979980000003,
-                    "10-30": 3.2999979980000003,
-                    "30-60": 3.2999979980000003,
-                    "60-100": 0.607438119016
-                  },
-                  "values": [
-                    3.2999979980000003,
-                    16.8763253599,
-                    9.66083659,
-                    14.1591637321,
-                    10.9230963905,
-                    5.4529299444,
-                    1.6703350778,
-                    0.607438119016
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 13.21336422678125,
-                  "best_so_far": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0783229155,
-                    13.2237082871,
-                    4.7385161047,
-                    4.7385161047,
-                    4.7385161047,
-                    1.32368637455
-                  ],
-                  "final_best": 1.32368637455,
-                  "improvement": 41.46363863295,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 42.7873250075,
-                    "abs_median": 12.9577526716,
-                    "count": 8,
-                    "max": 42.7873250075,
-                    "mean": 17.36330695305625,
-                    "median": 12.9577526716,
-                    "min": 1.32368637455,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 41.46363863295,
-                    "std": 14.172745759149393,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 42.7873250075,
-                    "10-30": 17.0783229155,
-                    "30-60": 4.7385161047,
-                    "60-100": 1.32368637455
-                  },
-                  "values": [
-                    42.7873250075,
-                    17.0783229155,
-                    38.17332872,
-                    13.2237082871,
-                    4.7385161047,
-                    8.889771159,
-                    12.6917970561,
-                    1.32368637455
+                    1.4704106925,
+                    1.3981327883,
+                    1.5889012921,
+                    1.3081437367,
+                    1.2250727639,
+                    1.2875438774,
+                    1.4750162876,
+                    1.1980833089
                   ]
                 }
               ]
             ],
             "final": [
               [
-                0.0181817754
-              ],
-              [
-                0.607438119016
-              ],
-              [
-                1.32368637455
+                1.1980833089
               ]
             ],
             "result_modes": [
@@ -760,88 +419,42 @@
               {
                 "best_parameters": [
                   {
-                    "x": 1.200713870092963,
-                    "y": -1.8829719363686177
+                    "batch_size": 1.0,
+                    "epochs": 44.0,
+                    "imgsz": 298.0,
+                    "learning_rate": 0.004068606641498345,
+                    "mosaic": 0.23605279399173615,
+                    "weight_decay": 0.009872278107274039
                   }
                 ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_BO_MIXED_s1/0",
-                "runtime_seconds": 125.67079186439514,
+                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes__20261206T154857540420Z_1374950/auto_training_runs/runs/all_classes_auto_training_20261206_154857_1374961_yolo_detection_BO_MIXED_s1/0",
+                "runtime_seconds": 363.8842294216156,
                 "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": 0.272419311481221,
-                    "y": -1.8414044423264517
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_BO_MIXED_s5/0",
-                "runtime_seconds": 126.31829285621643,
-                "seed": 5,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": 1.248274843316636,
-                    "y": -3.098088233299836
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_BO_MIXED_s3/0",
-                "runtime_seconds": 127.87280774116516,
-                "seed": 3,
                 "success": true
               }
             ],
             "seeds": [
-              1,
-              5,
-              3
+              1
             ],
             "stages": {
               "0-10": [
                 [
-                  9.3210193368
-                ],
-                [
-                  3.2999979980000003
-                ],
-                [
-                  42.7873250075
+                  1.4704106925
                 ]
               ],
               "10-30": [
                 [
-                  9.3210193368
-                ],
-                [
-                  3.2999979980000003
-                ],
-                [
-                  17.0783229155
+                  1.3981327883
                 ]
               ],
               "30-60": [
                 [
-                  0.6985771794
-                ],
-                [
-                  3.2999979980000003
-                ],
-                [
-                  4.7385161047
+                  1.2250727639
                 ]
               ],
               "60-100": [
                 [
-                  0.0181817754
-                ],
-                [
-                  0.607438119016
-                ],
-                [
-                  1.32368637455
+                  1.1980833089
                 ]
               ]
             }
@@ -849,193 +462,75 @@
           "OPTUNA_BruteForce": {
             "auc": [
               [
-                8.97116731142375
-              ],
-              [
-                3.299997998
-              ],
-              [
-                13.6156595197625
+                1.3590692164375
               ]
             ],
             "best_parameters": [
               [
                 {
-                  "x": 1.8315715715289116,
-                  "y": -4.425785448402166
-                }
-              ],
-              [
-                {
-                  "x": -0.7920286059379578,
-                  "y": -1.6699418425559998
-                }
-              ],
-              [
-                {
-                  "x": 0.45977771282196045,
-                  "y": 0.4707300662994385
+                  "batch_size": 22.0,
+                  "epochs": 50.0,
+                  "imgsz": 451.0,
+                  "learning_rate": 0.007100457329844447,
+                  "mosaic": 0.6953792171552777,
+                  "weight_decay": 0.0022083031106740238
                 }
               ]
             ],
             "curves": [
               [
                 {
-                  "auc": 8.97116731142375,
+                  "auc": 1.3590692164375,
                   "best_so_far": [
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    6.52220313372
+                    1.47041069247,
+                    1.39813278829,
+                    1.36325464164,
+                    1.36325464164,
+                    1.36325464164,
+                    1.36325464164,
+                    1.27549584209,
+                    1.27549584209
                   ],
-                  "final_best": 6.52220313372,
-                  "improvement": 2.7988162030900003,
+                  "final_best": 1.27549584209,
+                  "improvement": 0.19491485038,
                   "mode": "min",
                   "shape": {
-                    "abs_max": 31.5046697279,
-                    "abs_median": 21.4716958288,
+                    "abs_max": 2.04436216941,
+                    "abs_median": 1.44820363174,
                     "count": 8,
-                    "max": 31.5046697279,
-                    "mean": 19.76322266951625,
-                    "median": 21.4716958288,
-                    "min": 6.52220313372,
+                    "max": 2.04436216941,
+                    "mean": 1.5272686726825,
+                    "median": 1.44820363174,
+                    "min": 1.27549584209,
                     "near_zero_fraction": 0.0,
                     "negative_fraction": 0.0,
                     "positive_fraction": 1.0,
-                    "span": 24.982466594180003,
-                    "std": 8.222708681825704,
+                    "span": 0.7688663273199998,
+                    "std": 0.23008875197189643,
                     "unique_ratio": 1.0
                   },
                   "stages": {
-                    "0-10": 9.32101933681,
-                    "10-30": 9.32101933681,
-                    "30-60": 9.32101933681,
-                    "60-100": 6.52220313372
+                    "0-10": 1.47041069247,
+                    "10-30": 1.36325464164,
+                    "30-60": 1.36325464164,
+                    "60-100": 1.27549584209
                   },
                   "values": [
-                    9.32101933681,
-                    27.4170342547,
-                    20.9578724144,
-                    15.0338618875,
-                    25.3636013579,
-                    21.9855192432,
-                    31.5046697279,
-                    6.52220313372
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 3.299997998,
-                  "best_so_far": [
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998
-                  ],
-                  "final_best": 3.299997998,
-                  "improvement": 0.0,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 72.6324616319,
-                    "abs_median": 14.56021561975,
-                    "count": 8,
-                    "max": 72.6324616319,
-                    "mean": 23.57400090586875,
-                    "median": 14.56021561975,
-                    "min": 3.299997998,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 69.3324636339,
-                    "std": 22.51038205379482,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.299997998,
-                    "10-30": 3.299997998,
-                    "30-60": 3.299997998,
-                    "60-100": 3.299997998
-                  },
-                  "values": [
-                    3.299997998,
-                    16.8763253599,
-                    46.8513079081,
-                    72.6324616319,
-                    11.5479565802,
-                    4.38130075425,
-                    12.2441058796,
-                    20.758551135
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 13.6156595197625,
-                  "best_so_far": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866
-                  ],
-                  "final_best": 6.41185276866,
-                  "improvement": 36.375472238840004,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 54.5890307435,
-                    "abs_median": 17.03934365365,
-                    "count": 8,
-                    "max": 54.5890307435,
-                    "mean": 25.03579876792,
-                    "median": 17.03934365365,
-                    "min": 6.41185276866,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 48.17717797484,
-                    "std": 16.490477773010486,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 42.7873250075,
-                    "10-30": 17.0003643918,
-                    "30-60": 6.41185276866,
-                    "60-100": 6.41185276866
-                  },
-                  "values": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    13.3813848845,
-                    54.5890307435,
-                    10.8100020593,
-                    38.2281073726
+                    1.47041069247,
+                    1.39813278829,
+                    1.36325464164,
+                    1.52434358408,
+                    2.04436216941,
+                    1.42599657101,
+                    1.27549584209,
+                    1.71615309247
                   ]
                 }
               ]
             ],
             "final": [
               [
-                6.52220313372
-              ],
-              [
-                3.299997998
-              ],
-              [
-                6.41185276866
+                1.27549584209
               ]
             ],
             "result_modes": [
@@ -1045,1825 +540,42 @@
               {
                 "best_parameters": [
                   {
-                    "x": 1.8315715715289116,
-                    "y": -4.425785448402166
+                    "batch_size": 22.0,
+                    "epochs": 50.0,
+                    "imgsz": 451.0,
+                    "learning_rate": 0.007100457329844447,
+                    "mosaic": 0.6953792171552777,
+                    "weight_decay": 0.0022083031106740238
                   }
                 ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_BruteForce_s1/0",
-                "runtime_seconds": 160.31977152824402,
+                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes__20261206T154857540420Z_1374950/auto_training_runs/runs/all_classes_auto_training_20261206_154857_1374961_yolo_detection_OPTUNA_BruteForce_s1/0",
+                "runtime_seconds": 168.71881246566772,
                 "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": -0.7920286059379578,
-                    "y": -1.6699418425559998
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_BruteForce_s5/0",
-                "runtime_seconds": 161.93594551086426,
-                "seed": 5,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": 0.45977771282196045,
-                    "y": 0.4707300662994385
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_BruteForce_s3/0",
-                "runtime_seconds": 167.00293707847595,
-                "seed": 3,
                 "success": true
               }
             ],
             "seeds": [
-              1,
-              5,
-              3
+              1
             ],
             "stages": {
               "0-10": [
                 [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  42.7873250075
+                  1.47041069247
                 ]
               ],
               "10-30": [
                 [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  17.0003643918
+                  1.36325464164
                 ]
               ],
               "30-60": [
                 [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
+                  1.36325464164
                 ]
               ],
               "60-100": [
                 [
-                  6.52220313372
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
-                ]
-              ]
-            }
-          },
-          "OPTUNA_CMAES": {
-            "auc": [
-              [
-                8.97116731142375
-              ],
-              [
-                3.299997998
-              ],
-              [
-                13.6156595197625
-              ]
-            ],
-            "best_parameters": [
-              [
-                {
-                  "x": 1.8315715715289116,
-                  "y": -4.425785448402166
-                }
-              ],
-              [
-                {
-                  "x": -0.7920286059379578,
-                  "y": -1.6699418425559998
-                }
-              ],
-              [
-                {
-                  "x": 0.45977771282196045,
-                  "y": 0.4707300662994385
-                }
-              ]
-            ],
-            "curves": [
-              [
-                {
-                  "auc": 8.97116731142375,
-                  "best_so_far": [
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    6.52220313372
-                  ],
-                  "final_best": 6.52220313372,
-                  "improvement": 2.7988162030900003,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 31.5046697279,
-                    "abs_median": 21.4716958288,
-                    "count": 8,
-                    "max": 31.5046697279,
-                    "mean": 19.76322266951625,
-                    "median": 21.4716958288,
-                    "min": 6.52220313372,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 24.982466594180003,
-                    "std": 8.222708681825704,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 9.32101933681,
-                    "10-30": 9.32101933681,
-                    "30-60": 9.32101933681,
-                    "60-100": 6.52220313372
-                  },
-                  "values": [
-                    9.32101933681,
-                    27.4170342547,
-                    20.9578724144,
-                    15.0338618875,
-                    25.3636013579,
-                    21.9855192432,
-                    31.5046697279,
-                    6.52220313372
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 3.299997998,
-                  "best_so_far": [
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998
-                  ],
-                  "final_best": 3.299997998,
-                  "improvement": 0.0,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 72.6324616319,
-                    "abs_median": 14.56021561975,
-                    "count": 8,
-                    "max": 72.6324616319,
-                    "mean": 23.57400090586875,
-                    "median": 14.56021561975,
-                    "min": 3.299997998,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 69.3324636339,
-                    "std": 22.51038205379482,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.299997998,
-                    "10-30": 3.299997998,
-                    "30-60": 3.299997998,
-                    "60-100": 3.299997998
-                  },
-                  "values": [
-                    3.299997998,
-                    16.8763253599,
-                    46.8513079081,
-                    72.6324616319,
-                    11.5479565802,
-                    4.38130075425,
-                    12.2441058796,
-                    20.758551135
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 13.6156595197625,
-                  "best_so_far": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866
-                  ],
-                  "final_best": 6.41185276866,
-                  "improvement": 36.375472238840004,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 54.5890307435,
-                    "abs_median": 17.03934365365,
-                    "count": 8,
-                    "max": 54.5890307435,
-                    "mean": 25.03579876792,
-                    "median": 17.03934365365,
-                    "min": 6.41185276866,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 48.17717797484,
-                    "std": 16.490477773010486,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 42.7873250075,
-                    "10-30": 17.0003643918,
-                    "30-60": 6.41185276866,
-                    "60-100": 6.41185276866
-                  },
-                  "values": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    13.3813848845,
-                    54.5890307435,
-                    10.8100020593,
-                    38.2281073726
-                  ]
-                }
-              ]
-            ],
-            "final": [
-              [
-                6.52220313372
-              ],
-              [
-                3.299997998
-              ],
-              [
-                6.41185276866
-              ]
-            ],
-            "result_modes": [
-              "min"
-            ],
-            "runs": [
-              {
-                "best_parameters": [
-                  {
-                    "x": 1.8315715715289116,
-                    "y": -4.425785448402166
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_CMAES_s1/0",
-                "runtime_seconds": 167.50676608085632,
-                "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": -0.7920286059379578,
-                    "y": -1.6699418425559998
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_CMAES_s5/0",
-                "runtime_seconds": 162.17999005317688,
-                "seed": 5,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": 0.45977771282196045,
-                    "y": 0.4707300662994385
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_CMAES_s3/0",
-                "runtime_seconds": 158.8667163848877,
-                "seed": 3,
-                "success": true
-              }
-            ],
-            "seeds": [
-              1,
-              5,
-              3
-            ],
-            "stages": {
-              "0-10": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  42.7873250075
-                ]
-              ],
-              "10-30": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  17.0003643918
-                ]
-              ],
-              "30-60": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
-                ]
-              ],
-              "60-100": [
-                [
-                  6.52220313372
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
-                ]
-              ]
-            }
-          },
-          "OPTUNA_GP": {
-            "auc": [
-              [
-                8.97116731142375
-              ],
-              [
-                3.299997998
-              ],
-              [
-                13.6156595197625
-              ]
-            ],
-            "best_parameters": [
-              [
-                {
-                  "x": 1.8315715715289116,
-                  "y": -4.425785448402166
-                }
-              ],
-              [
-                {
-                  "x": -0.7920286059379578,
-                  "y": -1.6699418425559998
-                }
-              ],
-              [
-                {
-                  "x": 0.45977771282196045,
-                  "y": 0.4707300662994385
-                }
-              ]
-            ],
-            "curves": [
-              [
-                {
-                  "auc": 8.97116731142375,
-                  "best_so_far": [
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    6.52220313372
-                  ],
-                  "final_best": 6.52220313372,
-                  "improvement": 2.7988162030900003,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 31.5046697279,
-                    "abs_median": 21.4716958288,
-                    "count": 8,
-                    "max": 31.5046697279,
-                    "mean": 19.76322266951625,
-                    "median": 21.4716958288,
-                    "min": 6.52220313372,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 24.982466594180003,
-                    "std": 8.222708681825704,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 9.32101933681,
-                    "10-30": 9.32101933681,
-                    "30-60": 9.32101933681,
-                    "60-100": 6.52220313372
-                  },
-                  "values": [
-                    9.32101933681,
-                    27.4170342547,
-                    20.9578724144,
-                    15.0338618875,
-                    25.3636013579,
-                    21.9855192432,
-                    31.5046697279,
-                    6.52220313372
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 3.299997998,
-                  "best_so_far": [
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998
-                  ],
-                  "final_best": 3.299997998,
-                  "improvement": 0.0,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 72.6324616319,
-                    "abs_median": 14.56021561975,
-                    "count": 8,
-                    "max": 72.6324616319,
-                    "mean": 23.57400090586875,
-                    "median": 14.56021561975,
-                    "min": 3.299997998,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 69.3324636339,
-                    "std": 22.51038205379482,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.299997998,
-                    "10-30": 3.299997998,
-                    "30-60": 3.299997998,
-                    "60-100": 3.299997998
-                  },
-                  "values": [
-                    3.299997998,
-                    16.8763253599,
-                    46.8513079081,
-                    72.6324616319,
-                    11.5479565802,
-                    4.38130075425,
-                    12.2441058796,
-                    20.758551135
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 13.6156595197625,
-                  "best_so_far": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866
-                  ],
-                  "final_best": 6.41185276866,
-                  "improvement": 36.375472238840004,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 54.5890307435,
-                    "abs_median": 17.03934365365,
-                    "count": 8,
-                    "max": 54.5890307435,
-                    "mean": 25.03579876792,
-                    "median": 17.03934365365,
-                    "min": 6.41185276866,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 48.17717797484,
-                    "std": 16.490477773010486,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 42.7873250075,
-                    "10-30": 17.0003643918,
-                    "30-60": 6.41185276866,
-                    "60-100": 6.41185276866
-                  },
-                  "values": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    13.3813848845,
-                    54.5890307435,
-                    10.8100020593,
-                    38.2281073726
-                  ]
-                }
-              ]
-            ],
-            "final": [
-              [
-                6.52220313372
-              ],
-              [
-                3.299997998
-              ],
-              [
-                6.41185276866
-              ]
-            ],
-            "result_modes": [
-              "min"
-            ],
-            "runs": [
-              {
-                "best_parameters": [
-                  {
-                    "x": 1.8315715715289116,
-                    "y": -4.425785448402166
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_GP_s1/0",
-                "runtime_seconds": 162.81017184257507,
-                "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": -0.7920286059379578,
-                    "y": -1.6699418425559998
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_GP_s5/0",
-                "runtime_seconds": 172.15377521514893,
-                "seed": 5,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": 0.45977771282196045,
-                    "y": 0.4707300662994385
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_GP_s3/0",
-                "runtime_seconds": 170.40644669532776,
-                "seed": 3,
-                "success": true
-              }
-            ],
-            "seeds": [
-              1,
-              5,
-              3
-            ],
-            "stages": {
-              "0-10": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  42.7873250075
-                ]
-              ],
-              "10-30": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  17.0003643918
-                ]
-              ],
-              "30-60": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
-                ]
-              ],
-              "60-100": [
-                [
-                  6.52220313372
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
-                ]
-              ]
-            }
-          },
-          "OPTUNA_GRID": {
-            "auc": [
-              [
-                8.97116731142375
-              ],
-              [
-                3.299997998
-              ],
-              [
-                13.6156595197625
-              ]
-            ],
-            "best_parameters": [
-              [
-                {
-                  "x": 1.8315715715289116,
-                  "y": -4.425785448402166
-                }
-              ],
-              [
-                {
-                  "x": -0.7920286059379578,
-                  "y": -1.6699418425559998
-                }
-              ],
-              [
-                {
-                  "x": 0.45977771282196045,
-                  "y": 0.4707300662994385
-                }
-              ]
-            ],
-            "curves": [
-              [
-                {
-                  "auc": 8.97116731142375,
-                  "best_so_far": [
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    6.52220313372
-                  ],
-                  "final_best": 6.52220313372,
-                  "improvement": 2.7988162030900003,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 31.5046697279,
-                    "abs_median": 21.4716958288,
-                    "count": 8,
-                    "max": 31.5046697279,
-                    "mean": 19.76322266951625,
-                    "median": 21.4716958288,
-                    "min": 6.52220313372,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 24.982466594180003,
-                    "std": 8.222708681825704,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 9.32101933681,
-                    "10-30": 9.32101933681,
-                    "30-60": 9.32101933681,
-                    "60-100": 6.52220313372
-                  },
-                  "values": [
-                    9.32101933681,
-                    27.4170342547,
-                    20.9578724144,
-                    15.0338618875,
-                    25.3636013579,
-                    21.9855192432,
-                    31.5046697279,
-                    6.52220313372
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 3.299997998,
-                  "best_so_far": [
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998
-                  ],
-                  "final_best": 3.299997998,
-                  "improvement": 0.0,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 72.6324616319,
-                    "abs_median": 14.56021561975,
-                    "count": 8,
-                    "max": 72.6324616319,
-                    "mean": 23.57400090586875,
-                    "median": 14.56021561975,
-                    "min": 3.299997998,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 69.3324636339,
-                    "std": 22.51038205379482,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.299997998,
-                    "10-30": 3.299997998,
-                    "30-60": 3.299997998,
-                    "60-100": 3.299997998
-                  },
-                  "values": [
-                    3.299997998,
-                    16.8763253599,
-                    46.8513079081,
-                    72.6324616319,
-                    11.5479565802,
-                    4.38130075425,
-                    12.2441058796,
-                    20.758551135
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 13.6156595197625,
-                  "best_so_far": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866
-                  ],
-                  "final_best": 6.41185276866,
-                  "improvement": 36.375472238840004,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 54.5890307435,
-                    "abs_median": 17.03934365365,
-                    "count": 8,
-                    "max": 54.5890307435,
-                    "mean": 25.03579876792,
-                    "median": 17.03934365365,
-                    "min": 6.41185276866,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 48.17717797484,
-                    "std": 16.490477773010486,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 42.7873250075,
-                    "10-30": 17.0003643918,
-                    "30-60": 6.41185276866,
-                    "60-100": 6.41185276866
-                  },
-                  "values": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    13.3813848845,
-                    54.5890307435,
-                    10.8100020593,
-                    38.2281073726
-                  ]
-                }
-              ]
-            ],
-            "final": [
-              [
-                6.52220313372
-              ],
-              [
-                3.299997998
-              ],
-              [
-                6.41185276866
-              ]
-            ],
-            "result_modes": [
-              "min"
-            ],
-            "runs": [
-              {
-                "best_parameters": [
-                  {
-                    "x": 1.8315715715289116,
-                    "y": -4.425785448402166
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_GRID_s1/0",
-                "runtime_seconds": 167.03001856803894,
-                "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": -0.7920286059379578,
-                    "y": -1.6699418425559998
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_GRID_s5/0",
-                "runtime_seconds": 196.07468056678772,
-                "seed": 5,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": 0.45977771282196045,
-                    "y": 0.4707300662994385
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_GRID_s3/0",
-                "runtime_seconds": 186.23769760131836,
-                "seed": 3,
-                "success": true
-              }
-            ],
-            "seeds": [
-              1,
-              5,
-              3
-            ],
-            "stages": {
-              "0-10": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  42.7873250075
-                ]
-              ],
-              "10-30": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  17.0003643918
-                ]
-              ],
-              "30-60": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
-                ]
-              ],
-              "60-100": [
-                [
-                  6.52220313372
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
-                ]
-              ]
-            }
-          },
-          "OPTUNA_QMC": {
-            "auc": [
-              [
-                8.97116731142375
-              ],
-              [
-                3.299997998
-              ],
-              [
-                13.6156595197625
-              ]
-            ],
-            "best_parameters": [
-              [
-                {
-                  "x": 1.8315715715289116,
-                  "y": -4.425785448402166
-                }
-              ],
-              [
-                {
-                  "x": -0.7920286059379578,
-                  "y": -1.6699418425559998
-                }
-              ],
-              [
-                {
-                  "x": 0.45977771282196045,
-                  "y": 0.4707300662994385
-                }
-              ]
-            ],
-            "curves": [
-              [
-                {
-                  "auc": 8.97116731142375,
-                  "best_so_far": [
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    6.52220313372
-                  ],
-                  "final_best": 6.52220313372,
-                  "improvement": 2.7988162030900003,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 31.5046697279,
-                    "abs_median": 21.4716958288,
-                    "count": 8,
-                    "max": 31.5046697279,
-                    "mean": 19.76322266951625,
-                    "median": 21.4716958288,
-                    "min": 6.52220313372,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 24.982466594180003,
-                    "std": 8.222708681825704,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 9.32101933681,
-                    "10-30": 9.32101933681,
-                    "30-60": 9.32101933681,
-                    "60-100": 6.52220313372
-                  },
-                  "values": [
-                    9.32101933681,
-                    27.4170342547,
-                    20.9578724144,
-                    15.0338618875,
-                    25.3636013579,
-                    21.9855192432,
-                    31.5046697279,
-                    6.52220313372
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 3.299997998,
-                  "best_so_far": [
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998
-                  ],
-                  "final_best": 3.299997998,
-                  "improvement": 0.0,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 72.6324616319,
-                    "abs_median": 14.56021561975,
-                    "count": 8,
-                    "max": 72.6324616319,
-                    "mean": 23.57400090586875,
-                    "median": 14.56021561975,
-                    "min": 3.299997998,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 69.3324636339,
-                    "std": 22.51038205379482,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.299997998,
-                    "10-30": 3.299997998,
-                    "30-60": 3.299997998,
-                    "60-100": 3.299997998
-                  },
-                  "values": [
-                    3.299997998,
-                    16.8763253599,
-                    46.8513079081,
-                    72.6324616319,
-                    11.5479565802,
-                    4.38130075425,
-                    12.2441058796,
-                    20.758551135
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 13.6156595197625,
-                  "best_so_far": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866,
-                    6.41185276866
-                  ],
-                  "final_best": 6.41185276866,
-                  "improvement": 36.375472238840004,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 54.5890307435,
-                    "abs_median": 17.03934365365,
-                    "count": 8,
-                    "max": 54.5890307435,
-                    "mean": 25.03579876792,
-                    "median": 17.03934365365,
-                    "min": 6.41185276866,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 48.17717797484,
-                    "std": 16.490477773010486,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 42.7873250075,
-                    "10-30": 17.0003643918,
-                    "30-60": 6.41185276866,
-                    "60-100": 6.41185276866
-                  },
-                  "values": [
-                    42.7873250075,
-                    17.0783229155,
-                    17.0003643918,
-                    6.41185276866,
-                    13.3813848845,
-                    54.5890307435,
-                    10.8100020593,
-                    38.2281073726
-                  ]
-                }
-              ]
-            ],
-            "final": [
-              [
-                6.52220313372
-              ],
-              [
-                3.299997998
-              ],
-              [
-                6.41185276866
-              ]
-            ],
-            "result_modes": [
-              "min"
-            ],
-            "runs": [
-              {
-                "best_parameters": [
-                  {
-                    "x": 1.8315715715289116,
-                    "y": -4.425785448402166
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_QMC_s1/0",
-                "runtime_seconds": 163.92286276817322,
-                "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": -0.7920286059379578,
-                    "y": -1.6699418425559998
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_QMC_s5/0",
-                "runtime_seconds": 225.57176566123962,
-                "seed": 5,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": 0.45977771282196045,
-                    "y": 0.4707300662994385
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_QMC_s3/0",
-                "runtime_seconds": 188.31482315063477,
-                "seed": 3,
-                "success": true
-              }
-            ],
-            "seeds": [
-              1,
-              5,
-              3
-            ],
-            "stages": {
-              "0-10": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  42.7873250075
-                ]
-              ],
-              "10-30": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  17.0003643918
-                ]
-              ],
-              "30-60": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
-                ]
-              ],
-              "60-100": [
-                [
-                  6.52220313372
-                ],
-                [
-                  3.299997998
-                ],
-                [
-                  6.41185276866
-                ]
-              ]
-            }
-          },
-          "OPTUNA_RANDOM": {
-            "auc": [
-              [
-                8.97116731142375
-              ],
-              [
-                3.299997998
-              ]
-            ],
-            "best_parameters": [
-              [
-                {
-                  "x": 1.8315715715289116,
-                  "y": -4.425785448402166
-                }
-              ],
-              [
-                {
-                  "x": -0.7920286059379578,
-                  "y": -1.6699418425559998
-                }
-              ]
-            ],
-            "curves": [
-              [
-                {
-                  "auc": 8.97116731142375,
-                  "best_so_far": [
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    6.52220313372
-                  ],
-                  "final_best": 6.52220313372,
-                  "improvement": 2.7988162030900003,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 31.5046697279,
-                    "abs_median": 21.4716958288,
-                    "count": 8,
-                    "max": 31.5046697279,
-                    "mean": 19.76322266951625,
-                    "median": 21.4716958288,
-                    "min": 6.52220313372,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 24.982466594180003,
-                    "std": 8.222708681825704,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 9.32101933681,
-                    "10-30": 9.32101933681,
-                    "30-60": 9.32101933681,
-                    "60-100": 6.52220313372
-                  },
-                  "values": [
-                    9.32101933681,
-                    27.4170342547,
-                    20.9578724144,
-                    15.0338618875,
-                    25.3636013579,
-                    21.9855192432,
-                    31.5046697279,
-                    6.52220313372
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 3.299997998,
-                  "best_so_far": [
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998
-                  ],
-                  "final_best": 3.299997998,
-                  "improvement": 0.0,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 72.6324616319,
-                    "abs_median": 14.56021561975,
-                    "count": 8,
-                    "max": 72.6324616319,
-                    "mean": 23.57400090586875,
-                    "median": 14.56021561975,
-                    "min": 3.299997998,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 69.3324636339,
-                    "std": 22.51038205379482,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.299997998,
-                    "10-30": 3.299997998,
-                    "30-60": 3.299997998,
-                    "60-100": 3.299997998
-                  },
-                  "values": [
-                    3.299997998,
-                    16.8763253599,
-                    46.8513079081,
-                    72.6324616319,
-                    11.5479565802,
-                    4.38130075425,
-                    12.2441058796,
-                    20.758551135
-                  ]
-                }
-              ]
-            ],
-            "final": [
-              [
-                6.52220313372
-              ],
-              [
-                3.299997998
-              ]
-            ],
-            "result_modes": [
-              "min"
-            ],
-            "runs": [
-              {
-                "best_parameters": [
-                  {
-                    "x": 1.8315715715289116,
-                    "y": -4.425785448402166
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_RANDOM_s1/0",
-                "runtime_seconds": 169.3080415725708,
-                "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": -0.7920286059379578,
-                    "y": -1.6699418425559998
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_RANDOM_s5/0",
-                "runtime_seconds": 228.43807101249695,
-                "seed": 5,
-                "success": true
-              }
-            ],
-            "seeds": [
-              1,
-              5
-            ],
-            "stages": {
-              "0-10": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ]
-              ],
-              "10-30": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ]
-              ],
-              "30-60": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ]
-              ],
-              "60-100": [
-                [
-                  6.52220313372
-                ],
-                [
-                  3.299997998
-                ]
-              ]
-            }
-          },
-          "OPTUNA_TPE": {
-            "auc": [
-              [
-                8.97116731142375
-              ],
-              [
-                3.299997998
-              ]
-            ],
-            "best_parameters": [
-              [
-                {
-                  "x": 1.8315715715289116,
-                  "y": -4.425785448402166
-                }
-              ],
-              [
-                {
-                  "x": -0.7920286059379578,
-                  "y": -1.6699418425559998
-                }
-              ]
-            ],
-            "curves": [
-              [
-                {
-                  "auc": 8.97116731142375,
-                  "best_so_far": [
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    9.32101933681,
-                    6.52220313372
-                  ],
-                  "final_best": 6.52220313372,
-                  "improvement": 2.7988162030900003,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 31.5046697279,
-                    "abs_median": 21.4716958288,
-                    "count": 8,
-                    "max": 31.5046697279,
-                    "mean": 19.76322266951625,
-                    "median": 21.4716958288,
-                    "min": 6.52220313372,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 24.982466594180003,
-                    "std": 8.222708681825704,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 9.32101933681,
-                    "10-30": 9.32101933681,
-                    "30-60": 9.32101933681,
-                    "60-100": 6.52220313372
-                  },
-                  "values": [
-                    9.32101933681,
-                    27.4170342547,
-                    20.9578724144,
-                    15.0338618875,
-                    25.3636013579,
-                    21.9855192432,
-                    31.5046697279,
-                    6.52220313372
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 3.299997998,
-                  "best_so_far": [
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998,
-                    3.299997998
-                  ],
-                  "final_best": 3.299997998,
-                  "improvement": 0.0,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 72.6324616319,
-                    "abs_median": 14.56021561975,
-                    "count": 8,
-                    "max": 72.6324616319,
-                    "mean": 23.57400090586875,
-                    "median": 14.56021561975,
-                    "min": 3.299997998,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 69.3324636339,
-                    "std": 22.51038205379482,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.299997998,
-                    "10-30": 3.299997998,
-                    "30-60": 3.299997998,
-                    "60-100": 3.299997998
-                  },
-                  "values": [
-                    3.299997998,
-                    16.8763253599,
-                    46.8513079081,
-                    72.6324616319,
-                    11.5479565802,
-                    4.38130075425,
-                    12.2441058796,
-                    20.758551135
-                  ]
-                }
-              ]
-            ],
-            "final": [
-              [
-                6.52220313372
-              ],
-              [
-                3.299997998
-              ]
-            ],
-            "result_modes": [
-              "min"
-            ],
-            "runs": [
-              {
-                "best_parameters": [
-                  {
-                    "x": 1.8315715715289116,
-                    "y": -4.425785448402166
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_TPE_s1/0",
-                "runtime_seconds": 173.1477038860321,
-                "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": -0.7920286059379578,
-                    "y": -1.6699418425559998
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_OPTUNA_TPE_s5/0",
-                "runtime_seconds": 164.73635864257812,
-                "seed": 5,
-                "success": true
-              }
-            ],
-            "seeds": [
-              1,
-              5
-            ],
-            "stages": {
-              "0-10": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ]
-              ],
-              "10-30": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ]
-              ],
-              "30-60": [
-                [
-                  9.32101933681
-                ],
-                [
-                  3.299997998
-                ]
-              ],
-              "60-100": [
-                [
-                  6.52220313372
-                ],
-                [
-                  3.299997998
-                ]
-              ]
-            }
-          },
-          "SAASBO": {
-            "auc": [
-              [
-                5.7763762746
-              ],
-              [
-                3.2999979980000003
-              ]
-            ],
-            "best_parameters": [
-              [
-                {
-                  "x": -0.14608451099362676,
-                  "y": -1.0641354744939018
-                }
-              ],
-              [
-                {
-                  "x": -0.7920286059379578,
-                  "y": -1.6699418425559998
-                }
-              ]
-            ],
-            "curves": [
-              [
-                {
-                  "auc": 5.7763762746,
-                  "best_so_far": [
-                    9.3210193368,
-                    9.3210193368,
-                    9.3210193368,
-                    9.3210193368,
-                    2.2317332124,
-                    2.2317332124,
-                    2.2317332124,
-                    2.2317332124
-                  ],
-                  "final_best": 2.2317332124,
-                  "improvement": 7.089286124399999,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 45.0494015812,
-                    "abs_median": 20.675442475399997,
-                    "count": 8,
-                    "max": 45.0494015812,
-                    "mean": 22.4527106531375,
-                    "median": 20.675442475399997,
-                    "min": 2.2317332124,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 42.8176683688,
-                    "std": 14.931887767171348,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 9.3210193368,
-                    "10-30": 9.3210193368,
-                    "30-60": 2.2317332124,
-                    "60-100": 2.2317332124
-                  },
-                  "values": [
-                    9.3210193368,
-                    27.4170342547,
-                    45.0494015812,
-                    24.9505984188,
-                    2.2317332124,
-                    16.400286532,
-                    44.1633976595,
-                    10.0882142297
-                  ]
-                }
-              ],
-              [
-                {
-                  "auc": 3.2999979980000003,
-                  "best_so_far": [
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003,
-                    3.2999979980000003
-                  ],
-                  "final_best": 3.2999979980000003,
-                  "improvement": 0.0,
-                  "mode": "min",
-                  "shape": {
-                    "abs_max": 85.0494015812,
-                    "abs_median": 21.95990129425,
-                    "count": 8,
-                    "max": 85.0494015812,
-                    "mean": 33.5696621702625,
-                    "median": 21.95990129425,
-                    "min": 3.2999979980000003,
-                    "near_zero_fraction": 0.0,
-                    "negative_fraction": 0.0,
-                    "positive_fraction": 1.0,
-                    "span": 81.7494035832,
-                    "std": 27.001612464457217,
-                    "unique_ratio": 1.0
-                  },
-                  "stages": {
-                    "0-10": 3.2999979980000003,
-                    "10-30": 3.2999979980000003,
-                    "30-60": 3.2999979980000003,
-                    "60-100": 3.2999979980000003
-                  },
-                  "values": [
-                    3.2999979980000003,
-                    16.8763253599,
-                    45.0494015812,
-                    24.9505984188,
-                    85.0494015812,
-                    18.9692041697,
-                    9.4117698345,
-                    64.9505984188
-                  ]
-                }
-              ]
-            ],
-            "final": [
-              [
-                2.2317332124
-              ],
-              [
-                3.2999979980000003
-              ]
-            ],
-            "result_modes": [
-              "min"
-            ],
-            "runs": [
-              {
-                "best_parameters": [
-                  {
-                    "x": -0.14608451099362676,
-                    "y": -1.0641354744939018
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_SAASBO_s1/0",
-                "runtime_seconds": 231.19892859458923,
-                "seed": 1,
-                "success": true
-              },
-              {
-                "best_parameters": [
-                  {
-                    "x": -0.7920286059379578,
-                    "y": -1.6699418425559998
-                  }
-                ],
-                "run_folder": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs/runs/all_classes_auto_training_20261206_143054_1299927_math_SAASBO_s5/0",
-                "runtime_seconds": 239.35270833969116,
-                "seed": 5,
-                "success": true
-              }
-            ],
-            "seeds": [
-              1,
-              5
-            ],
-            "stages": {
-              "0-10": [
-                [
-                  9.3210193368
-                ],
-                [
-                  3.2999979980000003
-                ]
-              ],
-              "10-30": [
-                [
-                  9.3210193368
-                ],
-                [
-                  3.2999979980000003
-                ]
-              ],
-              "30-60": [
-                [
-                  2.2317332124
-                ],
-                [
-                  3.2999979980000003
-                ]
-              ],
-              "60-100": [
-                [
-                  2.2317332124
-                ],
-                [
-                  3.2999979980000003
+                  1.27549584209
                 ]
               ]
             }
@@ -2871,502 +583,53 @@
         },
         "parameter_features": {
           "choice_count": 0,
-          "integer_count": 0,
+          "integer_count": 3,
           "kinds": {
-            "range": 2
+            "range": 6
           },
-          "log_scale_count": 0,
-          "n_parameters": 2,
+          "log_scale_count": 1,
+          "n_parameters": 6,
           "parameters": [
             {
               "kind": "range",
-              "lower": -5.0,
-              "name": "x",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "y",
-              "upper": 5.0,
-              "value_type": "float"
-            }
-          ],
-          "range_count": 2
-        },
-        "result_behavior": {
-          "modes": [
-            "min"
-          ],
-          "n_objectives": 1
-        }
-      },
-      {
-        "auto_groups": [
-          "cheap_local",
-          "smooth_low_dimensional"
-        ],
-        "average_runtime_seconds": 0.0,
-        "case_id": "tabular",
-        "description": "Tabular regression",
-        "difficulty": "tiny",
-        "examples": [
-          {
-            "kind": "text",
-            "text": "Features X, target y, regularization lambda.",
-            "title": "Ridge regression"
-          }
-        ],
-        "formula": "\\begin{aligned}\\min_{w}\\;&\\frac{1}{n}\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2\\\\&\\text{gradient descent: }\\eta=\\text{learning rate},\\ \\lambda=\\text{regularization}\\\\\\text{data: }&X\\in\\mathbb{R}^{n\\times d},\\ y\\in\\mathbb{R}^n\\text{ synthetic tabular data}\\end{aligned}",
-        "models": {},
-        "parameter_features": {
-          "choice_count": 0,
-          "integer_count": 1,
-          "kinds": {
-            "range": 3
-          },
-          "log_scale_count": 0,
-          "n_parameters": 3,
-          "parameters": [
-            {
-              "kind": "range",
+              "log_scale": true,
               "lower": 1e-05,
               "name": "learning_rate",
-              "upper": 1.0,
+              "upper": 0.1,
               "value_type": "float"
             },
             {
               "kind": "range",
               "lower": 1.0,
               "name": "epochs",
-              "upper": 200.0,
+              "upper": 50.0,
               "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 0.0,
-              "name": "regularization",
-              "upper": 1.0,
-              "value_type": "float"
-            }
-          ],
-          "range_count": 3
-        },
-        "result_behavior": {
-          "modes": [
-            "min"
-          ],
-          "n_objectives": 1
-        }
-      },
-      {
-        "auto_groups": [
-          "neural_network_training"
-        ],
-        "average_runtime_seconds": 0.0,
-        "case_id": "neural_network",
-        "description": "Small neural network",
-        "difficulty": "small",
-        "examples": [
-          {
-            "kind": "model_summary",
-            "text": "MLP: 4 -> hidden -> 1\nActivation: tanh\nLoss: MSE",
-            "title": "Model summary"
-          }
-        ],
-        "formula": "\\begin{aligned}\\min_{\\theta=(W_1,b_1,W_2,b_2)}\\;&\\frac{1}{n}\\sum_i(\\mathrm{MLP}_\\theta(x_i)-y_i)^2\\\\&\\mathrm{MLP}(x)=\\tanh(xW_1+b_1)W_2+b_2\\\\\\text{data: }&x_i\\in\\mathbb{R}^4,\\ y_i\\in\\mathbb{R}\\text{ synthetic regression}\\end{aligned}",
-        "models": {},
-        "parameter_features": {
-          "choice_count": 0,
-          "integer_count": 2,
-          "kinds": {
-            "range": 5
-          },
-          "log_scale_count": 0,
-          "n_parameters": 5,
-          "parameters": [
-            {
-              "kind": "range",
-              "lower": 1.0,
-              "name": "hidden",
-              "upper": 128.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 1e-05,
-              "name": "learning_rate",
-              "upper": 1.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": 1.0,
-              "name": "epochs",
-              "upper": 200.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 0.0,
-              "name": "dropout",
-              "upper": 0.9,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": 0.0,
-              "name": "weight_decay",
-              "upper": 0.1,
-              "value_type": "float"
-            }
-          ],
-          "range_count": 5
-        },
-        "result_behavior": {
-          "modes": [
-            "min"
-          ],
-          "n_objectives": 1
-        }
-      },
-      {
-        "auto_groups": [
-          "neural_network_training"
-        ],
-        "average_runtime_seconds": 0.0,
-        "case_id": "image_classification",
-        "description": "Small image classification",
-        "difficulty": "small",
-        "examples": [
-          {
-            "kind": "image",
-            "title": "MNIST-like sample 0",
-            "url": "imgs/meta_example_mnist_0.svg"
-          },
-          {
-            "kind": "image",
-            "title": "MNIST-like sample 1",
-            "url": "imgs/meta_example_mnist_1.svg"
-          },
-          {
-            "kind": "image",
-            "title": "MNIST-like sample 2",
-            "url": "imgs/meta_example_mnist_2.svg"
-          },
-          {
-            "kind": "dataset",
-            "text": "Synthetic 8x8 image patches by default. Real options: MNIST, Fashion-MNIST, CIFAR-10.",
-            "title": "Dataset"
-          },
-          {
-            "kind": "image",
-            "title": "8x8 synthetic image",
-            "url": "imgs/meta_example_image_classification.svg"
-          },
-          {
-            "kind": "model_summary",
-            "text": "Input: 8x8 grayscale\nFlatten: 64\nHidden: configurable\nOutput: binary class",
-            "title": "Model summary"
-          }
-        ],
-        "formula": "\\begin{aligned}\\min_{\\theta}\\;&\\frac{1}{n}\\sum_i(\\mathrm{MLP}_\\theta(\\mathrm{flatten}(I_i))-y_i)^2\\\\\\text{data: }&I_i\\in\\mathbb{R}^{8\\times8},\\ y_i\\in\\{0,1\\}\\text{ synthetic image patches}\\\\\\text{real option: }&\\text{MNIST / Fashion-MNIST / CIFAR-10}\\end{aligned}",
-        "models": {},
-        "parameter_features": {
-          "choice_count": 0,
-          "integer_count": 2,
-          "kinds": {
-            "range": 5
-          },
-          "log_scale_count": 0,
-          "n_parameters": 5,
-          "parameters": [
-            {
-              "kind": "range",
-              "lower": 1.0,
-              "name": "hidden",
-              "upper": 128.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 1e-05,
-              "name": "learning_rate",
-              "upper": 1.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": 1.0,
-              "name": "epochs",
-              "upper": 200.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 0.0,
-              "name": "dropout",
-              "upper": 0.9,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": 0.0,
-              "name": "weight_decay",
-              "upper": 0.1,
-              "value_type": "float"
-            }
-          ],
-          "range_count": 5
-        },
-        "result_behavior": {
-          "modes": [
-            "min"
-          ],
-          "n_objectives": 1
-        }
-      },
-      {
-        "auto_groups": [
-          "neural_network_training"
-        ],
-        "average_runtime_seconds": 0.0,
-        "case_id": "image_generation",
-        "description": "Small image generation",
-        "difficulty": "small",
-        "examples": [
-          {
-            "kind": "dataset",
-            "text": "Synthetic 4x4 target patterns by default. Real options: MNIST and Fashion-MNIST.",
-            "title": "Dataset"
-          },
-          {
-            "kind": "image",
-            "title": "Generated 4x4 pattern",
-            "url": "imgs/meta_example_image_generation.svg"
-          }
-        ],
-        "formula": "\\begin{aligned}\\min_{L,D}\\;&\\|LD-T\\|_F^2+\\nu\\|L\\|_F^2\\\\\\text{data: }&T\\in\\mathbb{R}^{n\\times16}\\text{ synthetic image targets},\\ L\\in\\mathbb{R}^{n\\times k}\\\\\\text{real option: }&\\text{MNIST / Fashion-MNIST}\\end{aligned}",
-        "models": {},
-        "parameter_features": {
-          "choice_count": 0,
-          "integer_count": 2,
-          "kinds": {
-            "range": 4
-          },
-          "log_scale_count": 0,
-          "n_parameters": 4,
-          "parameters": [
-            {
-              "kind": "range",
-              "lower": 1.0,
-              "name": "latent_dim",
-              "upper": 64.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 1e-05,
-              "name": "learning_rate",
-              "upper": 1.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": 1.0,
-              "name": "steps",
-              "upper": 200.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 0.0,
-              "name": "noise",
-              "upper": 1.0,
-              "value_type": "float"
-            }
-          ],
-          "range_count": 4
-        },
-        "result_behavior": {
-          "modes": [
-            "min"
-          ],
-          "n_objectives": 1
-        }
-      },
-      {
-        "auto_groups": [
-          "llm_hyperparameters",
-          "expensive_hpc"
-        ],
-        "average_runtime_seconds": 0.0,
-        "case_id": "llm",
-        "description": "Small language model surrogate",
-        "difficulty": "medium",
-        "examples": [
-          {
-            "kind": "dataset",
-            "text": "Synthetic language-model surrogate by default. The same interface can point at a small text corpus.",
-            "title": "Dataset"
-          },
-          {
-            "kind": "model_summary",
-            "text": "LLM surrogate\nLayers: configurable\nSequence length: configurable\nOptimizer: AdamW",
-            "title": "Model summary"
-          }
-        ],
-        "formula": "\\begin{aligned}\\min_{\\theta}\\;&\\mathcal{L}_{\\mathrm{surrogate}}(\\eta,B,W,D,\\ell,s,T,p)\\\\\\text{data: }&\\text{synthetic language-model surrogate; small text corpus optional}\\\\\\text{model: }&\\ell\\text{ layers},\\ \\eta\\text{ lr},\\ B\\text{ batch},\\ D\\text{ dropout},\\ s\\text{ sequence length}\\end{aligned}",
-        "models": {},
-        "parameter_features": {
-          "choice_count": 0,
-          "integer_count": 4,
-          "kinds": {
-            "range": 9
-          },
-          "log_scale_count": 0,
-          "n_parameters": 9,
-          "parameters": [
-            {
-              "kind": "range",
-              "lower": 1e-06,
-              "name": "learning_rate",
-              "upper": 0.1,
-              "value_type": "float"
             },
             {
               "kind": "range",
               "lower": 1.0,
               "name": "batch_size",
-              "upper": 512.0,
+              "upper": 32.0,
               "value_type": "int"
             },
             {
               "kind": "range",
-              "lower": 0.0,
-              "name": "warmup",
-              "upper": 5000.0,
+              "lower": 64.0,
+              "name": "imgsz",
+              "upper": 640.0,
               "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 0.0,
-              "name": "dropout",
-              "upper": 0.9,
-              "value_type": "float"
             },
             {
               "kind": "range",
               "lower": 0.0,
               "name": "weight_decay",
-              "upper": 0.1,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": 8.0,
-              "name": "seq_len",
-              "upper": 4096.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 1.0,
-              "name": "layers",
-              "upper": 48.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 0.05,
-              "name": "temperature",
-              "upper": 2.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": 0.05,
-              "name": "top_p",
-              "upper": 1.0,
-              "value_type": "float"
-            }
-          ],
-          "range_count": 9
-        },
-        "result_behavior": {
-          "modes": [
-            "min"
-          ],
-          "n_objectives": 1
-        }
-      },
-      {
-        "auto_groups": [
-          "simulation_3d",
-          "expensive_hpc"
-        ],
-        "average_runtime_seconds": 0.0,
-        "case_id": "simulation_3d",
-        "description": "Three dimensional simulation",
-        "difficulty": "small",
-        "examples": [
-          {
-            "kind": "text",
-            "text": "Finite-difference field with source and cooling.",
-            "title": "3D heat field"
-          }
-        ],
-        "formula": "\\begin{aligned}\\min_{\\kappa,\\Delta t,S,c}\\;&(\\|\\nabla T\\|_2^2-0.02)^2+0.01\\|T\\|_2^2\\\\&T_{t+1}=T_t+\\kappa\\Delta t\\nabla^2T_t-c\\Delta tT_t+S\\\\\\text{data: }&\\text{synthetic 3D heat field}\\end{aligned}",
-        "models": {},
-        "parameter_features": {
-          "choice_count": 0,
-          "integer_count": 2,
-          "kinds": {
-            "range": 6
-          },
-          "log_scale_count": 0,
-          "n_parameters": 6,
-          "parameters": [
-            {
-              "kind": "range",
-              "lower": 4.0,
-              "name": "resolution",
-              "upper": 64.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 1.0,
-              "name": "steps",
-              "upper": 200.0,
-              "value_type": "int"
-            },
-            {
-              "kind": "range",
-              "lower": 0.0,
-              "name": "conductivity",
-              "upper": 1.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": 1e-06,
-              "name": "dt",
-              "upper": 0.1,
+              "upper": 0.01,
               "value_type": "float"
             },
             {
               "kind": "range",
               "lower": 0.0,
-              "name": "source",
-              "upper": 10.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": 0.0,
-              "name": "cooling",
+              "name": "mosaic",
               "upper": 1.0,
               "value_type": "float"
             }
@@ -3379,130 +642,9 @@
           ],
           "n_objectives": 1
         }
-      },
-      {
-        "auto_groups": [
-          "high_dimensional_simulation",
-          "high_dimensional"
-        ],
-        "average_runtime_seconds": 0.0,
-        "case_id": "simulation_high_dim",
-        "description": "High dimensional simulation",
-        "difficulty": "medium",
-        "examples": [
-          {
-            "kind": "text",
-            "text": "12 parameters, only four active dimensions.",
-            "title": "Sparse high-dimensional input"
-          }
-        ],
-        "formula": "\\begin{aligned}\\min_{x\\in[-5,5]^{12}}\\;&\\sum_{i\\in\\{0,3,7,11\\}}x_i^2+0.5x_0x_3\\\\\\text{data: }&\\text{12-dimensional synthetic sparse objective}\\end{aligned}",
-        "models": {},
-        "parameter_features": {
-          "choice_count": 0,
-          "integer_count": 0,
-          "kinds": {
-            "range": 12
-          },
-          "log_scale_count": 0,
-          "n_parameters": 12,
-          "parameters": [
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x0",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x1",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x2",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x3",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x4",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x5",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x6",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x7",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x8",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x9",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x10",
-              "upper": 5.0,
-              "value_type": "float"
-            },
-            {
-              "kind": "range",
-              "lower": -5.0,
-              "name": "x11",
-              "upper": 5.0,
-              "value_type": "float"
-            }
-          ],
-          "range_count": 12
-        },
-        "result_behavior": {
-          "modes": [
-            "min"
-          ],
-          "n_objectives": 1
-        }
       }
     ],
-    "output_dir": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs",
+    "output_dir": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes__20261206T154857540420Z_1374950/auto_training_runs",
     "score_mode": "best_so_far"
   },
   "score_mode": "best_so_far",
@@ -3513,125 +655,69 @@
   ],
   "stage_best_model_by_group": {
     "0-10": {
-      "cheap_local": "OPTUNA_RANDOM",
-      "smooth_low_dimensional": "OPTUNA_RANDOM"
+      "expensive_hpc": "OPTUNA_BruteForce",
+      "neural_network_training": "OPTUNA_BruteForce"
     },
     "10-30": {
-      "cheap_local": "OPTUNA_RANDOM",
-      "smooth_low_dimensional": "OPTUNA_RANDOM"
+      "expensive_hpc": "OPTUNA_BruteForce",
+      "neural_network_training": "OPTUNA_BruteForce"
     },
     "30-60": {
-      "cheap_local": "SAASBO",
-      "smooth_low_dimensional": "SAASBO"
+      "expensive_hpc": "BOTORCH_MODULAR",
+      "neural_network_training": "BOTORCH_MODULAR"
     },
     "60-100": {
-      "cheap_local": "BOTORCH_MODULAR",
-      "smooth_low_dimensional": "BOTORCH_MODULAR"
+      "expensive_hpc": "BOTORCH_MODULAR",
+      "neural_network_training": "BOTORCH_MODULAR"
     }
   },
   "stage_groups": {
     "0-10": {
-      "cheap_local": {
+      "expensive_hpc": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 1.0,
-        "SAASBO": 1.0
+        "OPTUNA_BruteForce": 1.0
       },
-      "smooth_low_dimensional": {
+      "neural_network_training": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 1.0,
-        "SAASBO": 1.0
+        "OPTUNA_BruteForce": 1.0
       }
     },
     "10-30": {
-      "cheap_local": {
+      "expensive_hpc": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 0.0072,
-        "OPTUNA_CMAES": 0.0072,
-        "OPTUNA_GP": 0.0072,
-        "OPTUNA_GRID": 0.0072,
-        "OPTUNA_QMC": 0.0072,
-        "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 1.0,
-        "SAASBO": 1.0
+        "OPTUNA_BruteForce": 1.0
       },
-      "smooth_low_dimensional": {
+      "neural_network_training": {
         "BOTORCH_MODULAR": 0.0,
         "BO_MIXED": 0.0,
-        "OPTUNA_BruteForce": 0.0072,
-        "OPTUNA_CMAES": 0.0072,
-        "OPTUNA_GP": 0.0072,
-        "OPTUNA_GRID": 0.0072,
-        "OPTUNA_QMC": 0.0072,
-        "OPTUNA_RANDOM": 1.0,
-        "OPTUNA_TPE": 1.0,
-        "SAASBO": 1.0
+        "OPTUNA_BruteForce": 1.0
       }
     },
     "30-60": {
-      "cheap_local": {
-        "BOTORCH_MODULAR": 0.9591,
-        "BO_MIXED": 0.9591,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.0094,
-        "OPTUNA_TPE": 0.0094,
-        "SAASBO": 1.0
+      "expensive_hpc": {
+        "BOTORCH_MODULAR": 1.0,
+        "BO_MIXED": 1.0,
+        "OPTUNA_BruteForce": 0.0
       },
-      "smooth_low_dimensional": {
-        "BOTORCH_MODULAR": 0.9591,
-        "BO_MIXED": 0.9591,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.0094,
-        "OPTUNA_TPE": 0.0094,
-        "SAASBO": 1.0
+      "neural_network_training": {
+        "BOTORCH_MODULAR": 1.0,
+        "BO_MIXED": 1.0,
+        "OPTUNA_BruteForce": 0.0
       }
     },
     "60-100": {
-      "cheap_local": {
+      "expensive_hpc": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.1051,
-        "OPTUNA_TPE": 0.1051,
-        "SAASBO": 0.5556
+        "OPTUNA_BruteForce": 0.0
       },
-      "smooth_low_dimensional": {
+      "neural_network_training": {
         "BOTORCH_MODULAR": 1.0,
         "BO_MIXED": 1.0,
-        "OPTUNA_BruteForce": 0.0,
-        "OPTUNA_CMAES": 0.0,
-        "OPTUNA_GP": 0.0,
-        "OPTUNA_GRID": 0.0,
-        "OPTUNA_QMC": 0.0,
-        "OPTUNA_RANDOM": 0.1051,
-        "OPTUNA_TPE": 0.1051,
-        "SAASBO": 0.5556
+        "OPTUNA_BruteForce": 0.0
       }
     }
   },

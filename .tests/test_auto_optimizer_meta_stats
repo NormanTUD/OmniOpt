@@ -298,6 +298,25 @@ def test_real_run_learning_updates_and_replaces() -> None:
         _check("RESULT" not in json.dumps(learning), "a real result name leaked into the learning file")
 
 
+def test_learning_merge_preserves_real_runs_and_weights_evidence() -> None:
+    existing = {
+        "meta_run_id": "old_meta",
+        "groups": {"cheap_local": {"BOTORCH_MODULAR": 0.2}},
+        "group_evidence": {"cheap_local": {"BOTORCH_MODULAR": 1}},
+        "real_runs": [{"run_folder": "/tmp/real", "selected_model": "BOTORCH_MODULAR"}],
+    }
+    new = {
+        "meta_run_id": "new_meta",
+        "groups": {"cheap_local": {"BOTORCH_MODULAR": 0.8}},
+        "group_evidence": {"cheap_local": {"BOTORCH_MODULAR": 3}},
+        "provenance": {"cases": []},
+    }
+    merged = auto._auto_meta_merge_learning(existing, new)
+    _check(merged["real_runs"][0]["run_folder"] == "/tmp/real", "the merge dropped real runs")
+    _check(abs(merged["groups"]["cheap_local"]["BOTORCH_MODULAR"] - 0.65) < 1e-9, "the evidence weighting is wrong")
+    _check(merged["group_evidence"]["cheap_local"]["BOTORCH_MODULAR"] == 4, "the evidence count is wrong")
+
+
 def test_index_keeps_normal_runs() -> None:
     with tempfile.TemporaryDirectory() as tmp_dir:
         index_path = os.path.join(tmp_dir, "meta_runs.jsonl")
@@ -324,6 +343,7 @@ def main() -> int:
         test_fork_commands_reuse_the_seed_run,
         test_learning_stores_curves_and_difficulty,
         test_real_run_learning_updates_and_replaces,
+        test_learning_merge_preserves_real_runs_and_weights_evidence,
         test_index_keeps_normal_runs,
     ]
     for test in tests:

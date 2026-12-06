@@ -81,3 +81,30 @@ relatively normal jobs, just with extra information.
   `OMNIOPT_SHARE_BIN`, sets `OMNIOPT_META_BASE_DIR`, and starts the runner.
 - Outer runs are written below `runs/meta_jobs/<name>/` in the original working
   directory. If live-share is enabled, only this outer run is shared.
+
+## AUTO learning follow-up
+
+This file started as the GUI meta-job tracker. The AUTO learning work now lives
+next to it and uses the same measurement-first style.
+
+- [x] Exact SOBOL fork: one seed run per case/seed, then every optimizer
+      continues the same initial points.
+- [x] `--profile quick` (1 seed) and `--profile full` (5 seeds), still
+      overridable with `--seeds`.
+- [x] `--score-mode final`, `best_so_far` or `both`.
+- [x] Incompatible model/case combinations are skipped and logged; model names
+      are canonicalized case-insensitively.
+- [x] Learning JSON stores positional objective modes, curves, features,
+      difficulty classes, stage scores and model rankings; result names are not
+      learning features.
+- [x] Real AUTO runs append/replace their measurement record automatically.
+      Fixed-model runs keep their previous behavior.
+- [x] New AUTO learning lab page:
+      `.gui/auto_optimizer_learning.php`, linked from
+      `.gui/auto_optimizer.php`.
+- [x] Temml rendering for selection-score and test-problem formulas.
+- [x] Example media/text/model-summary support for problem classes.
+- [x] `.tools/meta_problem.py` gained text-classification and model-summary
+      families, formulas and examples.
+- [ ] Host validation: PHP syntax, browser rendering, real `omniopt_auto_meta`
+      run with Ax, and large HPC learning runs.

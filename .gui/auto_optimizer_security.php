@@ -3,7 +3,7 @@
 		return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
 	}
 
-	function ao_safe_tools_file(string $name, string $base): ?string {
+	function ao_safe_tools_file(string $name, string $base, int $max_bytes = 8388608): ?string {
 		if ($name === "" || strpos($name, "\0") !== false) {
 			return null;
 		}
@@ -23,7 +23,7 @@
 			return null;
 		}
 		$size = filesize($candidate);
-		if ($size === false || $size > 8 * 1024 * 1024) {
+		if ($size === false || $size > $max_bytes) {
 			return null;
 		}
 		return $candidate;

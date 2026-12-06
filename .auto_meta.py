@@ -427,6 +427,8 @@ def auto_meta_config_from_dict(
     if score_mode not in ("final", "best_so_far", "both"):
         raise ValueError("score_mode must be final, best_so_far or both.")
     fork_sobol = bool(_meta_cli_or_data(args, "fork_sobol", data, "fork_sobol", True))
+    if fork_sobol and int(max_eval) <= int(random_steps):
+        raise ValueError("With SOBOL forking, max_eval must be greater than num_random_steps. Use --no-fork-sobol or increase max_eval.")
     known_settings = {setting.setting_id for setting in settings}
     if baseline not in known_settings:
         raise ValueError(f"Baseline setting '{baseline}' is not one of: {', '.join(sorted(known_settings))}.")
@@ -1381,6 +1383,13 @@ def auto_meta_build_learning(
         }
         for difficulty, model_values in sorted(difficulty_scores.items())
     }
+    group_evidence: Dict[str, Dict[str, int]] = {}
+    for case_id, models in case_models.items():
+        for model, info in models.items():
+            count = len(info.get("seeds", []))
+            for group in case_groups.get(case_id, []):
+                group_evidence.setdefault(group, {})
+                group_evidence[group][model] = group_evidence[group].get(model, 0) + count
     return {
         "version": META_VERSION,
         "kind": "omniopt_auto_optimizer_learning",
@@ -1397,6 +1406,7 @@ def auto_meta_build_learning(
             "combined": groups_combined_scores,
         },
         "best_model_by_group": best_by_group,
+        "group_evidence": group_evidence,
         "stage_groups": stage_groups,
         "stage_best_model_by_group": stage_best,
         "case_scores": case_scores,
@@ -1511,18 +1521,102 @@ def auto_meta_record_real_run(
     return record
 
 
+def _auto_meta_group_evidence(learning: Dict[str, Any]) -> Dict[str, Dict[str, int]]:
+    evidence = learning.get("group_evidence")
+    if isinstance(evidence, dict):
+        return {
+            str(group): {
+                str(model): int(count)
+                for model, count in model_counts.items()
+                if isinstance(count, (int, float))
+            }
+            for group, model_counts in evidence.items()
+            if isinstance(model_counts, dict)
+        }
+    inferred: Dict[str, Dict[str, int]] = {}
+    cases = learning.get("provenance", {}).get("cases", [])
+    if not isinstance(cases, list):
+        return inferred
+    for case in cases:
+        if not isinstance(case, dict):
+            continue
+        groups = case.get("auto_groups", []) if isinstance(case.get("auto_groups"), list) else []
+        models = case.get("models", {}) if isinstance(case.get("models"), dict) else {}
+        for model, info in models.items():
+            count = len(info.get("seeds", [])) if isinstance(info, dict) else 0
+            for group in groups:
+                inferred.setdefault(str(group), {})
+                inferred[str(group)][str(model)] = inferred[str(group)].get(str(model), 0) + count
+    return inferred
+
+
+def _auto_meta_merge_learning(existing: Any, new: Dict[str, Any]) -> Dict[str, Any]:
+    """Merge weighted group evidence while preserving real-run measurements."""
+    if not isinstance(existing, dict) or not existing:
+        return new
+    if str(existing.get("meta_run_id", "")) == str(new.get("meta_run_id", "")):
+        merged = dict(new)
+        for key in ("real_runs", "real_run_group_model_scores"):
+            if key in existing:
+                merged[key] = existing[key]
+        return merged
+    old_groups = existing.get("groups")
+    new_groups = new.get("groups")
+    if not isinstance(old_groups, dict) or not isinstance(new_groups, dict):
+        merged = dict(new)
+        if isinstance(existing.get("real_runs"), list):
+            merged["real_runs"] = existing["real_runs"]
+        if isinstance(existing.get("real_run_group_model_scores"), dict):
+            merged["real_run_group_model_scores"] = existing["real_run_group_model_scores"]
+        return merged
+    old_evidence = _auto_meta_group_evidence(existing)
+    new_evidence = _auto_meta_group_evidence(new)
+    merged_groups: Dict[str, Dict[str, float]] = {}
+    for group in sorted(set(old_groups) | set(new_groups)):
+        old_scores = old_groups.get(group, {}) if isinstance(old_groups.get(group), dict) else {}
+        new_scores = new_groups.get(group, {}) if isinstance(new_groups.get(group), dict) else {}
+        merged_models: Dict[str, float] = {}
+        for model in sorted(set(old_scores) | set(new_scores)):
+            old_score = old_scores.get(model, new_scores.get(model))
+            new_score = new_scores.get(model, old_scores.get(model))
+            if not isinstance(old_score, (int, float)) or not isinstance(new_score, (int, float)):
+                continue
+            old_count = old_evidence.get(group, {}).get(model, 1)
+            new_count = new_evidence.get(group, {}).get(model, 1)
+            total = max(1, old_count + new_count)
+            merged_models[model] = round((float(old_score) * old_count + float(new_score) * new_count) / total, 6)
+        if merged_models:
+            merged_groups[group] = merged_models
+    merged = dict(new)
+    merged["groups"] = merged_groups
+    merged["best_model_by_group"] = _auto_meta_best_by_group(merged_groups)
+    merged["group_evidence"] = {
+        group: {
+            model: old_evidence.get(group, {}).get(model, 0) + new_evidence.get(group, {}).get(model, 0)
+            for model in set(old_evidence.get(group, {})) | set(new_evidence.get(group, {}))
+        }
+        for group in set(old_evidence) | set(new_evidence)
+    }
+    for key in ("real_runs", "real_run_group_model_scores"):
+        if key in existing:
+            merged[key] = existing[key]
+    return merged
+
+
 def auto_meta_write_learning(
     learning: Dict[str, Any],
     output_dir: str,
     tools_dir: str,
 ) -> Tuple[str, str]:
-    """Write the learned AUTO scores locally and into the shared .tools folder."""
+    """Write learned scores locally and merge them into the shared learning file."""
     if not learning.get("groups"):
         return "", ""
     local_path = os.path.join(output_dir, META_LEARNING_FILENAME)
     global_path = os.path.join(tools_dir, META_LEARNING_FILENAME)
-    auto_meta_write_json(local_path, learning)
-    auto_meta_write_json(global_path, learning)
+    existing = auto_meta_load_json(global_path)
+    merged = _auto_meta_merge_learning(existing, learning)
+    auto_meta_write_json(local_path, merged)
+    auto_meta_write_json(global_path, merged)
     return local_path, global_path
 
 

@@ -83,6 +83,8 @@ The problem groups have a synthetic variant that works offline. The catalog also
 
 The generated training phase measures all auto-selectable models on every selected case and seed. Its measured scores are written to `.tools/auto_optimizer_learning.json`, together with the best model per AUTO group and the source meta run. AUTO loads this file next to `.tools/auto_optimizer_defaults.json`, so later single runs use measured evidence instead of only hand-written defaults.
 
+Training uses exact SOBOL forks by default: one shared SOBOL run is created per case and seed, and every optimizer continues from those same initial points. `--profile quick` uses one seed per case, `--profile full` uses five; both remain overridable with `--seeds`. `--score-mode final` compares the best final result, `--score-mode best_so_far` compares convergence speed, and `--score-mode both` combines them. Incompatible model/case combinations are skipped and logged instead of aborting the run.
+
 ## Compare OmniOpt settings across cases and seeds
 
 `omniopt_auto_meta` is the first available multi-run entry point. It runs a matrix of cases, settings and seeds, then writes paired statistics.
@@ -115,8 +117,10 @@ The result files are written into the output folder and into the shared index:
 
 - `.tools/meta_runs.jsonl` is the shared index of all multi-runs.
 - `.tools/meta_run_stats.json` has the statistics used by the GUI.
-- `.tools/auto_optimizer_learning.json` has the measured model scores that AUTO uses.
+- `.tools/auto_optimizer_learning.json` has the measured curves, problem features, difficulty classes, stage scores and model rankings that AUTO uses.
 - Every run folder has its own manifest and normal OmniOpt results.
+
+Open **AUTO learning** in the GUI to see the class cards, difficulty table, stage winners, Temml formulas, best-so-far sparklines and example images, texts or model summaries. Real AUTO runs append their measurements to the same learning file automatically; runs with fixed non-AUTO models are not changed.
 
 The important statistics are `mean`, `median`, `std`, `ci95`, `best`, `success_rate` and the paired improvement against `baseline_setting`. A single best value is not evidence. Use several seeds and compare the confidence interval.
 

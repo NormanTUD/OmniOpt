@@ -3,8 +3,8 @@
 	require __DIR__ . "/auto_optimizer_security.php";
 
 	$tools_dir = __DIR__ . "/../.tools";
-	$learning_file = ao_safe_tools_file("auto_optimizer_learning.json", $tools_dir);
-	$learning = ao_read_json_file($learning_file);
+	$learning_file = ao_safe_tools_file("auto_optimizer_learning.json", $tools_dir, 67108864);
+	$learning = ao_read_json_file($learning_file, 67108864);
 
 	function ao_l_escape($value): string {
 		return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");

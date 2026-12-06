@@ -6,10 +6,10 @@
 	$meta_file = ao_safe_tools_file("meta_runs.jsonl", $tools_dir);
 	$stats_file = ao_safe_tools_file("meta_run_stats.json", $tools_dir);
 	$defaults_file = ao_safe_tools_file("auto_optimizer_defaults.json", $tools_dir);
-	$learning_file = ao_safe_tools_file("auto_optimizer_learning.json", $tools_dir);
+	$learning_file = ao_safe_tools_file("auto_optimizer_learning.json", $tools_dir, 67108864);
 	$decision_file = ao_safe_tools_file("decision.csv", $tools_dir);
 	$stats = ao_read_json_file($stats_file);
-	$learning = ao_read_json_file($learning_file);
+	$learning = ao_read_json_file($learning_file, 67108864);
 ?>
 <div class="content_box">
 	<h1>AUTO optimizer runs</h1>

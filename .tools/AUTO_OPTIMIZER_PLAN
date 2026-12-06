@@ -368,6 +368,10 @@ Documentation checker regression (2026-12-06)
     planned dedicated multi-run view.
 [x] Re-ran python3 .tests/doc_has_outdated_params, find_typos_in_md and
     find_missing_toc_in_md_files after the split; all pass.
+[x] pylint on .auto_optimizer.py now passes 10.00/10. Removed the unnecessary
+    lambda by using a lazy module function, and used current_model in the
+    recommendation records instead of leaving it unused. Re-ran the AUTO metric
+    test, flake8 and bandit on the file.
 
 Current step
 ------------

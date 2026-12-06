@@ -121,11 +121,16 @@ class AODecision:
     status: str = "ok"
 
 
+def _ao_state_tools_dir() -> str:
+    """Resolve the tools directory lazily so module imports stay side effect free."""
+    return auto_get_tools_dir()
+
+
 @dataclass
 class AOState:
     """Small state holder used by the runtime integration and by tests."""
 
-    tools_dir: str = field(default_factory=lambda: auto_get_tools_dir())
+    tools_dir: str = field(default_factory=_ao_state_tools_dir)
     defaults_path: Optional[str] = None
     batch_index: int = 0
     last_decision: Optional[AODecision] = None
@@ -1552,6 +1557,7 @@ def auto_recommend_algorithms(
                 "model": model,
                 "score": round(float(final), 6),
                 "base_score": round(float(base), 6),
+                "is_current": model == current_model,
                 "reasons": reasons,
             }
         )

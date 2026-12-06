@@ -2319,21 +2319,307 @@
       "best_by_case": {
         "loss": {
           "case_id": "neural_network",
-          "improvement": 0.07751890662100003,
-          "mean": 0.4290674423,
-          "relative_improvement_pct": 15.302209936393046,
+          "improvement": 0.04452883606800002,
+          "mean": 0.33955933716666664,
+          "relative_improvement_pct": 11.593389010911876,
           "setting_id": "SAASBO"
         }
       },
       "counts": {
         "cases": 8,
-        "individual_runs": 88,
+        "individual_runs": 114,
         "seeds": 3,
         "settings": 14,
-        "successful_runs": 80
+        "successful_runs": 103
       },
-      "generated_at": "2026-12-06T19:36:57Z",
+      "generated_at": "2026-12-06T21:28:37Z",
       "groups": [
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.24966170669999999,
+              "best": 0.2475277826,
+              "ci95": 0.004182491236000007,
+              "count": 2,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 0.2517956308,
+              "mean": 0.24966170669999999,
+              "median": 0.24966170669999999,
+              "min": 0.2475277826,
+              "mode": "min",
+              "paired_count": 2,
+              "relative_improvement_pct": 0.0,
+              "std": 0.003017824403294806,
+              "stderr": 0.0021339241000000037
+            }
+          },
+          "setting_id": "BOTORCH_MODULAR",
+          "success_count": 2,
+          "success_rate": 1.0,
+          "total": 2
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.24966170669999999,
+              "best": 0.2475277826,
+              "ci95": 0.004182491236000007,
+              "count": 2,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 0.2517956308,
+              "mean": 0.24966170669999999,
+              "median": 0.24966170669999999,
+              "min": 0.2475277826,
+              "mode": "min",
+              "paired_count": 2,
+              "relative_improvement_pct": 0.0,
+              "std": 0.003017824403294806,
+              "stderr": 0.0021339241000000037
+            }
+          },
+          "setting_id": "BO_MIXED",
+          "success_count": 2,
+          "success_rate": 1.0,
+          "total": 2
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.24966170669999999,
+              "best": 0.249824759844,
+              "ci95": 0.31794709272494004,
+              "count": 2,
+              "improvement": -0.16238095759550003,
+              "improvement_ci95": 0.31376460148894003,
+              "max": 0.574260568747,
+              "mean": 0.4120426642955,
+              "median": 0.4120426642955,
+              "min": 0.249824759844,
+              "mode": "min",
+              "paired_count": 2,
+              "relative_improvement_pct": -65.040393956219,
+              "std": 0.22941076053505421,
+              "stderr": 0.16221790445150003
+            }
+          },
+          "setting_id": "OPTUNA_BruteForce",
+          "success_count": 2,
+          "success_rate": 1.0,
+          "total": 2
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.24966170669999999,
+              "best": 0.249824759844,
+              "ci95": 0.31794709272494004,
+              "count": 2,
+              "improvement": -0.16238095759550003,
+              "improvement_ci95": 0.31376460148894003,
+              "max": 0.574260568747,
+              "mean": 0.4120426642955,
+              "median": 0.4120426642955,
+              "min": 0.249824759844,
+              "mode": "min",
+              "paired_count": 2,
+              "relative_improvement_pct": -65.040393956219,
+              "std": 0.22941076053505421,
+              "stderr": 0.16221790445150003
+            }
+          },
+          "setting_id": "OPTUNA_CMAES",
+          "success_count": 2,
+          "success_rate": 1.0,
+          "total": 2
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": 0.249824759844,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -0.0022969772439999925,
+              "improvement_ci95": 0.0,
+              "max": 0.249824759844,
+              "mean": 0.249824759844,
+              "median": 0.249824759844,
+              "min": 0.249824759844,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -0.9279674466731933,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_GP",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": 0.249824759844,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -0.0022969772439999925,
+              "improvement_ci95": 0.0,
+              "max": 0.249824759844,
+              "mean": 0.249824759844,
+              "median": 0.249824759844,
+              "min": 0.249824759844,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -0.9279674466731933,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_GRID",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": 0.249824759844,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -0.0022969772439999925,
+              "improvement_ci95": 0.0,
+              "max": 0.249824759844,
+              "mean": 0.249824759844,
+              "median": 0.249824759844,
+              "min": 0.249824759844,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -0.9279674466731933,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_QMC",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": 0.249824759844,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -0.0022969772439999925,
+              "improvement_ci95": 0.0,
+              "max": 0.249824759844,
+              "mean": 0.249824759844,
+              "median": 0.249824759844,
+              "min": 0.249824759844,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -0.9279674466731933,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_RANDOM",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": 0.249824759844,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -0.0022969772439999925,
+              "improvement_ci95": 0.0,
+              "max": 0.249824759844,
+              "mean": 0.249824759844,
+              "median": 0.249824759844,
+              "min": 0.249824759844,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -0.9279674466731933,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_TPE",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "SAASBO",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 1
+        },
+        {
+          "case_id": "image_classification",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.2475277826,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "TPE",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 1
+        },
         {
           "case_id": "math",
           "results": {
@@ -2624,267 +2910,267 @@
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
+              "baseline_mean": 0.3840881732346667,
               "best": 0.100853609742,
-              "ci95": 0.7952361687908399,
-              "count": 2,
+              "ci95": 0.5181182114483154,
+              "count": 3,
               "improvement": 0.0,
               "improvement_ci95": 0.0,
               "max": 0.9123190881000001,
-              "mean": 0.5065863489210001,
-              "median": 0.5065863489210001,
+              "mean": 0.3840881732346667,
+              "median": 0.139091821862,
               "min": 0.100853609742,
               "mode": "min",
-              "paired_count": 2,
+              "paired_count": 3,
               "relative_improvement_pct": 0.0,
-              "std": 0.5737927424457274,
-              "stderr": 0.405732739179
+              "std": 0.45786074824244744,
+              "stderr": 0.2643460262491405
             }
           },
           "setting_id": "BOTORCH_MODULAR",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
+              "baseline_mean": 0.3840881732346667,
               "best": 0.100853609742,
-              "ci95": 0.7952361687908399,
-              "count": 2,
+              "ci95": 0.5181182114483154,
+              "count": 3,
               "improvement": 0.0,
               "improvement_ci95": 0.0,
               "max": 0.9123190881000001,
-              "mean": 0.5065863489210001,
-              "median": 0.5065863489210001,
+              "mean": 0.3840881732346667,
+              "median": 0.139091821862,
               "min": 0.100853609742,
               "mode": "min",
-              "paired_count": 2,
+              "paired_count": 3,
               "relative_improvement_pct": 0.0,
-              "std": 0.5737927424457274,
-              "stderr": 0.405732739179
+              "std": 0.45786074824244744,
+              "stderr": 0.2643460262491405
             }
           },
           "setting_id": "BO_MIXED",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
-              "best": 0.285543935801,
-              "ci95": 0.6778271872607199,
-              "count": 2,
-              "improvement": -0.124787784462,
-              "improvement_ci95": 1.47306335605156,
+              "baseline_mean": 0.3840881732346667,
+              "best": 0.233561550225,
+              "ci95": 0.4697872951543302,
+              "count": 3,
+              "improvement": -0.11468176576233334,
+              "improvement_ci95": 0.8507041587936488,
               "max": 0.977204330965,
-              "mean": 0.6313741333830001,
-              "median": 0.6313741333830001,
-              "min": 0.285543935801,
+              "mean": 0.498769938997,
+              "median": 0.285543935801,
+              "min": 0.233561550225,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -24.6330728666082,
-              "std": 0.48907775569863154,
-              "stderr": 0.34583019758199995
+              "paired_count": 3,
+              "relative_improvement_pct": -29.858187196059827,
+              "std": 0.4151507469171715,
+              "stderr": 0.23968739548690318
             }
           },
           "setting_id": "OPTUNA_BruteForce",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
-              "best": 0.285543935801,
-              "ci95": 0.6778271872607199,
-              "count": 2,
-              "improvement": -0.124787784462,
-              "improvement_ci95": 1.47306335605156,
+              "baseline_mean": 0.3840881732346667,
+              "best": 0.233561550225,
+              "ci95": 0.4697872951543302,
+              "count": 3,
+              "improvement": -0.11468176576233334,
+              "improvement_ci95": 0.8507041587936488,
               "max": 0.977204330965,
-              "mean": 0.6313741333830001,
-              "median": 0.6313741333830001,
-              "min": 0.285543935801,
+              "mean": 0.498769938997,
+              "median": 0.285543935801,
+              "min": 0.233561550225,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -24.6330728666082,
-              "std": 0.48907775569863154,
-              "stderr": 0.34583019758199995
+              "paired_count": 3,
+              "relative_improvement_pct": -29.858187196059827,
+              "std": 0.4151507469171715,
+              "stderr": 0.23968739548690318
             }
           },
           "setting_id": "OPTUNA_CMAES",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
-              "best": 0.285543935801,
-              "ci95": 0.6778271872607199,
-              "count": 2,
-              "improvement": -0.124787784462,
-              "improvement_ci95": 1.47306335605156,
+              "baseline_mean": 0.3840881732346667,
+              "best": 0.233561550225,
+              "ci95": 0.4697872951543302,
+              "count": 3,
+              "improvement": -0.11468176576233334,
+              "improvement_ci95": 0.8507041587936488,
               "max": 0.977204330965,
-              "mean": 0.6313741333830001,
-              "median": 0.6313741333830001,
-              "min": 0.285543935801,
+              "mean": 0.498769938997,
+              "median": 0.285543935801,
+              "min": 0.233561550225,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -24.6330728666082,
-              "std": 0.48907775569863154,
-              "stderr": 0.34583019758199995
+              "paired_count": 3,
+              "relative_improvement_pct": -29.858187196059827,
+              "std": 0.4151507469171715,
+              "stderr": 0.23968739548690318
             }
           },
           "setting_id": "OPTUNA_GP",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
-              "best": 0.285543935801,
-              "ci95": 0.6778271872607199,
-              "count": 2,
-              "improvement": -0.124787784462,
-              "improvement_ci95": 1.47306335605156,
+              "baseline_mean": 0.3840881732346667,
+              "best": 0.233561550225,
+              "ci95": 0.4697872951543302,
+              "count": 3,
+              "improvement": -0.11468176576233334,
+              "improvement_ci95": 0.8507041587936488,
               "max": 0.977204330965,
-              "mean": 0.6313741333830001,
-              "median": 0.6313741333830001,
-              "min": 0.285543935801,
+              "mean": 0.498769938997,
+              "median": 0.285543935801,
+              "min": 0.233561550225,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -24.6330728666082,
-              "std": 0.48907775569863154,
-              "stderr": 0.34583019758199995
+              "paired_count": 3,
+              "relative_improvement_pct": -29.858187196059827,
+              "std": 0.4151507469171715,
+              "stderr": 0.23968739548690318
             }
           },
           "setting_id": "OPTUNA_GRID",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
-              "best": 0.285543935801,
-              "ci95": 0.6778271872607199,
-              "count": 2,
-              "improvement": -0.124787784462,
-              "improvement_ci95": 1.47306335605156,
+              "baseline_mean": 0.3840881732346667,
+              "best": 0.233561550225,
+              "ci95": 0.4697872951543302,
+              "count": 3,
+              "improvement": -0.11468176576233334,
+              "improvement_ci95": 0.8507041587936488,
               "max": 0.977204330965,
-              "mean": 0.6313741333830001,
-              "median": 0.6313741333830001,
-              "min": 0.285543935801,
+              "mean": 0.498769938997,
+              "median": 0.285543935801,
+              "min": 0.233561550225,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -24.6330728666082,
-              "std": 0.48907775569863154,
-              "stderr": 0.34583019758199995
+              "paired_count": 3,
+              "relative_improvement_pct": -29.858187196059827,
+              "std": 0.4151507469171715,
+              "stderr": 0.23968739548690318
             }
           },
           "setting_id": "OPTUNA_QMC",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
-              "best": 0.285543935801,
-              "ci95": 0.6778271872607199,
-              "count": 2,
-              "improvement": -0.124787784462,
-              "improvement_ci95": 1.47306335605156,
+              "baseline_mean": 0.3840881732346667,
+              "best": 0.233561550225,
+              "ci95": 0.4697872951543302,
+              "count": 3,
+              "improvement": -0.11468176576233334,
+              "improvement_ci95": 0.8507041587936488,
               "max": 0.977204330965,
-              "mean": 0.6313741333830001,
-              "median": 0.6313741333830001,
-              "min": 0.285543935801,
+              "mean": 0.498769938997,
+              "median": 0.285543935801,
+              "min": 0.233561550225,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -24.6330728666082,
-              "std": 0.48907775569863154,
-              "stderr": 0.34583019758199995
+              "paired_count": 3,
+              "relative_improvement_pct": -29.858187196059827,
+              "std": 0.4151507469171715,
+              "stderr": 0.23968739548690318
             }
           },
           "setting_id": "OPTUNA_RANDOM",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
-              "best": 0.285543935801,
-              "ci95": 0.6778271872607199,
-              "count": 2,
-              "improvement": -0.124787784462,
-              "improvement_ci95": 1.47306335605156,
+              "baseline_mean": 0.3840881732346667,
+              "best": 0.233561550225,
+              "ci95": 0.4697872951543302,
+              "count": 3,
+              "improvement": -0.11468176576233334,
+              "improvement_ci95": 0.8507041587936488,
               "max": 0.977204330965,
-              "mean": 0.6313741333830001,
-              "median": 0.6313741333830001,
-              "min": 0.285543935801,
+              "mean": 0.498769938997,
+              "median": 0.285543935801,
+              "min": 0.233561550225,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -24.6330728666082,
-              "std": 0.48907775569863154,
-              "stderr": 0.34583019758199995
+              "paired_count": 3,
+              "relative_improvement_pct": -29.858187196059827,
+              "std": 0.4151507469171715,
+              "stderr": 0.23968739548690318
             }
           },
           "setting_id": "OPTUNA_TPE",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
+              "baseline_mean": 0.3840881732346667,
               "best": 0.1585393473,
-              "ci95": 0.5302350662,
-              "count": 2,
-              "improvement": 0.07751890662100003,
-              "improvement_ci95": 0.26500110259084,
+              "ci95": 0.35283729762337285,
+              "count": 3,
+              "improvement": 0.04452883606800002,
+              "improvement_ci95": 0.16610091310991668,
               "max": 0.6995955373,
-              "mean": 0.4290674423,
-              "median": 0.4290674423,
+              "mean": 0.33955933716666664,
+              "median": 0.1605431269,
               "min": 0.1585393473,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": 15.302209936393046,
-              "std": 0.3825845009519571,
-              "stderr": 0.270528095
+              "paired_count": 3,
+              "relative_improvement_pct": 11.593389010911876,
+              "std": 0.31180210524948127,
+              "stderr": 0.18001902939968004
             }
           },
           "setting_id": "SAASBO",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "neural_network",
           "results": {
             "loss": {
-              "baseline_mean": 0.5065863489210001,
+              "baseline_mean": 0.3840881732346667,
               "best": null,
               "ci95": null,
               "count": 0,
@@ -2904,7 +3190,7 @@
           "setting_id": "TPE",
           "success_count": 0,
           "success_rate": 0.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "tabular",

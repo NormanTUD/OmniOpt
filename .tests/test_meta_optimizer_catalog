@@ -45,7 +45,7 @@ def _catalog_checks() -> None:
         _check(parameter.get("type") in ("int", "float", "choice", "string"), f"{name} has an unknown type")
         _check("default" in parameter, f"{name} has no default")
         _check(parameter.get("omit_if_default") is True, f"{name} must omit its default from commands")
-    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete", "yolo_detection", "smooth_quadratic_5d", "smooth_quadratic_10d", "smooth_quadratic_20d", "mnist_cnn", "fashion_mnist_cnn", "cifar10_cnn", "simulation_3d"):
+    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete", "yolo_detection", "smooth_quadratic_5d", "smooth_quadratic_10d", "smooth_quadratic_20d", "mnist_cnn", "fashion_mnist_cnn", "cifar10_cnn", "simulation_3d", "llm_finetuning", "llm_serving", "retrieval_embedding", "data_pipeline", "reinforcement_learning", "speech_recognition", "graph_learning"):
         _check(required in catalog["problem_groups"], f"the {required} problem class is missing")
     for real_dataset in ("mnist_cnn", "fashion_mnist_cnn", "cifar10_cnn"):
         _check(catalog["problem_groups"][real_dataset].get("real_datasets"), f"{real_dataset} has no real dataset name")

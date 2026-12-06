@@ -4114,19 +4114,19 @@ function meta_job_item_is_changed(item) {
 	if (current === undefined) {
 		return false;
 	}
-	var defaultValue = meta_job_default_value(item);
+	var default_value = meta_job_default_value(item);
 	if (item.type === "checkbox") {
-		return Boolean(Number(current)) !== Boolean(Number(defaultValue || 0));
+		return Boolean(Number(current)) !== Boolean(Number(default_value || 0));
 	}
 	if (item.type === "number") {
 		var currentNumber = parseFloat(current);
-		var defaultNumber = parseFloat(defaultValue);
-		if (!isFinite(currentNumber) || !isFinite(defaultNumber)) {
-			return String(current) !== String(defaultValue);
+		var default_number = parseFloat(default_value);
+		if (!isFinite(currentNumber) || !isFinite(default_number)) {
+			return String(current) !== String(default_value);
 		}
-		return Math.abs(currentNumber - defaultNumber) > 1e-12;
+		return Math.abs(currentNumber - default_number) > 1e-12;
 	}
-	return String(current) !== String(defaultValue === undefined ? "" : defaultValue);
+	return String(current) !== String(default_value === undefined ? "" : default_value);
 }
 
 function meta_job_parameter_items(changedOnly) {

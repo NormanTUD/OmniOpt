@@ -1967,6 +1967,624 @@
           "text": "CNN\nInput: 32x32x3\nConv layers: configurable\nFilters: configurable\nHead: global average pool, dropout, dense 10\nLoss: cross-entropy"
         }
       ]
+    },
+    "llm_finetuning": {
+      "title": "LLM fine-tuning with adapters",
+      "family": "llm_finetuning",
+      "auto_groups": [
+        "llm_hyperparameters",
+        "neural_network_training"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family llm_finetuning --size %(size) --lora_rank %(lora_rank) --lora_alpha %(lora_alpha) --lora_dropout %(lora_dropout) --learning_rate %(learning_rate) --warmup_steps %(warmup_steps) --micro_batch_size %(micro_batch_size) --gradient_accumulation %(gradient_accumulation) --sequence_length %(sequence_length)",
+      "parameters": [
+        [
+          "lora_rank",
+          "range",
+          "1",
+          "128",
+          "int"
+        ],
+        [
+          "lora_alpha",
+          "range",
+          "1",
+          "256",
+          "int"
+        ],
+        [
+          "lora_dropout",
+          "range",
+          "0.0",
+          "0.9",
+          "float"
+        ],
+        [
+          "learning_rate",
+          "range",
+          "1e-06",
+          "0.1",
+          "float"
+        ],
+        [
+          "warmup_steps",
+          "range",
+          "0",
+          "5000",
+          "int"
+        ],
+        [
+          "micro_batch_size",
+          "range",
+          "1",
+          "128",
+          "int"
+        ],
+        [
+          "gradient_accumulation",
+          "range",
+          "1",
+          "64",
+          "int"
+        ],
+        [
+          "sequence_length",
+          "range",
+          "64",
+          "8192",
+          "int"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_llm_finetuning",
+        "downloaded": false
+      },
+      "real_datasets": [],
+      "formula": "\\begin{aligned}\\min_{\\eta,r,\\alpha,d,w,b,g,s}\\;&\\mathcal{L}_{\\mathrm{LoRA}}(\\eta,r,\\alpha,d,w,b,g,s)\\\\\\text{data: }&\\text{synthetic instruction/response pairs; a small text corpus is optional}\\\\\\text{model: }&\\text{frozen base model with low-rank adapters}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "Synthetic instruction/response pairs by default; a small local text corpus can be used instead."
+        },
+        {
+          "title": "Model summary",
+          "kind": "model_summary",
+          "text": "LLM fine-tuning\nAdapters: low-rank LoRA\nBase model: frozen\nOptimizer: AdamW"
+        }
+      ]
+    },
+    "llm_serving": {
+      "title": "LLM serving throughput and latency",
+      "family": "llm_serving",
+      "auto_groups": [
+        "llm_serving",
+        "expensive_hpc",
+        "discrete_combinatorial"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family llm_serving --size %(size) --max_batch_tokens %(max_batch_tokens) --max_num_seqs %(max_num_seqs) --kv_cache_dtype %(kv_cache_dtype) --tensor_parallel %(tensor_parallel) --gpu_memory_utilization %(gpu_memory_utilization) --request_timeout %(request_timeout) --serving_latency_target %(serving_latency_target)",
+      "parameters": [
+        [
+          "max_batch_tokens",
+          "range",
+          "128",
+          "32768",
+          "int"
+        ],
+        [
+          "max_num_seqs",
+          "range",
+          "1",
+          "512",
+          "int"
+        ],
+        [
+          "kv_cache_dtype",
+          "choice",
+          "fp8,fp16,bf16,fp32"
+        ],
+        [
+          "tensor_parallel",
+          "range",
+          "1",
+          "8",
+          "int"
+        ],
+        [
+          "gpu_memory_utilization",
+          "range",
+          "0.5",
+          "0.99",
+          "float"
+        ],
+        [
+          "request_timeout",
+          "range",
+          "1",
+          "600",
+          "int"
+        ],
+        [
+          "serving_latency_target",
+          "range",
+          "0.01",
+          "5.0",
+          "float"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_llm_serving",
+        "downloaded": false
+      },
+      "real_datasets": [],
+      "formula": "\\begin{aligned}\\min_{B,Q,c,p,u,t}\\;&L_{\\mathrm{serve}}(B,Q,c,p,u,t)\\\\\\text{input: }&\\text{synthetic request stream with a latency target}\\\\\\text{model: }&\\text{autoregressive LLM server with KV cache and tensor parallelism}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Workload",
+          "kind": "dataset",
+          "text": "Synthetic request stream with configurable concurrency, prompt lengths and a latency target."
+        },
+        {
+          "title": "Serving stack",
+          "kind": "model_summary",
+          "text": "LLM serving\nKV cache: fp8/fp16/bf16/fp32\nParallelism: tensor-parallel workers\nMetrics: latency and throughput"
+        }
+      ]
+    },
+    "retrieval_embedding": {
+      "title": "Retrieval and embedding fine-tuning",
+      "family": "retrieval_embedding",
+      "auto_groups": [
+        "retrieval_embedding",
+        "llm_hyperparameters",
+        "neural_network_training"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family retrieval_embedding --size %(size) --embedding_dim %(embedding_dim) --chunk_size %(chunk_size) --chunk_overlap %(chunk_overlap) --top_k %(top_k) --rerank_depth %(rerank_depth) --ann_ef %(ann_ef) --learning_rate %(learning_rate) --epochs %(epochs)",
+      "parameters": [
+        [
+          "embedding_dim",
+          "range",
+          "16",
+          "1024",
+          "int"
+        ],
+        [
+          "chunk_size",
+          "range",
+          "32",
+          "2048",
+          "int"
+        ],
+        [
+          "chunk_overlap",
+          "range",
+          "0",
+          "512",
+          "int"
+        ],
+        [
+          "top_k",
+          "range",
+          "1",
+          "100",
+          "int"
+        ],
+        [
+          "rerank_depth",
+          "range",
+          "1",
+          "500",
+          "int"
+        ],
+        [
+          "ann_ef",
+          "range",
+          "1",
+          "512",
+          "int"
+        ],
+        [
+          "learning_rate",
+          "range",
+          "1e-06",
+          "0.1",
+          "float"
+        ],
+        [
+          "epochs",
+          "range",
+          "1",
+          "100",
+          "int"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_retrieval_embedding",
+        "downloaded": false
+      },
+      "real_datasets": [],
+      "formula": "\\begin{aligned}\\max_{d,k,c,o,\\eta,E}\\;&\\mathrm{Recall@}k(d,k,c,o,\\eta,E)\\\\\\text{data: }&\\text{synthetic passages and queries with graded relevance}\\\\\\text{model: }&\\text{embedding encoder with ANN index and optional reranker}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "Synthetic passages, queries and graded relevance labels generated locally."
+        },
+        {
+          "title": "Retrieval stack",
+          "kind": "model_summary",
+          "text": "Retrieval\nEmbedding dimension: configurable\nANN index: configurable ef\nReranker: configurable depth"
+        }
+      ]
+    },
+    "data_pipeline": {
+      "title": "Input pipeline and data loading",
+      "family": "data_pipeline",
+      "auto_groups": [
+        "data_pipeline",
+        "discrete_combinatorial",
+        "cheap_local"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family data_pipeline --size %(size) --workers %(workers) --prefetch %(prefetch) --batch_size %(batch_size) --shuffle_buffer %(shuffle_buffer) --cache_size_mb %(cache_size_mb) --compression %(compression) --partition %(partition)",
+      "parameters": [
+        [
+          "workers",
+          "range",
+          "1",
+          "64",
+          "int"
+        ],
+        [
+          "prefetch",
+          "range",
+          "1",
+          "32",
+          "int"
+        ],
+        [
+          "batch_size",
+          "range",
+          "1",
+          "1024",
+          "int"
+        ],
+        [
+          "shuffle_buffer",
+          "range",
+          "0",
+          "100000",
+          "int"
+        ],
+        [
+          "cache_size_mb",
+          "range",
+          "0",
+          "8192",
+          "int"
+        ],
+        [
+          "compression",
+          "choice",
+          "none,gzip,zstd,lz4"
+        ],
+        [
+          "partition",
+          "choice",
+          "hash,round_robin,range"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_data_pipeline",
+        "downloaded": false
+      },
+      "real_datasets": [],
+      "formula": "\\begin{aligned}\\min_{W,P,B,S,C,\\kappa}\\;&\\mathrm{seconds/epoch}(W,P,B,S,C,\\kappa)\\\\\\text{data: }&\\text{synthetic sharded records with optional compression}\\\\\\text{model: }&\\text{parallel input pipeline with prefetch and shuffle buffer}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "Synthetic sharded records; no external download is required."
+        },
+        {
+          "title": "Pipeline",
+          "kind": "model_summary",
+          "text": "Input pipeline\nWorkers: parallel readers\nPrefetch: batches in flight\nCache: optional local cache"
+        }
+      ]
+    },
+    "reinforcement_learning": {
+      "title": "Reinforcement-learning policy training",
+      "family": "reinforcement_learning",
+      "auto_groups": [
+        "reinforcement_learning",
+        "neural_network_training"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family reinforcement_learning --size %(size) --learning_rate %(learning_rate) --gamma %(gamma) --gae_lambda %(gae_lambda) --clip_range %(clip_range) --entropy_coef %(entropy_coef) --rollout_steps %(rollout_steps) --epochs %(epochs) --batch_size %(batch_size)",
+      "parameters": [
+        [
+          "learning_rate",
+          "range",
+          "1e-06",
+          "0.1",
+          "float"
+        ],
+        [
+          "gamma",
+          "range",
+          "0.8",
+          "0.9999",
+          "float"
+        ],
+        [
+          "gae_lambda",
+          "range",
+          "0.0",
+          "1.0",
+          "float"
+        ],
+        [
+          "clip_range",
+          "range",
+          "0.01",
+          "1.0",
+          "float"
+        ],
+        [
+          "entropy_coef",
+          "range",
+          "0.0",
+          "1.0",
+          "float"
+        ],
+        [
+          "rollout_steps",
+          "range",
+          "64",
+          "8192",
+          "int"
+        ],
+        [
+          "epochs",
+          "range",
+          "1",
+          "50",
+          "int"
+        ],
+        [
+          "batch_size",
+          "range",
+          "8",
+          "1024",
+          "int"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_reinforcement_learning",
+        "downloaded": false
+      },
+      "real_datasets": [],
+      "formula": "\\begin{aligned}\\max_{\\eta,\\gamma,\\lambda,\\epsilon,H,R}\\;&\\mathbb{E}[R]\\\\\\text{input: }&\\text{synthetic episodic environment}\\\\\\text{model: }&\\text{policy network trained with clipped policy gradients}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Environment",
+          "kind": "dataset",
+          "text": "Synthetic episodic environment with a shaped reward; no simulator download is required."
+        },
+        {
+          "title": "Policy",
+          "kind": "model_summary",
+          "text": "Reinforcement learning\nPolicy: neural network\nObjective: discounted reward\nClipping: configurable"
+        }
+      ]
+    },
+    "speech_recognition": {
+      "title": "Speech recognition acoustic model",
+      "family": "speech_recognition",
+      "auto_groups": [
+        "speech_audio",
+        "neural_network_training"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family speech_recognition --size %(size) --learning_rate %(learning_rate) --epochs %(epochs) --batch_size %(batch_size) --mel_bins %(mel_bins) --hidden %(hidden) --dropout %(dropout) --sample_rate %(sample_rate)",
+      "parameters": [
+        [
+          "learning_rate",
+          "range",
+          "1e-06",
+          "0.1",
+          "float"
+        ],
+        [
+          "epochs",
+          "range",
+          "1",
+          "100",
+          "int"
+        ],
+        [
+          "batch_size",
+          "range",
+          "1",
+          "128",
+          "int"
+        ],
+        [
+          "mel_bins",
+          "range",
+          "20",
+          "256",
+          "int"
+        ],
+        [
+          "hidden",
+          "range",
+          "32",
+          "1024",
+          "int"
+        ],
+        [
+          "dropout",
+          "range",
+          "0.0",
+          "0.8",
+          "float"
+        ],
+        [
+          "sample_rate",
+          "range",
+          "8000",
+          "48000",
+          "int"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_speech_recognition",
+        "downloaded": false
+      },
+      "real_datasets": [],
+      "formula": "\\begin{aligned}\\min_{\\eta,E,B,M,H,d}\\;&\\mathrm{WER}(\\eta,E,B,M,H,d)\\\\\\text{data: }&\\text{synthetic spectrograms and phoneme labels}\\\\\\text{model: }&\\text{acoustic encoder with CTC output}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "Synthetic spectrogram frames with phoneme labels; a real audio corpus can replace it."
+        },
+        {
+          "title": "Acoustic model",
+          "kind": "model_summary",
+          "text": "Speech recognition\nFrontend: mel filterbank\nEncoder: configurable hidden width\nLoss: CTC"
+        }
+      ]
+    },
+    "graph_learning": {
+      "title": "Graph neural network training",
+      "family": "graph_learning",
+      "auto_groups": [
+        "graph_learning",
+        "neural_network_training"
+      ],
+      "supports": [
+        "cpu",
+        "gpu",
+        "slurm"
+      ],
+      "run_program": "python3 .tools/meta_problem.py --family graph_learning --size %(size) --hidden %(hidden) --layers %(layers) --dropout %(dropout) --learning_rate %(learning_rate) --epochs %(epochs) --neighbors %(neighbors) --aggregation %(aggregation)",
+      "parameters": [
+        [
+          "hidden",
+          "range",
+          "8",
+          "512",
+          "int"
+        ],
+        [
+          "layers",
+          "range",
+          "1",
+          "16",
+          "int"
+        ],
+        [
+          "dropout",
+          "range",
+          "0.0",
+          "0.8",
+          "float"
+        ],
+        [
+          "learning_rate",
+          "range",
+          "1e-06",
+          "0.1",
+          "float"
+        ],
+        [
+          "epochs",
+          "range",
+          "1",
+          "200",
+          "int"
+        ],
+        [
+          "neighbors",
+          "range",
+          "1",
+          "100",
+          "int"
+        ],
+        [
+          "aggregation",
+          "choice",
+          "mean,sum,max,attention"
+        ]
+      ],
+      "result_names": [
+        "loss=min"
+      ],
+      "synthetic": {
+        "name": "generated_graph_learning",
+        "downloaded": false
+      },
+      "real_datasets": [],
+      "formula": "\\begin{aligned}\\min_{\\eta,E,H,L,d,N}\\;&\\mathcal{L}_{\\mathrm{graph}}(\\eta,E,H,L,d,N)\\\\\\text{data: }&\\text{synthetic attributed graph with node labels}\\\\\\text{model: }&\\text{message-passing graph neural network}\\end{aligned}",
+      "examples": [
+        {
+          "title": "Dataset",
+          "kind": "dataset",
+          "text": "Synthetic attributed graph with node labels; no external graph download is required."
+        },
+        {
+          "title": "Graph model",
+          "kind": "model_summary",
+          "text": "Graph learning\nLayers: message passing\nNeighbors: sampled fanout\nAggregation: mean/sum/max/attention"
+        }
+      ]
     }
   }
 }

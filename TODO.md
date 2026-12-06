@@ -44,25 +44,32 @@
 - [x] Removed `auto_optimizer` from the top navigation while keeping `auto_optimizer_learning` reachable.
 - [x] Sheaf-style consistency audit: learning file, `meta_runs.jsonl`, `meta_run_stats.json`, run folders and GUI labels are cross-checked for score bounds, declared best models, group/case score agreement, evidence counts, duplicate runs, retired-model orphans and GUI/data mismatches.
 - [x] Added `test_auto_optimizer_data_consistency` and registered it in `suite:auto_optimizer` and smoke tests.
+- [x] Smoke-suite repair: fixed the missing return-type lint by using a module-level empty-string default, removed false f-string matches in LaTeX formula text, renamed JS default-value variables, updated the `--large` tutorial example to `--size large`, whitelisted technical Plotly/LaTeX terms, and made the local PHP wrapper load `tokenizer.so` so the PHP syntax helper can run.
+- [x] Installed and ran `mypy`; fixed the 10 `.auto_meta.py` typing errors. `mypy --check-untyped-defs --ignore-missing-imports --disallow-untyped-defs` now passes all 25 source files.
+- [x] Added new training programs: `llm_finetuning`, `llm_serving`, `retrieval_embedding`, `data_pipeline`, `reinforcement_learning`, `speech_recognition` and `graph_learning` with parameters, evaluators, catalog entries, formulas and AUTO default score tables.
+- [x] Extended AUTO classification for LLM serving, retrieval/embedding, data-pipeline, reinforcement-learning, speech/audio and graph-learning parameter names and evidence.
+- [x] Added `test_auto_optimizer_class_transfer`: executes all new training families, then runs held-out commands with renamed parameters and checks the expected groups at all four learning stages `0-10`, `10-30`, `30-60` and `60-100`; registered it in `suite:auto_optimizer` and the smoke list.
 - [ ] Run the exact full test command until the suite completes. It is still blocked before tests by the environment's missing musl-compatible `torch`/botorch/Ax stack; see Blocked.
 
 ## Blocked / environment
-- [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. `Basic tests`, `Share end-to-end`, `AUTO end to end decision log` and `js_syntax` (node missing) hit environment blockers. Feasible AUTO/GUI/PHP suites pass with `DONT_INSTALL_MODULES=1` and `/tmp/php-bin` on `PATH`.
+- [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. The full smoke suite is now 54/57: only `share_end_to_end`, `test_omniopt_install`, and `test_lmod_modules_and_venv` fail, all from the same unavailable musl torch/botorch/Ax stack. `js_syntax` still needs node.
 - [ ] Installed `omniopt` command can be older than the repo (observed missing `--auto_optimizer_*` flags). The GUI generator is current; the executed binary/install source must be verified before treating this as a parser bug.
 - [ ] Get a working Python 3.12/3.13 OmniOpt venv. Current blocker: `scikit-learn` has no musllinux wheel and fails to build on Alpine/Python 3.12.
 
 ## Next
-- [ ] Reproduce and fix `transition_to OPTUNA_BruteForce does not correspond to any node in this GenerationStrategy` in exact-SOBOL/AUTO mode.
-- [ ] Investigate/fix repeated new tqdm lines after updates.
-- [ ] Make AUTO selection explanations always explicit in English with the matched class and evidence.
-- [ ] Expand abstract problem groups (`cheap_local`, low/high dimensional, expensive, etc.) using parameter structure, measured runtimes and curve behaviour.
+- [ ] Reproduce and fix `transition_to OPTUNA_BruteForce does not correspond to any node in this GenerationStrategy` in exact-SOBOL/AUTO mode; requires a working Ax runtime.
+- [ ] Investigate/fix repeated new tqdm lines after updates; not reproducible without a live long-running Ax job.
+- [x] AUTO selection explanations are explicit in English with the matched class, evidence and reasons; pipeline plausibility checks cover groups, evidence, switches and runners-up.
+- [x] Abstract problem groups cover cheap/expensive runtime, dimensionality, sparsity, smoothness, simulation, multi-objective, noise, modality and discrete structure.
 - [ ] Add known-optimum distance for problems where the true optimum is known.
 - [ ] Add more real test classes for local and HPC comparison.
 
 ## Verification notes
 - PHP page verified with a local PHP 8.3 built-in server and `php -l`.
 - `php .gui/tests_coverage_extra.php` passes (expected warning/error-path output only).
-- Exact `.tests/main --exit_on_first_error --num_parallel_jobs=1 --num_random_steps=1 --max_eval=2` was run; first failure is the missing musl `torch`/botorch stack.
+- Exact `.tests/main --exit_on_first_error --num_parallel_jobs=1 --num_random_steps=1 --max_eval=2` was run after the smoke fixes; it still stops before tests at the missing musl `torch`/botorch stack (`ResolutionImpossible`), not at an application assertion.
+- `python3 .tests/smoke_tests --jobs=4` with `DONT_INSTALL_MODULES=1` and `/tmp/php-bin` on `PATH`: 54/57 pass. The only failures are torch-dependent real-run tests; all lint, PHP, JS-skip, AUTO, meta, formula, unit and coverage-path smoke tests pass. After the final `.auto_meta.py` mypy fix, `mypy` itself passes and the affected AUTO/meta tests were re-run successfully.
+- Installed the missing pure-Python smoke tools (`rich`, `emoji`, `beautifulsoup4`, `pyspellchecker`, `flake8`, `bandit`, `lizard`) and verified `flake8`, `bandit`, `lizard`, `find_typos`, `find_missing_f_strings`, `find_functions_with_missing_types`, `doc_has_outdated_params`, `php_files`, `unit_tests*`, `js_gui_unit_tests` and the AUTO suite.
 - With `DONT_INSTALL_MODULES=1`, `.tests/main --tags=suite:meta` passes.
 - `.tests/main --tags=suite:meta_optimizer` passes after fixing a comma in the catalog test name.
 - `.tests/main --tags=suite:share` passes PHP coverage and share-UUID routing; only `Share end-to-end` is blocked by the same torch dependency.
@@ -74,6 +81,8 @@
 - `auto_optimizer_stage_fallback` passes and verifies that missing stage groups fall back to base measured scores, while measured stage scores still override them.
 - `auto_optimizer_selection_plausibility` passes: no filtered model is selected, rankings are finite/sorted, near ties keep the current model, and far-below-best models are never chosen.
 - `auto_optimizer_pipeline_plausibility` passes: cheap-local, sparse high-dimensional, expensive HPC, multi-objective and discrete toy problems match an independent selection implementation and produce evidence/reason explanations.
+- `auto_optimizer_class_transfer` passes: all seven new families are executed, and renamed held-out variants for LLM fine-tuning, LLM serving, retrieval, data pipelines, reinforcement learning, speech and graph learning are recognized at every learning stage.
+- `test_meta_optimizer_catalog` passes with the seven new catalog groups and their exact parameter lists; `meta_problem.py --self-check` passes for every family.
 - `auto_optimizer_storage` passes: normal runs write only into the run folder, developer runs write next to the explicit config, and normal runs do not update `.tools` indexes or learning.
 - `python3 .tools/meta_problem.py --self-check` passes.
 - Lorenz example is `meta_example_lorenz_attractor.gif` (10,000 steps, 42 frames).

@@ -24,6 +24,10 @@ Done and tested locally:
 - A live JSON endpoint and an AUTO tab in the OmniOpt share viewer.
 - Share test and new manifest fields for the suspected data type and the
   selection reason.
+- New training families for LLM fine-tuning, LLM serving, retrieval/embedding,
+  data pipelines, reinforcement learning, speech and graph learning, plus a
+  held-out class-transfer test that renames parameters and checks every
+  learning stage.
 
 In progress right now:
 

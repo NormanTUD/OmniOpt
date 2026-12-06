@@ -79,6 +79,12 @@ AO_DEFAULT_GROUPS = [
     "multi_objective",
     "many_objective",
     "llm_hyperparameters",
+    "llm_serving",
+    "retrieval_embedding",
+    "data_pipeline",
+    "reinforcement_learning",
+    "speech_audio",
+    "graph_learning",
     "neural_network_training",
     "simulation_3d",
     "high_dimensional_simulation",
@@ -1189,6 +1195,32 @@ def _ao_name_hints(parameter_names: Sequence[str]) -> Dict[str, float]:
         "learning", "lr", "warmup", "dropout", "weight_decay", "seq_", "sequence", "context",
         "vocab_", "vocabulary", "token", "temperature", "top_p", "lora", "rope", "attention",
         "embedding", "transformer", "head", "layer", "batch", "accum_", "accumulation",
+        "finetune", "adapter", "window", "passage",
+    )
+    serving_words = (
+        "serving", "serve", "latency", "throughput", "concurrency", "request", "timeout",
+        "kv_cache", "cache_dtype", "max_num_seqs", "max_model_len", "max_batch_tokens",
+        "batch_token", "tensor_parallel", "pipeline_parallel", "gpu_memory", "memory_fraction",
+    )
+    retrieval_words = (
+        "retrieval", "retrieve", "embedding", "vector", "chunk", "passage", "top_k",
+        "rerank", "candidate", "ann", "index_", "faiss", "recall", "ndcg",
+    )
+    pipeline_words = (
+        "pipeline", "worker", "prefetch", "shuffle", "cache", "compression", "compress",
+        "codec", "partition", "shard", "dataloader", "batch",
+    )
+    rl_words = (
+        "gamma", "gae", "advantage", "clip", "entropy", "rollout", "reward", "episode",
+        "discount", "policy", "ppo", "sac", "td3", "lambda_advantage",
+    )
+    speech_words = (
+        "audio", "speech", "acoustic", "mel", "filterbank", "spectrogram", "sample_rate",
+        "asr", "wer", "ctc", "wav", "vocoder",
+    )
+    graph_words = (
+        "graph", "node", "edge", "neighbor", "adjacency", "message_passing", "gnn",
+        "sage", "gat", "aggregation",
     )
     nn_words = (
         "hidden", "layer", "neuron", "activation", "dropout", "momentum",
@@ -1205,13 +1237,25 @@ def _ao_name_hints(parameter_names: Sequence[str]) -> Dict[str, float]:
     llm_score = _ao_safe_div(float(sum(1 for word in llm_words if word in text)), 6.0)
     nn_score = _ao_safe_div(float(sum(1 for word in nn_words if word in text)), 5.0)
     sim_score = _ao_safe_div(float(sum(1 for word in sim_words if word in text)), 5.0)
+    serving_score = _ao_safe_div(float(sum(1 for word in serving_words if word in text)), 4.0)
+    retrieval_score = _ao_safe_div(float(sum(1 for word in retrieval_words if word in text)), 4.0)
+    pipeline_score = _ao_safe_div(float(sum(1 for word in pipeline_words if word in text)), 4.0)
+    rl_score = _ao_safe_div(float(sum(1 for word in rl_words if word in text)), 4.0)
+    speech_score = _ao_safe_div(float(sum(1 for word in speech_words if word in text)), 3.0)
+    graph_score = _ao_safe_div(float(sum(1 for word in graph_words if word in text)), 3.0)
     coordinate_score = _ao_safe_div(
         float(sum(1 for name in parameter_names if name.lower() in coordinate_words)),
         3.0,
     )
     return {
         "llm": _ao_clamp(llm_score),
-        "neural_network": _ao_clamp(max(nn_score, llm_score * 0.6)),
+        "llm_serving": _ao_clamp(serving_score),
+        "retrieval_embedding": _ao_clamp(retrieval_score),
+        "data_pipeline": _ao_clamp(pipeline_score),
+        "reinforcement_learning": _ao_clamp(rl_score),
+        "speech_audio": _ao_clamp(speech_score),
+        "graph_learning": _ao_clamp(graph_score),
+        "neural_network": _ao_clamp(max(nn_score, llm_score * 0.6, rl_score * 0.5)),
         "simulation": _ao_clamp(max(sim_score, coordinate_score * 0.8)),
         "coordinates": _ao_clamp(coordinate_score),
     }
@@ -1370,12 +1414,30 @@ def _ao_score_domains(
     evidence: List[str] = []
     if hints.get("llm", 0.0) >= 0.5:
         evidence.append("Parameter names look like language-model training settings.")
+    if hints.get("llm_serving", 0.0) >= 0.5:
+        evidence.append("Parameter names look like language-model serving or throughput tuning.")
+    if hints.get("retrieval_embedding", 0.0) >= 0.5:
+        evidence.append("Parameter names look like retrieval or embedding tuning.")
+    if hints.get("data_pipeline", 0.0) >= 0.5:
+        evidence.append("Parameter names look like data-pipeline or input throughput tuning.")
+    if hints.get("reinforcement_learning", 0.0) >= 0.5:
+        evidence.append("Parameter names look like reinforcement-learning settings.")
+    if hints.get("speech_audio", 0.0) >= 0.5:
+        evidence.append("Parameter names look like speech or audio training settings.")
+    if hints.get("graph_learning", 0.0) >= 0.5:
+        evidence.append("Parameter names look like graph-learning settings.")
     if hints.get("neural_network", 0.0) >= 0.5:
         evidence.append("Parameter names look like neural-network training settings.")
     if simulation >= 0.5:
         evidence.append("Parameter names look like a numerical simulation.")
     return {
         "llm_hyperparameters": _ao_clamp(hints.get("llm", 0.0)),
+        "llm_serving": _ao_clamp(hints.get("llm_serving", 0.0)),
+        "retrieval_embedding": _ao_clamp(hints.get("retrieval_embedding", 0.0)),
+        "data_pipeline": _ao_clamp(hints.get("data_pipeline", 0.0)),
+        "reinforcement_learning": _ao_clamp(hints.get("reinforcement_learning", 0.0)),
+        "speech_audio": _ao_clamp(hints.get("speech_audio", 0.0)),
+        "graph_learning": _ao_clamp(hints.get("graph_learning", 0.0)),
         "neural_network_training": _ao_clamp(hints.get("neural_network", 0.0)),
         "simulation_3d": _ao_clamp(simulation * (0.6 + 0.4 * coordinates)),
         "high_dimensional_simulation": _ao_clamp(simulation * high * expensive),

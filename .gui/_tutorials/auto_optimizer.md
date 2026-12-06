@@ -127,7 +127,7 @@ The learning file is produced by controlled runs and grows with real AUTO usage:
 
 Every optimizer run forks the same initial SOBOL points: the runner first creates one shared Sobol run per case and seed, then continues it with each optimizer. Use `--no-fork-sobol` only when you explicitly want independent runs.
 
-The synthetic suite in `.tools/meta_problem.py` includes math, tabular, neural-network, image classification, image generation, language-model, simulation, text-classification and model-summary families. Each family reports its formula and example text/image/model summary metadata. The learning lab uses those entries directly.
+The synthetic suite in `.tools/meta_problem.py` includes math, tabular, neural-network, image classification, image generation, language-model, language-model fine-tuning, LLM serving, retrieval/embedding, data-pipeline, reinforcement-learning, speech, graph-learning, simulation, text-classification and model-summary families. Each family reports its formula and example text/image/model summary metadata. The learning lab uses those entries directly. The held-out class-transfer test renames the parameters and changes the command shape to verify that AUTO still recognizes the learned group across every learning stage.
 
 ## Check AUTO with tests
 

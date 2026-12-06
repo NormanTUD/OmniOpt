@@ -232,6 +232,107 @@ def _families() -> Dict[str, Dict[str, Any]]:
             ],
             "evaluate": _eval_text_classification,
         },
+        "llm_finetuning": {
+            "title": "LLM fine-tuning with adapters",
+            "auto_groups": ["llm_hyperparameters", "neural_network_training"],
+            "parameters": [
+                _int("lora_rank", 8, 1, 128),
+                _int("lora_alpha", 16, 1, 256),
+                _float("lora_dropout", 0.05, 0.0, 0.9),
+                _float("learning_rate", 0.0002, 0.000001, 0.1, True),
+                _int("warmup_steps", 100, 0, 5000),
+                _int("micro_batch_size", 8, 1, 128),
+                _int("gradient_accumulation", 1, 1, 64),
+                _int("sequence_length", 512, 64, 8192),
+            ],
+            "evaluate": _eval_llm_finetuning,
+        },
+        "llm_serving": {
+            "title": "LLM serving throughput and latency",
+            "auto_groups": ["llm_serving", "expensive_hpc", "discrete_combinatorial"],
+            "parameters": [
+                _int("max_batch_tokens", 4096, 128, 32768),
+                _int("max_num_seqs", 32, 1, 512),
+                _choice("kv_cache_dtype", "fp16", ["fp8", "fp16", "bf16", "fp32"]),
+                _int("tensor_parallel", 1, 1, 8),
+                _float("gpu_memory_utilization", 0.9, 0.5, 0.99),
+                _int("request_timeout", 60, 1, 600),
+                _float("serving_latency_target", 0.2, 0.01, 5.0, True),
+            ],
+            "evaluate": _eval_llm_serving,
+        },
+        "retrieval_embedding": {
+            "title": "Retrieval and embedding fine-tuning",
+            "auto_groups": ["retrieval_embedding", "llm_hyperparameters", "neural_network_training"],
+            "parameters": [
+                _int("embedding_dim", 128, 16, 1024),
+                _int("chunk_size", 256, 32, 2048),
+                _int("chunk_overlap", 32, 0, 512),
+                _int("top_k", 10, 1, 100),
+                _int("rerank_depth", 50, 1, 500),
+                _int("ann_ef", 64, 1, 512),
+                _float("learning_rate", 0.0002, 0.000001, 0.1, True),
+                _int("epochs", 10, 1, 100),
+            ],
+            "evaluate": _eval_retrieval_embedding,
+        },
+        "data_pipeline": {
+            "title": "Input pipeline and data loading",
+            "auto_groups": ["data_pipeline", "discrete_combinatorial", "cheap_local"],
+            "parameters": [
+                _int("workers", 4, 1, 64),
+                _int("prefetch", 2, 1, 32),
+                _int("batch_size", 32, 1, 1024),
+                _int("shuffle_buffer", 1000, 0, 100000),
+                _int("cache_size_mb", 256, 0, 8192),
+                _choice("compression", "zstd", ["none", "gzip", "zstd", "lz4"]),
+                _choice("partition", "hash", ["hash", "round_robin", "range"]),
+            ],
+            "evaluate": _eval_data_pipeline,
+        },
+        "reinforcement_learning": {
+            "title": "Reinforcement-learning policy training",
+            "auto_groups": ["reinforcement_learning", "neural_network_training"],
+            "parameters": [
+                _float("learning_rate", 0.0003, 0.000001, 0.1, True),
+                _float("gamma", 0.99, 0.8, 0.9999),
+                _float("gae_lambda", 0.95, 0.0, 1.0),
+                _float("clip_range", 0.2, 0.01, 1.0),
+                _float("entropy_coef", 0.01, 0.0, 1.0),
+                _int("rollout_steps", 2048, 64, 8192),
+                _int("epochs", 10, 1, 50),
+                _int("batch_size", 64, 8, 1024),
+            ],
+            "evaluate": _eval_reinforcement_learning,
+        },
+        "speech_recognition": {
+            "title": "Speech recognition acoustic model",
+            "auto_groups": ["speech_audio", "neural_network_training"],
+            "parameters": [
+                _float("learning_rate", 0.001, 0.000001, 0.1, True),
+                _int("epochs", 10, 1, 100),
+                _int("batch_size", 16, 1, 128),
+                _int("mel_bins", 80, 20, 256),
+                _int("hidden", 256, 32, 1024),
+                _float("dropout", 0.1, 0.0, 0.8),
+                _int("sample_rate", 16000, 8000, 48000),
+            ],
+            "evaluate": _eval_speech_recognition,
+        },
+        "graph_learning": {
+            "title": "Graph neural network training",
+            "auto_groups": ["graph_learning", "neural_network_training"],
+            "parameters": [
+                _int("hidden", 64, 8, 512),
+                _int("layers", 3, 1, 16),
+                _float("dropout", 0.1, 0.0, 0.8),
+                _float("learning_rate", 0.001, 0.000001, 0.1, True),
+                _int("epochs", 20, 1, 200),
+                _int("neighbors", 10, 1, 100),
+                _choice("aggregation", "mean", ["mean", "sum", "max", "attention"]),
+            ],
+            "evaluate": _eval_graph_learning,
+        },
         "model_summary": {
             "title": "Model compression tradeoff",
             "auto_groups": ["discrete_combinatorial", "cheap_local"],
@@ -645,6 +746,171 @@ def _eval_text_classification(params: Dict[str, Any], size: str, seed: int) -> D
     return {"loss": loss}
 
 
+def _choice_index(value: Any, choices: Sequence[str]) -> int:
+    text = str(value)
+    return list(choices).index(text) if text in choices else 0
+
+
+def _eval_llm_finetuning(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    lr = max(1e-12, float(params["learning_rate"]))
+    rank = max(1.0, float(params["lora_rank"]))
+    alpha = max(1.0, float(params["lora_alpha"]))
+    dropout = max(0.0, float(params["lora_dropout"]))
+    warmup = max(0.0, float(params["warmup_steps"]))
+    micro_batch = max(1.0, float(params["micro_batch_size"]))
+    accumulation = max(1.0, float(params["gradient_accumulation"]))
+    sequence = max(64.0, float(params["sequence_length"]))
+    lr_gap = math.log10(lr) - math.log10(2e-4)
+    rank_gap = math.log2(rank / 8.0)
+    effective_batch = micro_batch * accumulation
+    loss = (
+        2.10
+        + 0.20 * lr_gap ** 2
+        + 0.025 * rank_gap ** 2
+        + 0.25 * dropout
+        + 0.30 * alpha / (alpha + rank)
+        + 0.02 * (warmup / (warmup + 100.0))
+        + 0.01 * abs(math.log2(effective_batch / 8.0))
+        + 0.00005 * max(0.0, sequence - 512.0)
+    )
+    return {"loss": loss}
+
+
+def _eval_llm_serving(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    batch_tokens = max(1.0, float(params["max_batch_tokens"]))
+    sequences = max(1.0, float(params["max_num_seqs"]))
+    cache_index = _choice_index(params["kv_cache_dtype"], ["fp8", "fp16", "bf16", "fp32"])
+    parallel = max(1.0, float(params["tensor_parallel"]))
+    memory = min(0.99, max(0.5, float(params["gpu_memory_utilization"])))
+    timeout = max(1.0, float(params["request_timeout"]))
+    target = max(0.01, float(params["serving_latency_target"]))
+    cache_gain = [0.75, 0.85, 0.90, 0.98][cache_index]
+    latency = (
+        0.000010 * batch_tokens
+        + 0.0015 * sequences
+        + 0.08 / memory
+        + 0.02 * parallel
+        + 0.05 * (1.0 - cache_gain)
+        + 0.0002 * min(timeout, 120.0)
+    )
+    throughput_gap = max(0.0, target - 1.0 / max(1e-6, latency))
+    return {"loss": latency + 2.5 * throughput_gap ** 2}
+
+
+def _eval_retrieval_embedding(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    dim = max(16.0, float(params["embedding_dim"]))
+    chunk = max(32.0, float(params["chunk_size"]))
+    overlap = max(0.0, float(params["chunk_overlap"]))
+    top_k = max(1.0, float(params["top_k"]))
+    rerank = max(1.0, float(params["rerank_depth"]))
+    ann_ef = max(1.0, float(params["ann_ef"]))
+    lr = max(1e-12, float(params["learning_rate"]))
+    epochs = max(1.0, float(params["epochs"]))
+    dim_gain = 1.0 - math.exp(-dim / 256.0)
+    chunk_gain = 1.0 - math.exp(-chunk / 512.0)
+    overlap_penalty = min(0.25, overlap / max(1.0, chunk))
+    recall = 0.55 + 0.18 * dim_gain + 0.12 * chunk_gain - 0.20 * overlap_penalty
+    recall *= 1.0 - math.exp(-(top_k + rerank) / 80.0)
+    recall *= 0.85 + 0.15 * (1.0 - math.exp(-ann_ef / 128.0))
+    recall *= 1.0 - min(0.25, abs(math.log10(lr) - math.log10(2e-4)) * 0.12)
+    recall *= 1.0 - 0.08 / math.sqrt(epochs)
+    return {"loss": 1.0 - max(0.0, min(1.0, recall))}
+
+
+def _eval_data_pipeline(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    workers = max(1.0, float(params["workers"]))
+    prefetch = max(1.0, float(params["prefetch"]))
+    batch = max(1.0, float(params["batch_size"]))
+    shuffle = max(0.0, float(params["shuffle_buffer"]))
+    cache = max(0.0, float(params["cache_size_mb"]))
+    compression = _choice_index(params["compression"], ["none", "gzip", "zstd", "lz4"])
+    partition = _choice_index(params["partition"], ["hash", "round_robin", "range"])
+    compression_factor = [1.0, 1.35, 1.20, 1.10][compression]
+    partition_penalty = [0.0, 0.05, 0.10][partition]
+    seconds = (
+        12.0 / (workers * (1.0 + prefetch * 0.15))
+        + 0.0015 * batch
+        + 0.00001 * shuffle
+        - 0.00020 * min(cache, 4096.0)
+    )
+    seconds *= compression_factor
+    seconds += partition_penalty
+    return {"loss": max(0.001, seconds)}
+
+
+def _eval_reinforcement_learning(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    lr = max(1e-12, float(params["learning_rate"]))
+    gamma = min(0.9999, max(0.8, float(params["gamma"])))
+    gae = min(1.0, max(0.0, float(params["gae_lambda"])))
+    clip = max(0.01, float(params["clip_range"]))
+    entropy = max(0.0, float(params["entropy_coef"]))
+    rollout = max(64.0, float(params["rollout_steps"]))
+    epochs = max(1.0, float(params["epochs"]))
+    batch = max(8.0, float(params["batch_size"]))
+    reward = (
+        1.0
+        - 0.8 * (1.0 - gamma)
+        - 0.3 * (1.0 - gae)
+        - 0.2 * abs(clip - 0.2)
+        - 0.4 * abs(entropy - 0.01)
+        + 0.08 * math.log2(rollout / 512.0)
+        + 0.04 * math.log2(epochs + 1.0)
+        + 0.03 * math.log2(batch / 32.0)
+        - 0.25 * abs(math.log10(lr) - math.log10(3e-4))
+    )
+    return {"loss": -reward}
+
+
+def _eval_speech_recognition(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    lr = max(1e-12, float(params["learning_rate"]))
+    epochs = max(1.0, float(params["epochs"]))
+    batch = max(1.0, float(params["batch_size"]))
+    mel = max(20.0, float(params["mel_bins"]))
+    hidden = max(32.0, float(params["hidden"]))
+    dropout = max(0.0, float(params["dropout"]))
+    rate = max(8000.0, float(params["sample_rate"]))
+    wer = (
+        0.48
+        + 0.12 * (math.log10(lr) - math.log10(1e-3)) ** 2
+        + 0.18 * (80.0 / mel)
+        + 0.08 * (256.0 / hidden)
+        + 0.12 * dropout
+        + 0.06 * (1.0 / math.sqrt(epochs))
+        + 0.04 * abs(math.log2(rate / 16000.0))
+        + 0.02 * (1.0 / math.sqrt(batch))
+    )
+    return {"loss": wer}
+
+
+def _eval_graph_learning(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    hidden = max(8.0, float(params["hidden"]))
+    layers = max(1.0, float(params["layers"]))
+    dropout = max(0.0, float(params["dropout"]))
+    lr = max(1e-12, float(params["learning_rate"]))
+    epochs = max(1.0, float(params["epochs"]))
+    neighbors = max(1.0, float(params["neighbors"]))
+    aggregation = _choice_index(params["aggregation"], ["mean", "sum", "max", "attention"])
+    aggregation_gain = [0.0, 0.02, 0.03, 0.08][aggregation]
+    loss = (
+        0.85
+        - 0.12 * math.log2(hidden / 32.0)
+        - 0.05 * math.log2(layers + 1.0)
+        + 0.20 * dropout
+        + 0.10 * abs(math.log10(lr) - math.log10(1e-3))
+        - 0.06 * math.log2(neighbors / 5.0)
+        - aggregation_gain
+        + 0.08 / math.sqrt(epochs)
+    )
+    return {"loss": max(0.01, loss)}
+
+
 def _eval_model_summary(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
     del size, seed
     precision_bits = {"fp16": 16.0, "bf16": 16.0, "fp32": 32.0, "fp64": 64.0}[str(params["precision"])]
@@ -957,7 +1223,7 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
             "examples": [{"title": "Piecewise constant", "kind": "text", "text": "Large flat plateaus with weak gradient information."}],
         },
         "discrete": {
-            "formula": r"\begin{aligned}\min\;&c(\mathrm{backend})+c(\mathrm{precision})+0.2|\log_2(\mathrm{workers})-2|\\\text{input: }&\text{choice backend, choice precision, integer workers}\end{aligned}",
+            "formula": r"\begin{aligned}\min\;&c(\mathrm{backend})+c(\mathrm{precision})+0.2|\log_2(\mathrm{worker\ count})-2|\\\text{input: }&\text{choice backend, choice precision, integer worker count}\end{aligned}",
             "examples": [{"title": "Discrete configuration", "kind": "text", "text": "Backend, precision and worker count."}],
         },
         "text_classification": {
@@ -967,8 +1233,57 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
                 {"title": "Sample text", "kind": "text", "text": "A short synthetic sentence with a binary label."},
             ],
         },
+        "llm_finetuning": {
+            "formula": r"\begin{aligned}\min_{\eta,r,\alpha,d,w,b,g,s}\;&\mathcal{L}_{\mathrm{LoRA}}(\eta,r,\alpha,d,w,b,g,s)\\\text{data: }&\text{synthetic instruction/response pairs; a small text corpus is optional}\\\text{model: }&\text{frozen base model with low-rank adapters}\end{aligned}",
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic instruction/response pairs by default; a small local text corpus can be used instead."},
+                {"title": "Model summary", "kind": "model_summary", "text": "LLM fine-tuning\nAdapters: low-rank LoRA\nBase model: frozen\nOptimizer: AdamW"},
+            ],
+        },
+        "llm_serving": {
+            "formula": r"\begin{aligned}\min_{B,Q,c,p,u,t}\;&L_{\mathrm{serve}}(B,Q,c,p,u,t)\\\text{input: }&\text{synthetic request stream with a latency target}\\\text{model: }&\text{autoregressive LLM server with KV cache and tensor parallelism}\end{aligned}",
+            "examples": [
+                {"title": "Workload", "kind": "dataset", "text": "Synthetic request stream with configurable concurrency, prompt lengths and a latency target."},
+                {"title": "Serving stack", "kind": "model_summary", "text": "LLM serving\nKV cache: fp8/fp16/bf16/fp32\nParallelism: tensor-parallel workers\nMetrics: latency and throughput"},
+            ],
+        },
+        "retrieval_embedding": {
+            "formula": r"\begin{aligned}\max_{d,k,c,o,\eta,E}\;&\mathrm{Recall@}k(d,k,c,o,\eta,E)\\\text{data: }&\text{synthetic passages and queries with graded relevance}\\\text{model: }&\text{embedding encoder with ANN index and optional reranker}\end{aligned}",
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic passages, queries and graded relevance labels generated locally."},
+                {"title": "Retrieval stack", "kind": "model_summary", "text": "Retrieval\nEmbedding dimension: configurable\nANN index: configurable ef\nReranker: configurable depth"},
+            ],
+        },
+        "data_pipeline": {
+            "formula": r"\begin{aligned}\min_{W,P,B,S,C,\kappa}\;&\mathrm{seconds/epoch}(W,P,B,S,C,\kappa)\\\text{data: }&\text{synthetic sharded records with optional compression}\\\text{model: }&\text{parallel input pipeline with prefetch and shuffle buffer}\end{aligned}",
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic sharded records; no external download is required."},
+                {"title": "Pipeline", "kind": "model_summary", "text": "Input pipeline\nWorkers: parallel readers\nPrefetch: batches in flight\nCache: optional local cache"},
+            ],
+        },
+        "reinforcement_learning": {
+            "formula": r"\begin{aligned}\max_{\eta,\gamma,\lambda,\epsilon,H,R}\;&\mathbb{E}[R]\\\text{input: }&\text{synthetic episodic environment}\\\text{model: }&\text{policy network trained with clipped policy gradients}\end{aligned}",
+            "examples": [
+                {"title": "Environment", "kind": "dataset", "text": "Synthetic episodic environment with a shaped reward; no simulator download is required."},
+                {"title": "Policy", "kind": "model_summary", "text": "Reinforcement learning\nPolicy: neural network\nObjective: discounted reward\nClipping: configurable"},
+            ],
+        },
+        "speech_recognition": {
+            "formula": r"\begin{aligned}\min_{\eta,E,B,M,H,d}\;&\mathrm{WER}(\eta,E,B,M,H,d)\\\text{data: }&\text{synthetic spectrograms and phoneme labels}\\\text{model: }&\text{acoustic encoder with CTC output}\end{aligned}",
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic spectrogram frames with phoneme labels; a real audio corpus can replace it."},
+                {"title": "Acoustic model", "kind": "model_summary", "text": "Speech recognition\nFrontend: mel filterbank\nEncoder: configurable hidden width\nLoss: CTC"},
+            ],
+        },
+        "graph_learning": {
+            "formula": r"\begin{aligned}\min_{\eta,E,H,L,d,N}\;&\mathcal{L}_{\mathrm{graph}}(\eta,E,H,L,d,N)\\\text{data: }&\text{synthetic attributed graph with node labels}\\\text{model: }&\text{message-passing graph neural network}\end{aligned}",
+            "examples": [
+                {"title": "Dataset", "kind": "dataset", "text": "Synthetic attributed graph with node labels; no external graph download is required."},
+                {"title": "Graph model", "kind": "model_summary", "text": "Graph learning\nLayers: message passing\nNeighbors: sampled fanout\nAggregation: mean/sum/max/attention"},
+            ],
+        },
         "model_summary": {
-            "formula": r"\begin{aligned}\min_{p,r,d,\ell}\;&0.7\,s(p,r,\ell)+0.8\,a(d,r)\\\text{data: }&\text{synthetic model summaries; }p=\text{precision},\ r=\text{pruning},\ d=\text{distillation}\end{aligned}",
+            "formula": r"\begin{aligned}\min_{p,r,d,\ell}\;&0.7\,s(p,r,\ell)+0.8\,a(d,r)\\\text{data: }&\text{synthetic model summaries; }p=\text{precision},\ r=\text{prune},\ d=\text{distill}\end{aligned}",
             "examples": [
                 {"title": "Dataset", "kind": "dataset", "text": "Synthetic compressed-model summaries by default; no external download is required."},
                 {"title": "Compressed model summary", "kind": "model_summary", "text": "Precision: fp16/bf16/fp32/fp64\nPruning: 0..0.95\nDistillation: 0..1\nLayers: 1..64"},

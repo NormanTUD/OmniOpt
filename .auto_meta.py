@@ -43,6 +43,7 @@ META_SUPPORTED_MODELS = [
     "OPTUNA_MOTPE", "AUTO",
 ]
 META_MODEL_BY_UPPER = {str(name).upper(): name for name in META_SUPPORTED_MODELS}
+META_EMPTY_STRINGS: Tuple[str, ...] = ()
 META_SINGLE_OBJECTIVE_ONLY = {
     "RANDOMFOREST", "TPE", "OPTUNA_TPE", "OPTUNA_CMAES", "OPTUNA_GP",
     "OPTUNA_RANDOM", "OPTUNA_GRID", "OPTUNA_QMC", "OPTUNA_BruteForce",
@@ -270,7 +271,7 @@ def _auto_meta_has_range_parameter(case: MetaCase) -> bool:
 def auto_meta_model_skip_reason(
     model: str,
     case: MetaCase,
-    extra_args: Sequence[str] = (),
+    extra_args: Sequence[str] = META_EMPTY_STRINGS,
 ) -> str:
     """Explain why a model/case combination cannot be executed, or return ''."""
     canonical = auto_meta_canonical_model(model)
@@ -623,7 +624,7 @@ def _auto_meta_stage_best(best_so_far: Sequence[float]) -> Dict[str, float]:
 def auto_meta_read_measurements(
     results_path: str,
     result_specs: Sequence[Tuple[str, str]],
-    parameter_names: Sequence[str] = (),
+    parameter_names: Sequence[str] = META_EMPTY_STRINGS,
 ) -> Dict[str, Any]:
     """Read objective curves and convergence behavior from a results file.
 
@@ -690,8 +691,10 @@ def auto_meta_read_measurements(
             "best_parameters": best_parameters,
         }
         results.append(entry)
-        for label, value in entry["stages"].items():
-            stage_accumulator[label].setdefault(str(len(results) - 1), []).append(value)
+        entry_stages = entry.get("stages")
+        if isinstance(entry_stages, dict):
+            for label, value in entry_stages.items():
+                stage_accumulator[label].setdefault(str(len(results) - 1), []).append(value)
     stage_means: Dict[str, Dict[str, float]] = {}
     for label, per_result in stage_accumulator.items():
         if not per_result:
@@ -778,7 +781,8 @@ def auto_meta_difficulty(features: Dict[str, Any], runtime_seconds: float = 0.0)
 
 def auto_meta_result_behavior(measurements: Dict[str, Any]) -> Dict[str, Any]:
     """Describe result directions and numeric behavior without result names."""
-    results = measurements.get("results") if isinstance(measurements.get("results"), list) else []
+    raw_results = measurements.get("results")
+    results = raw_results if isinstance(raw_results, list) else []
     modes = [str(item.get("mode", "min")) for item in results if isinstance(item, dict)]
     shapes = [item.get("shape", {}) for item in results if isinstance(item, dict)]
     return {
@@ -1116,7 +1120,10 @@ def _auto_meta_result_series(entry: Dict[str, Any], specs: Sequence[Tuple[str, s
         if len(results) == len(specs):
             return [item for item in results if isinstance(item, dict)]
     fallback: List[Dict[str, Any]] = []
-    best_values = entry.get("best_values") if isinstance(entry.get("best_values"), dict) else {}
+    raw_best_values = entry.get("best_values")
+    best_values: Dict[str, Any] = {
+        str(key): value for key, value in raw_best_values.items()
+    } if isinstance(raw_best_values, dict) else {}
     for name, mode in specs:
         value = best_values.get(name)
         if value is None:
@@ -1188,19 +1195,22 @@ def _auto_meta_case_scores(
     for case_id, model_values in raw.items():
         per_result: Dict[int, Dict[str, float]] = {}
         for model, result_map in model_values.items():
-            for index, series in result_map.items():
+            for index_key, series in result_map.items():
                 if not series:
                     continue
-                per_result.setdefault(index, {})[model] = (
+                try:
+                    result_index = int(index_key)
+                except ValueError:
+                    continue
+                per_result.setdefault(result_index, {})[model] = (
                     statistics.mean(series)
                 )
         if not per_result:
             continue
         combined: Dict[str, List[float]] = {}
-        for index_key, means in per_result.items():
-            index = int(index_key)
+        for result_index, means in per_result.items():
             specs = case_specs.get(case_id, [])
-            mode = specs[index][1] if index < len(specs) else "min"
+            mode = specs[result_index][1] if result_index < len(specs) else "min"
             for model, score in _auto_meta_normalize(means, mode).items():
                 combined.setdefault(model, []).append(score)
         case_scores[case_id] = {
@@ -1243,7 +1253,8 @@ def auto_meta_build_learning(
                 final_values.setdefault(case_id, {}).setdefault(model, {}).setdefault(str(index), []).append(float(final))
             if auc is not None:
                 auc_values.setdefault(case_id, {}).setdefault(model, {}).setdefault(str(index), []).append(float(auc))
-            stages = result.get("stages") if isinstance(result.get("stages"), dict) else {}
+            raw_stages = result.get("stages")
+            stages = raw_stages if isinstance(raw_stages, dict) else {}
             for label in stage_values:
                 value = stages.get(label)
                 if value is not None:

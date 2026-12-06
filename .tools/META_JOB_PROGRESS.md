@@ -215,14 +215,40 @@ next to it and uses the same measurement-first style.
       `smooth_quadratic_20d` for smoother dimensionality coverage.
 - [x] Added `--append`/`--parallel` for non-overwriting parallel runs and
       `--random-order`/`--random` for a shuffled but complete job schedule.
-- [x] Verification: targeted AUTO/GUI/PHP suite passed 9/9 with
+- [x] Smoke-suite repair: fixed the missing return-type lint in
+      `.auto_meta.py`, removed false f-string matches from the LaTeX formula
+      text in `.tools/meta_problem.py`, renamed JS default-value variables,
+      changed the `--large` tutorial example to `--size large`, whitelisted
+      technical Plotly/LaTeX terms, and made the local PHP wrapper load
+      `tokenizer.so` for the PHP syntax helper.
+- [x] Installed `mypy` and fixed all 10 `.auto_meta.py` typing errors. The
+      complete mypy target set now passes.
+- [x] Added seven new synthetic training programs toward the LLM and systems
+      side: `llm_finetuning`, `llm_serving`, `retrieval_embedding`,
+      `data_pipeline`, `reinforcement_learning`, `speech_recognition` and
+      `graph_learning`. Each has parameters, a cheap evaluator, a catalog entry,
+      a formula/example block and AUTO default model scores.
+- [x] Extended AUTO name-hint classification with separate groups for LLM
+      serving, retrieval/embedding, data pipelines, reinforcement learning,
+      speech/audio and graph learning.
+- [x] Added `.tests/test_auto_optimizer_class_transfer`: it executes every new
+      training family, then executes held-out tasks whose parameters are renamed
+      and whose command shape differs. It checks that AUTO recovers the expected
+      group at all four learning stages `0-10`, `10-30`, `30-60` and `60-100`.
+- [x] Verification: class-transfer, catalog and meta-problem self-check pass;
+      the new smoke entry `test_auto_optimizer_class_transfer` passes in 10s.
+      Targeted AUTO/GUI/PHP suite passed 9/9 with
       `DONT_INSTALL_MODULES=1` and `/tmp/php-bin` on `PATH`; all PHP files lint;
       `php_gui_localhost` passed 9 pages; `test_eval_working_directory
       --case=installer` passed; `test_formulas` passed after local `sympy`
-      install. The learning page rendered 246 experiment rows and one combined
-      10×3 heatmap. A temporary run was served through
+      install. The learning page rendered 322 experiment rows and one combined
+      heatmap. A temporary run was served through
       `auto_optimizer_results.php` with parameter/result rows and a highlighted
       best row.
+- [x] Full smoke suite: 54/57 pass. All linter, PHP, unit, coverage-path,
+      formula, AUTO, meta and GUI-source smoke tests pass; the three remaining
+      failures are real OmniOpt runs blocked by the missing musl
+      torch/botorch/Ax stack.
 - [ ] Host validation: browser rendering, copied meta-job command, real
       `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and large
       HPC learning runs.

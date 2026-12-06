@@ -4100,8 +4100,7 @@ function meta_job_render_parameter_table() {
 		if (id === "model" || id === "max_eval" || id === "num_random_steps") {
 			$check.prop("checked", id !== "num_random_steps");
 		}
-		var $name = $("<td>").append($check).append(" ");
-		$name.append($("<code>").text(id));
+		var $name = $("<td>").append($("<code>").text(id));
 		var $value = $("<td>");
 		var $max = $("<td>");
 		var $type = $("<td>").text(item.type);

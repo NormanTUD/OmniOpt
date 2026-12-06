@@ -270,6 +270,38 @@ def _strip_inner_share_flags(tokens: Sequence[str]) -> List[str]:
     return cleaned
 
 
+def _strip_tuned_parameter_flags(
+    tokens: Sequence[str], specs: Sequence[Dict[str, Any]]
+) -> List[str]:
+    """Remove base values for tuned settings so the outer trial wins."""
+    flags: Dict[str, bool] = {}
+    for spec in specs:
+        name = str(spec.get("name", "")).strip()
+        if not name:
+            continue
+        flag = str(spec.get("flag") or f"--{name}")
+        flags[flag] = str(spec.get("type", "")).lower() != "flag"
+    if not flags:
+        return list(tokens)
+    cleaned: List[str] = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        matched = next(
+            (flag for flag in flags if token == flag or token.startswith(f"{flag}=")),
+            None,
+        )
+        if matched is None:
+            cleaned.append(token)
+            index += 1
+            continue
+        if "=" in token:
+            index += 1
+            continue
+        index += 2 if flags[matched] else 1
+    return cleaned
+
+
 def _build_inner_command(
     config: Dict[str, Any],
     values: Dict[str, str],
@@ -283,7 +315,12 @@ def _build_inner_command(
     seed = inner.get("seed")
     if seed in (None, ""):
         seed = 1
-    command = [str(OMNIOPT), *_base_command(inner)]
+    tuned_specs = outer.get("tuned_parameters") or []
+    base_tokens = _strip_tuned_parameter_flags(
+        _base_command(inner),
+        [*tuned_specs, {"name": "seed", "type": "range"}],
+    )
+    command = [str(OMNIOPT), *base_tokens]
     command.extend([
         "--experiment_name", experiment,
         "--run_dir", str(inner_root),
@@ -291,7 +328,7 @@ def _build_inner_command(
         "--no_sleep",
         "--seed", str(seed),
     ])
-    for spec in outer.get("tuned_parameters") or []:
+    for spec in tuned_specs:
         name = str(spec.get("name", ""))
         if name not in values:
             continue

@@ -1,6 +1,6 @@
 # GUI meta-job progress
 
-Updated: 2026-12-06
+Updated: 2026-12-06 (latest GUI command work)
 
 ## Goal
 
@@ -20,6 +20,17 @@ relatively normal jobs, just with extra information.
 - [x] GUI button "Wrap as meta-job" and blue frame around the inner job.
 - [x] Separate runner `.tools/omniopt_param_meta` (not `create_meta_optimizer`).
 - [x] JSON download and copyable command in the GUI.
+- [x] The copy action emits a normal install command:
+      `curl .../install_omniax.sh ... | bash -l -s -- "<base64>" --installation_method=...`.
+- [x] The start command installs OmniOpt like a normal GUI job and launches the
+      outer meta-optimizer, which starts the inner OmniOpt trials.
+- [x] The meta-job runner source is embedded in the GUI, so the command also
+      works when the Python package does not ship `.tools/omniopt_param_meta`.
+- [x] Every GUI-tunable parameter is offered as a meta parameter. The table is
+      generated from `tableData` and `hiddenTableData` (`number`, `select`,
+      `checkbox`), excluding the fixed inner seed and install-only fields.
+- [x] The inner seed is fixed (default `1`) so trials share the first Sobol /
+      random points. Continued commands in `inner_raw_command` still work.
 - [x] Seeds: default 5 PRNG seeds, comma list, seed count and seed PRNG.
 - [x] Runner self-check and `.tests/test_omniopt_param_meta`.
 - [x] Normal live-share for meta-jobs.
@@ -38,9 +49,10 @@ relatively normal jobs, just with extra information.
   - [x] Group the meta tabs in the share navigation.
 - [x] Tests for share integration and meta-trial files.
 - [x] Docs for meta-job, live-share and share tabs.
-- [ ] Static checks: `flake8`, `ruff`, `bandit`, Python tests, PHP/JS where the
-      sandbox allows it.
-- [ ] Host validation: browser, PHP syntax, real Ax run, real live-share.
+- [x] Static checks and Python tests for the runner, GUI hooks and share
+      integration where the sandbox allows them.
+- [ ] Host validation: browser, PHP syntax, real Ax run, real live-share, and
+      the generated install command with the real `install_omniax.sh`.
 
 ## Current state and decisions
 
@@ -56,3 +68,16 @@ relatively normal jobs, just with extra information.
   folder and are therefore shared by the normal share workflow.
 - The share integration only reads small JSON files with a size limit and
   escapes all output.
+
+## Latest generated command (implementation note)
+
+- The decoded start command is a single Python `-c` expression without spaces
+  inside the expression:
+  `python3 -c exec(__import__('base64').b64decode('<bootstrap>').decode())`.
+  This survives `install_omniax.php`, which executes the decoded command through
+  an unquoted shell variable and therefore does not re-parse shell quotes.
+- The bootstrap writes the embedded runner and the JSON config to
+  `$HOME/.omniopt_meta_jobs`, points the runner at `OMNIOPT_BIN` /
+  `OMNIOPT_SHARE_BIN`, sets `OMNIOPT_META_BASE_DIR`, and starts the runner.
+- Outer runs are written below `runs/meta_jobs/<name>/` in the original working
+  directory. If live-share is enabled, only this outer run is shared.

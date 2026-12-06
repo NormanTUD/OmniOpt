@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
 from typing import Any, Dict
 
@@ -19,7 +20,12 @@ RUNNER_PATH = REPO_ROOT / ".tools" / "omniopt_param_meta"
 GUI_PATH = REPO_ROOT / ".gui" / "gui.php"
 GUI_JS_PATH = REPO_ROOT / ".gui" / "gui.js"
 
-runner = SourceFileLoader("omniopt_param_meta_test", str(RUNNER_PATH)).load_module()
+_RUNNER_LOADER = SourceFileLoader("omniopt_param_meta_test", str(RUNNER_PATH))
+_RUNNER_SPEC = spec_from_loader("omniopt_param_meta_test", _RUNNER_LOADER)
+if _RUNNER_SPEC is None:
+    raise RuntimeError("Could not load the meta-job runner")
+runner = module_from_spec(_RUNNER_SPEC)
+_RUNNER_LOADER.exec_module(runner)
 
 FAKE_OMNIOPT = r'''#!/usr/bin/env python3
 import argparse
@@ -66,7 +72,7 @@ def _config(output_dir: str) -> Dict[str, Any]:
         },
         "inner": {
             "experiment_name": "inner",
-            "base_command": "./omniopt --experiment_name fake --run_dir fake --run_mode local --model AUTO --max_eval 2 --num_random_steps 1 --result_names loss=min --parameter x range 0 1 float",
+            "base_command": "./omniopt --experiment_name fake --run_dir fake --run_mode local --model AUTO --max_eval 2 --num_random_steps 1 --seed 99 --result_names loss=min --parameter x range 0 1 float",
             "result_names": ["loss=min"],
             "timeout": 60,
         },
@@ -107,6 +113,10 @@ def test_outer_and_inner_commands() -> None:
         _check("--max_eval" in inner and "5" in inner, "the tuned max_eval was not forwarded")
         _check(metadata["result_specs"] == [("loss", "min")], "the result specs were not parsed")
         _check("--seed" in inner and inner[inner.index("--seed") + 1] == "1", "inner trials do not share the fixed seed")
+        _check(inner.count("--seed") == 1, "the base seed was not replaced")
+        _check(inner.count("--model") == 1, "the base model value was not replaced")
+        _check(inner.count("--max_eval") == 1, "the base max_eval value was not replaced")
+        _check("AUTO" not in inner, "the base model value is still present")
 
 
 def test_flag_parameters() -> None:
@@ -121,7 +131,11 @@ def test_flag_parameters() -> None:
             path, config, 1, Path(tmp) / "out", "local", sys.executable
         )
         _check(outer.count("--parameter") == 3, "flag parameters are missing from the outer command")
-        _check("live_share,on,off" in outer, "flag parameters are not encoded as on/off choices")
+        _check(
+            runner._outer_parameter_row({"name": "live_share", "type": "flag", "flag": "--live_share"})
+            == ["live_share", "choice", "on,off"],
+            "flag parameters are not encoded as on/off choices",
+        )
         inner, _root, _experiment, _metadata = runner._build_inner_command(
             config, {"model": "TPE", "max_eval": "5", "live_share": "off"}, Path(tmp) / "out"
         )

@@ -128,6 +128,24 @@ def _families() -> Dict[str, Dict[str, Any]]:
             "parameters": [_float("x", 0.0, -5.0, 5.0), _float("y", 0.0, -5.0, 5.0)],
             "evaluate": _eval_math_max,
         },
+        "smooth_quadratic_5d": {
+            "title": "Smooth quadratic 5D",
+            "auto_groups": ["cheap_local", "smooth_low_dimensional"],
+            "parameters": [_float(f"x{index}", 0.0, -5.0, 5.0) for index in range(5)],
+            "evaluate": _eval_smooth_quadratic,
+        },
+        "smooth_quadratic_10d": {
+            "title": "Smooth quadratic 10D",
+            "auto_groups": ["cheap_local", "smooth_low_dimensional"],
+            "parameters": [_float(f"x{index}", 0.0, -5.0, 5.0) for index in range(10)],
+            "evaluate": _eval_smooth_quadratic,
+        },
+        "smooth_quadratic_20d": {
+            "title": "Smooth quadratic 20D",
+            "auto_groups": ["cheap_local", "smooth_low_dimensional", "high_dimensional"],
+            "parameters": [_float(f"x{index}", 0.0, -5.0, 5.0) for index in range(20)],
+            "evaluate": _eval_smooth_quadratic,
+        },
         "multi_objective": {
             "title": "Two objective tradeoff",
             "auto_groups": ["multi_objective", "cheap_local"],
@@ -376,6 +394,19 @@ def _eval_simulation_high_dim(params: Dict[str, Any], size: str, seed: int) -> D
 def _eval_math_max(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
     loss = _eval_math(params, size, seed)["loss"]
     return {"reward": -loss}
+
+
+def _eval_smooth_quadratic(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size, seed
+    indices = sorted(int(name[1:]) for name in params if name.startswith("x") and name[1:].isdigit())
+    loss = 0.0
+    for position, index in enumerate(indices):
+        target = 0.6 * math.sin(0.7 * (position + 1))
+        weight = 1.0 + 0.25 * position
+        value = float(params[f"x{index}"])
+        loss += weight * (value - target) ** 2
+        loss += 0.01 * (math.cos(0.8 * value) - 1.0)
+    return {"loss": loss}
 
 
 def _eval_multi_objective(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
@@ -694,6 +725,18 @@ def _formula_examples() -> Dict[str, Dict[str, Any]]:
         "math_max": {
             "formula": r"\begin{aligned}\max_{x,y\in[-5,5]}\;&-(x-1)^2-(y+2)^2-0.1\sin(3x)\cos(3y)\\\text{input: }&x,y\in\mathbb{R}\text{ (no dataset)}\end{aligned}",
             "examples": [{"title": "Maximization", "kind": "text", "text": "The reward is the negative math loss."}],
+        },
+        "smooth_quadratic_5d": {
+            "formula": r"\begin{aligned}\min_{x\in[-5,5]^5}\;&\sum_{i=0}^{4}w_i(x_i-t_i)^2+0.01(\cos(0.8x_i)-1)\\\text{input: }&x\in\mathbb{R}^5\text{ (no dataset)}\end{aligned}",
+            "examples": [{"title": "Five continuous parameters", "kind": "text", "text": "x0..x4 in [-5, 5], smooth quadratic with a mild periodic ripple."}],
+        },
+        "smooth_quadratic_10d": {
+            "formula": r"\begin{aligned}\min_{x\in[-5,5]^{10}}\;&\sum_{i=0}^{9}w_i(x_i-t_i)^2+0.01(\cos(0.8x_i)-1)\\\text{input: }&x\in\mathbb{R}^{10}\text{ (no dataset)}\end{aligned}",
+            "examples": [{"title": "Ten continuous parameters", "kind": "text", "text": "x0..x9 in [-5, 5], smooth quadratic with a mild periodic ripple."}],
+        },
+        "smooth_quadratic_20d": {
+            "formula": r"\begin{aligned}\min_{x\in[-5,5]^{20}}\;&\sum_{i=0}^{19}w_i(x_i-t_i)^2+0.01(\cos(0.8x_i)-1)\\\text{input: }&x\in\mathbb{R}^{20}\text{ (no dataset)}\end{aligned}",
+            "examples": [{"title": "Twenty continuous parameters", "kind": "text", "text": "x0..x19 in [-5, 5], smooth quadratic with a mild periodic ripple."}],
         },
         "multi_objective": {
             "formula": r"\begin{aligned}\min_{x,y}\;&\big((x-1)^2+(y+2)^2,\ |x+y|\big)\\\text{input: }&x,y\in[-5,5]\text{ continuous}\end{aligned}",

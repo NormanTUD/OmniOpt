@@ -45,8 +45,9 @@ def _catalog_checks() -> None:
         _check(parameter.get("type") in ("int", "float", "choice", "string"), f"{name} has an unknown type")
         _check("default" in parameter, f"{name} has no default")
         _check(parameter.get("omit_if_default") is True, f"{name} must omit its default from commands")
-    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete", "yolo_detection"):
+    for required in ("math", "math_max", "multi_objective", "many_objective", "noisy", "plateau", "discrete", "yolo_detection", "smooth_quadratic_5d", "smooth_quadratic_10d", "smooth_quadratic_20d"):
         _check(required in catalog["problem_groups"], f"the {required} problem class is missing")
+    _check(len(catalog["problem_groups"]["smooth_quadratic_10d"]["parameters"]) == 10, "the 10D smooth case does not have ten parameters")
     yolo_examples = catalog["problem_groups"]["yolo_detection"].get("examples", [])
     yolo_images = [item for item in yolo_examples if isinstance(item, dict) and item.get("kind") == "image"]
     _check(bool(yolo_images), "the YOLO problem has no training image example")
@@ -194,6 +195,48 @@ def _generator_checks() -> None:
         yolo_programs = [case["run_program"] for case in yolo_training["cases"]]
         _check(any("--family yolo_detection" in program for program in yolo_programs), "the YOLO run program is missing")
         _check(any("%(imgsz)" in program for program in yolo_programs), "the YOLO image size placeholder disappeared")
+        random_order = _run(
+            [
+                sys.executable,
+                str(GENERATOR),
+                "--problems", "smooth_quadratic_10d",
+                "--size", "tiny",
+                "--random",
+                "--dry-run",
+            ]
+        )
+        _check(random_order.returncode == 0, random_order.stderr.strip())
+        random_payload = json.loads(random_order.stdout)
+        _check(random_payload["auto_training"].get("randomize_order") is True, "--random did not enable random job order")
+        append_base = Path(tmp) / "append"
+        first_append = _run(
+            [
+                sys.executable,
+                str(GENERATOR),
+                "--problems", "math",
+                "--size", "tiny",
+                "--output-dir", str(append_base),
+                "--seeds", "1",
+                "--no-run",
+            ]
+        )
+        _check(first_append.returncode == 0, first_append.stderr.strip())
+        second_append = _run(
+            [
+                sys.executable,
+                str(GENERATOR),
+                "--problems", "math",
+                "--size", "tiny",
+                "--output-dir", str(append_base),
+                "--seeds", "2",
+                "--append",
+                "--no-run",
+            ]
+        )
+        _check(second_append.returncode == 0, second_append.stderr.strip())
+        appended = [path for path in append_base.parent.iterdir() if path.name.startswith("append__")]
+        _check(len(appended) == 1, "--append did not create exactly one new sibling run")
+        _check((append_base / "meta_optimizer_config.json").is_file(), "--append changed the original run folder")
 
 
 def main() -> int:

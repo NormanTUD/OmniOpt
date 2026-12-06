@@ -681,6 +681,18 @@
 			$groups = isset($learning["groups"]) && is_array($learning["groups"]) ? $learning["groups"] : array();
 			$best_by_group = isset($learning["best_model_by_group"]) && is_array($learning["best_model_by_group"]) ? $learning["best_model_by_group"] : array();
 			$cases_all = isset($learning["provenance"]["cases"]) && is_array($learning["provenance"]["cases"]) ? $learning["provenance"]["cases"] : array();
+			$case_primary_group = array();
+			foreach (array_keys($groups) as $group_for_primary) {
+				foreach ($cases_all as $case_for_primary) {
+					if (!is_array($case_for_primary) || !isset($case_for_primary["case_id"], $case_for_primary["auto_groups"]) || !is_array($case_for_primary["auto_groups"])) {
+						continue;
+					}
+					$case_id_for_primary = (string)$case_for_primary["case_id"];
+					if (!isset($case_primary_group[$case_id_for_primary]) && in_array((string)$group_for_primary, $case_for_primary["auto_groups"], true)) {
+						$case_primary_group[$case_id_for_primary] = (string)$group_for_primary;
+					}
+				}
+			}
 			$real_runs = isset($learning["real_runs"]) && is_array($learning["real_runs"]) ? $learning["real_runs"] : array();
 			$score_mode = isset($learning["score_mode"]) ? (string)$learning["score_mode"] : "best_so_far";
 			$model_count = isset($learning["models"]) && is_array($learning["models"]) ? count($learning["models"]) : 0;
@@ -723,6 +735,17 @@
 				$top_models = ao_l_top_models($model_scores, 6);
 				$best_model = isset($best_by_group[$group]) ? (string)$best_by_group[$group] : (count($top_models) ? $top_models[0]["model"] : "—");
 				$cases = ao_l_cases($learning, $group);
+				$case_details = array();
+				$case_elsewhere = array();
+				foreach ($cases as $case_for_detail) {
+					$case_id_for_detail = is_array($case_for_detail) && isset($case_for_detail["case_id"]) ? (string)$case_for_detail["case_id"] : "";
+					$primary_group_for_case = $case_id_for_detail !== "" && isset($case_primary_group[$case_id_for_detail]) ? $case_primary_group[$case_id_for_detail] : $group;
+					if ($primary_group_for_case === $group) {
+						$case_details[] = $case_for_detail;
+					} else {
+						$case_elsewhere[] = $case_for_detail;
+					}
+				}
 				$param_counts = array();
 				$objective_counts = array();
 				$runtimes = array();
@@ -792,24 +815,36 @@
 						</div>
 					<?php endforeach; ?>
 				</div>
-				<div class="ao_l_formula_grid">
-					<?php $formula_shown = 0; foreach ($cases as $case_for_formula): ?>
-						<?php if ($formula_shown >= 2 || !isset($case_for_formula["formula"]) || trim((string)$case_for_formula["formula"]) === "") { continue; } $formula_shown += 1; ?>
-						<div class="ao_l_formula">
-							<h4>Test problem · <?php echo ao_l_escape(isset($case_for_formula["case_id"]) ? $case_for_formula["case_id"] : ""); ?></h4>
-							<div class="ao_l_math"><?php echo ao_l_escape("\\[" . $case_for_formula["formula"] . "\\]"); ?></div>
-						</div>
-					<?php endforeach; ?>
-				</div>
-				<?php $anatomy_shown = 0; foreach ($cases as $case_for_anatomy): ?>
+				<?php $anatomy_shown = 0; foreach ($case_details as $case_for_anatomy): ?>
 					<?php if ($anatomy_shown >= 2) { break; } $anatomy_shown += 1; ?>
 					<div class="ao_l_case_anatomy">
-						<h3><?php echo ao_l_escape(isset($case_for_anatomy["case_id"]) ? $case_for_anatomy["case_id"] : "Case"); ?></h3>
-						<?php ao_l_render_model_structure($case_for_anatomy); ?>
-						<?php ao_l_render_parameter_space($case_for_anatomy, $top_models); ?>
+						<div class="ao_l_case_head">
+							<h3><?php echo ao_l_escape(isset($case_for_anatomy["case_id"]) ? $case_for_anatomy["case_id"] : "Case"); ?></h3>
+							<span><?php echo ao_l_escape(isset($case_for_anatomy["description"]) ? $case_for_anatomy["description"] : ""); ?></span>
+						</div>
+						<?php if (isset($case_for_anatomy["formula"]) && trim((string)$case_for_anatomy["formula"]) !== ""): ?>
+							<div class="ao_l_formula ao_l_case_formula">
+								<div class="ao_l_math"><?php echo ao_l_escape("\\[" . $case_for_anatomy["formula"] . "\\]"); ?></div>
+							</div>
+						<?php endif; ?>
+						<div class="ao_l_anatomy_pair">
+							<?php ao_l_render_model_structure($case_for_anatomy); ?>
+							<?php ao_l_render_parameter_space($case_for_anatomy, $top_models); ?>
+						</div>
 					</div>
 				<?php endforeach; ?>
-				<?php $spark_models = array_slice($top_models, 0, 3); $spark_case = count($cases) ? $cases[0] : null; ?>
+				<?php if (count($case_elsewhere)): ?>
+					<p class="ao_l_muted">Case details for <?php
+						$elsewhere_names = array();
+						foreach ($case_elsewhere as $case_for_elsewhere) {
+							$case_id_for_elsewhere = is_array($case_for_elsewhere) && isset($case_for_elsewhere["case_id"]) ? (string)$case_for_elsewhere["case_id"] : "";
+							$primary_for_elsewhere = $case_id_for_elsewhere !== "" && isset($case_primary_group[$case_id_for_elsewhere]) ? $case_primary_group[$case_id_for_elsewhere] : "";
+							$elsewhere_names[] = $case_id_for_elsewhere . ($primary_for_elsewhere !== "" ? " (" . $primary_for_elsewhere . ")" : "");
+						}
+						echo ao_l_escape(implode(", ", $elsewhere_names));
+					?> are shown only once under their primary class.</p>
+				<?php endif; ?>
+				<?php $spark_models = array_slice($top_models, 0, 3); $spark_case = count($case_details) ? $case_details[0] : null; ?>
 				<?php if ($spark_case !== null && count($spark_models)): ?>
 					<div class="ao_l_curves">
 						<?php foreach ($spark_models as $spark_model): ?>
@@ -825,9 +860,9 @@
 						<?php endforeach; ?>
 					</div>
 				<?php endif; ?>
-				<?php if (count($cases)): ?>
+				<?php if (count($case_details)): ?>
 					<div class="ao_l_examples">
-						<?php foreach (array_slice($cases, 0, 2) as $case_for_examples): ?>
+						<?php foreach (array_slice($case_details, 0, 2) as $case_for_examples): ?>
 							<?php ao_l_examples($case_for_examples); ?>
 						<?php endforeach; ?>
 					</div>
@@ -902,15 +937,22 @@
 								</div>
 							</div>
 						</div>
-						<?php if (isset($preview_case["formula"]) && trim((string)$preview_case["formula"]) !== ""): ?>
-							<div class="ao_l_formula">
-								<h4>Test problem · <?php echo ao_l_escape($preview_id); ?></h4>
-								<div class="ao_l_math"><?php echo ao_l_escape("\[" . $preview_case["formula"] . "\]"); ?></div>
+						<div class="ao_l_case_anatomy">
+							<div class="ao_l_case_head">
+								<h3><?php echo ao_l_escape($preview_id); ?></h3>
+								<span><?php echo ao_l_escape(isset($preview_group["title"]) ? $preview_group["title"] : ""); ?></span>
 							</div>
-						<?php endif; ?>
-						<?php ao_l_render_model_structure($preview_case); ?>
-						<?php ao_l_render_parameter_space($preview_case, array()); ?>
-						<div class="ao_l_examples"><?php ao_l_examples($preview_case); ?></div>
+							<?php if (isset($preview_case["formula"]) && trim((string)$preview_case["formula"]) !== ""): ?>
+								<div class="ao_l_formula ao_l_case_formula">
+									<div class="ao_l_math"><?php echo ao_l_escape("\[" . $preview_case["formula"] . "\]"); ?></div>
+								</div>
+							<?php endif; ?>
+							<div class="ao_l_anatomy_pair">
+								<?php ao_l_render_model_structure($preview_case); ?>
+								<?php ao_l_render_parameter_space($preview_case, array()); ?>
+							</div>
+							<div class="ao_l_examples"><?php ao_l_examples($preview_case); ?></div>
+						</div>
 					</article>
 				<?php endforeach; ?>
 			</div>

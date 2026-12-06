@@ -145,7 +145,7 @@ find runs/meta_optimizer/llm_tiny -maxdepth 1 -type f -printf '%f\n'
 ```bash
 .tools/create_meta_optimizer \
     --name all_classes \
-    --problems math,math_max,multi_objective,many_objective,noisy,plateau,discrete,tabular,neural_network,image_classification,image_generation,llm,simulation_3d,simulation_high_dim,yolo_detection \
+    --problems math,math_max,smooth_quadratic_5d,smooth_quadratic_10d,smooth_quadratic_20d,multi_objective,many_objective,noisy,plateau,discrete,tabular,neural_network,image_classification,image_generation,llm,simulation_3d,simulation_high_dim,yolo_detection \
     --all \
     --seeds 1,5,3 \
     --no-run
@@ -154,6 +154,27 @@ find runs/meta_optimizer/llm_tiny -maxdepth 1 -type f -printf '%f\n'
 `--all` creates a bundle with `tiny`, `small`, `medium` and `large` subfolders and one master `run.sh`. The really large `hpc` preset is opt-in: use `--hpc` or `--size hpc`. You can also select several sizes directly with `--size tiny,small,large`.
 
 Add `--no-run` if you only want the files. Use one class per run when you want to inspect that class alone.
+
+## Start several runs in parallel without overwriting
+
+An existing output folder is normally protected. Use `--append` (alias `--parallel`) to claim the normal folder when it is still free, or create a new, uniquely named sibling folder when it already exists. The existing run is never touched, so you can start several short runs from the same shell:
+
+```bash
+.tools/create_meta_optimizer --name all_classes --problems yolo_detection --size tiny --seeds 1,5,3 --append
+.tools/create_meta_optimizer --name all_classes --problems yolo_detection --size tiny --seeds 2,4,6 --append
+```
+
+This creates folders such as `all_classes__20261206T154209..._1234` next to `all_classes`.
+
+## Random execution order
+
+`--random-order` (alias `--random`) generates the complete case/setting/seed matrix, then shuffles the execution order. Nothing is skipped because of the shuffle, so a YOLO job can appear early and fill the learning cache while other classes are still running:
+
+```bash
+.tools/create_meta_optimizer --name all_classes --problems yolo_detection --size tiny --seeds 1,5,3 --random --append
+```
+
+The setting is stored as `randomize_order` in `auto_training_meta.json`, so `omniopt_auto_meta` also honors it when you start the generated `run.sh` later.
 
 ## YOLO object detection
 

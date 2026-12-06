@@ -247,6 +247,7 @@ def _auto_training_config(
         "strategy": "explicit_model_benchmark",
         "models": list(models),
         "seeds": list(seeds),
+        "randomize_order": bool(getattr(args, "randomize_order", False)),
         "max_eval": numbers["max_eval"],
         "num_random_steps": numbers["num_random_steps"],
         "num_parallel_jobs": numbers["num_parallel_jobs"],
@@ -380,6 +381,8 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser.add_argument("--run-mode", choices=("auto", "local", "slurm"), default=defaults["run_mode"], help="Execution mode.")
     parser.add_argument("--gpus", default=None, help="GPUs per worker. Default depends on mode and detection.")
     parser.add_argument("--force", action="store_true", help="Overwrite an existing output folder.")
+    parser.add_argument("--append", "--parallel", dest="append", action="store_true", help="Never overwrite an existing run: create a uniquely named sibling folder so several runs can be started in parallel.")
+    parser.add_argument("--random-order", "--random", dest="randomize_order", action="store_true", help="Generate every case/setting/seed job but execute the jobs in random order.")
     parser.add_argument("--dry-run", action="store_true", help="Print the plan and generated JSON without writing or running.")
     parser.add_argument("--no-run", action="store_true", help="Create the files but do not start the generated run.")
     parser.add_argument("--json", action="store_true", help="Print the generated configuration as JSON.")
@@ -455,6 +458,19 @@ def _size_plan(
     }
 
 
+def _unique_append_dir(path: Path) -> Path:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    for attempt in range(1000):
+        suffix = stamp if attempt == 0 else f"{stamp}_{attempt}"
+        candidate = path.with_name(f"{path.name}__{suffix}_{os.getpid()}")
+        try:
+            candidate.mkdir(parents=True, exist_ok=False)
+            return candidate
+        except FileExistsError:
+            continue
+    raise OSError(f"Could not create a unique append folder next to {path}")
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     catalog = _read_json(CATALOG)
     args = _parse_args(argv)
@@ -482,9 +498,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     seeds = _resolve_seeds(args, catalog["defaults"])
     models = _training_models()
     output_dir = Path(args.output_dir) if args.output_dir else REPO_ROOT / "runs" / "meta_optimizer" / args.name
-    if output_dir.exists() and not args.force:
+    if args.append and not args.force:
+        if output_dir.exists():
+            output_dir = _unique_append_dir(output_dir)
+            print(f"Appending new parallel run in: {output_dir}", file=sys.stderr)
+        else:
+            try:
+                output_dir.mkdir(parents=True, exist_ok=False)
+                print(f"Created new append run in: {output_dir}", file=sys.stderr)
+            except FileExistsError:
+                output_dir = _unique_append_dir(output_dir)
+                print(f"Appending new parallel run in: {output_dir}", file=sys.stderr)
+    elif output_dir.exists() and not args.force:
         print(f"Output folder already exists: {output_dir}", file=sys.stderr)
-        print("Use --force to overwrite it.", file=sys.stderr)
+        print("Use --force to overwrite it, or --append/--parallel to start another run without touching it.", file=sys.stderr)
         return 3
     created_at = datetime.now(timezone.utc).isoformat()
     multi = len(sizes) > 1
@@ -537,6 +564,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "problems": problems,
             "size": size,
             "run_mode": mode,
+            "randomize_order": bool(getattr(args, "randomize_order", False)),
             "warnings": plan["warnings"],
         }
         _write_json(target_dir / "manifest.json", manifest)
@@ -551,6 +579,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "run_mode": mode,
             "problems": problems,
             "generated_files": [f"{size}/run.sh" for size in sizes],
+            "randomize_order": bool(getattr(args, "randomize_order", False)),
             "warnings": all_warnings,
         }
         _write_json(output_dir / "manifest.json", bundle_manifest)

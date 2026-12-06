@@ -13,6 +13,7 @@ import csv
 import json
 import math
 import os
+import random
 import re
 import shlex
 import statistics
@@ -93,6 +94,7 @@ class MetaConfig:
     score_mode: str = "best_so_far"
     profile: str = "full"
     fork_sobol: bool = True
+    randomize_order: bool = False
 
 
 def auto_meta_safe_name(value: str) -> str:
@@ -427,6 +429,7 @@ def auto_meta_config_from_dict(
     if score_mode not in ("final", "best_so_far", "both"):
         raise ValueError("score_mode must be final, best_so_far or both.")
     fork_sobol = bool(_meta_cli_or_data(args, "fork_sobol", data, "fork_sobol", True))
+    randomize_order = bool(_meta_cli_or_data(args, "randomize_order", data, "randomize_order", False))
     if fork_sobol and int(max_eval) <= int(random_steps):
         raise ValueError("With SOBOL forking, max_eval must be greater than num_random_steps. Use --no-fork-sobol or increase max_eval.")
     known_settings = {setting.setting_id for setting in settings}
@@ -459,6 +462,7 @@ def auto_meta_config_from_dict(
         score_mode=score_mode,
         profile=profile,
         fork_sobol=fork_sobol,
+        randomize_order=randomize_order,
     )
 
 
@@ -1664,131 +1668,138 @@ def auto_meta_run(
     entries: List[Dict[str, Any]] = []
     skipped: List[Dict[str, Any]] = []
     total = len(config.cases) * len(config.settings) * len(config.seeds)
+    jobs = [
+        (case, seed, setting)
+        for case in config.cases
+        for seed in config.seeds
+        for setting in config.settings
+    ]
+    if config.randomize_order:
+        random.SystemRandom().shuffle(jobs)
+        printer("[auto-meta] random job order enabled")
     index = 0
-    for case in config.cases:
-        for seed in config.seeds:
-            for setting in config.settings:
-                skip_reason = auto_meta_model_skip_reason(
-                    setting.model or config.model,
-                    case,
-                    [*config.base_args, *case.extra_args, *setting.extra_args],
-                )
-                index += 1
-                experiment_name = auto_meta_safe_name(
-                    f"{config.meta_run_id}_{case.case_id}_{setting.setting_id}_s{seed}"
-                )
-                if skip_reason:
-                    skipped_entry = {
-                        "version": META_VERSION,
-                        "kind": "omniopt_auto_optimizer_meta_run_skipped",
-                        "meta_run_id": config.meta_run_id,
-                        "meta_run_name": config.meta_run_name,
-                        "case_id": case.case_id,
-                        "setting_id": setting.setting_id,
-                        "model": setting.model or config.model,
-                        "seed": seed,
-                        "reason": skip_reason,
-                    }
-                    skipped.append(skipped_entry)
-                    auto_meta_write_index(os.path.join(config.tools_dir, META_INDEX_FILENAME), [skipped_entry])
-                    printer(
-                        f"[auto-meta] {index}/{total} skip case={case.case_id} "
-                        f"setting={setting.setting_id} model={setting.model or config.model}: {skip_reason}"
-                    )
-                    continue
-                if config.fork_sobol and int(config.num_random_steps) > 0:
-                    command = auto_meta_build_fork_command(
-                        config, case, setting, seed, experiment_name
-                    )
-                    fork_mode = "exact_sobol"
-                else:
-                    command = auto_meta_build_command(config, case, setting, seed, experiment_name)
-                    fork_mode = "independent"
-                printer(
-                    f"[auto-meta] {index}/{total} case={case.case_id} "
-                    f"setting={setting.setting_id} seed={seed} fork={fork_mode}"
-                )
-                if config.dry_run:
-                    printer("[auto-meta] dry run: " + " ".join(shlex.quote(part) for part in command))
-                    continue
-                per_run_tools = os.path.join(config.output_dir, "run_tools", experiment_name)
-                os.makedirs(per_run_tools, exist_ok=True)
-                env = os.environ.copy()
-                env["OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR"] = per_run_tools
-                env["DONT_SHOW_DONT_INSTALL_MESSAGE"] = "1"
-                log_path = os.path.join(log_root, experiment_name + ".log")
-                started = time.time()
-                return_code, output_text = auto_meta_stream_command(command, env, log_path, printer)
-                elapsed = time.time() - started
-                run_folder = auto_meta_find_run_folder(run_root, experiment_name)
-                results_path = os.path.join(run_folder, META_RESULTS_FILENAME) if run_folder else ""
-                best_values = auto_meta_read_best_values(
-                    results_path,
-                    case.result_specs,
-                ) if run_folder else {}
-                measurements = auto_meta_read_measurements(
-                    results_path,
-                    case.result_specs,
-                    [str(parameter[0]) for parameter in case.parameters if parameter],
-                ) if run_folder else {}
-                parameter_features = auto_meta_parameter_features(case)
-                result_behavior = auto_meta_result_behavior(measurements)
-                success = return_code == 0 and bool(best_values)
-                run_manifest = auto_meta_load_json(
-                    os.path.join(run_folder, META_RUN_MANIFEST_FILENAME)
-                ) if run_folder else None
-                if not isinstance(run_manifest, dict):
-                    run_manifest = {}
-                error = ""
-                if not run_folder:
-                    error = "No OmniOpt run folder was created."
-                elif not best_values:
-                    error = "No completed result was found in the result file."
-                elif return_code != 0:
-                    error = f"OmniOpt exited with code {return_code}."
-                entry = {
-                    "version": META_VERSION,
-                    "kind": "omniopt_auto_optimizer_meta_run_instance",
-                    "meta_run_id": config.meta_run_id,
-                    "meta_run_name": config.meta_run_name,
-                    "case_id": case.case_id,
-                    "case_description": case.description,
-                    "auto_groups": list(case.auto_groups),
-                    "setting_id": setting.setting_id,
-                    "setting_description": setting.description,
-                    "model": setting.model or config.model,
-                    "seed": seed,
-                    "fork_mode": fork_mode,
-                    "run_index": index,
-                    "run_folder": os.path.abspath(run_folder) if run_folder else "",
-                    "output_dir": config.output_dir,
-                    "tools_dir": per_run_tools,
-                    "log_path": log_path,
-                    "command": " ".join(shlex.quote(part) for part in command),
-                    "exit_code": return_code,
-                    "success": success,
-                    "runtime_seconds": elapsed,
-                    "best_values": best_values,
-                    "result_modes": [mode for _, mode in case.result_specs],
-                    "measurements": measurements,
-                    "parameter_features": parameter_features,
-                    "result_behavior": result_behavior,
-                    "selected_model": run_manifest.get("selected_model", ""),
-                    "labels": run_manifest.get("labels", []),
-                    "n_observations": run_manifest.get("n_observations", 0),
-                    "explanation": run_manifest.get("explanation", []),
-                    "error": error,
-                    "output_tail": output_text.splitlines()[-20:],
-                }
-                entries.append(entry)
-                auto_meta_write_index(os.path.join(config.tools_dir, META_INDEX_FILENAME), entries[-1:])
-                live_stats = auto_meta_compute_stats(entries, config)
-                auto_meta_write_stats(live_stats, config.output_dir, config.tools_dir)
-                auto_meta_write_learning(
-                    auto_meta_build_learning(entries, config),
-                    config.output_dir,
-                    config.tools_dir,
-                )
+    for case, seed, setting in jobs:
+        skip_reason = auto_meta_model_skip_reason(
+            setting.model or config.model,
+            case,
+            [*config.base_args, *case.extra_args, *setting.extra_args],
+        )
+        index += 1
+        experiment_name = auto_meta_safe_name(
+            f"{config.meta_run_id}_{case.case_id}_{setting.setting_id}_s{seed}"
+        )
+        if skip_reason:
+            skipped_entry = {
+                "version": META_VERSION,
+                "kind": "omniopt_auto_optimizer_meta_run_skipped",
+                "meta_run_id": config.meta_run_id,
+                "meta_run_name": config.meta_run_name,
+                "case_id": case.case_id,
+                "setting_id": setting.setting_id,
+                "model": setting.model or config.model,
+                "seed": seed,
+                "reason": skip_reason,
+            }
+            skipped.append(skipped_entry)
+            auto_meta_write_index(os.path.join(config.tools_dir, META_INDEX_FILENAME), [skipped_entry])
+            printer(
+                f"[auto-meta] {index}/{total} skip case={case.case_id} "
+                f"setting={setting.setting_id} model={setting.model or config.model}: {skip_reason}"
+            )
+            continue
+        if config.fork_sobol and int(config.num_random_steps) > 0:
+            command = auto_meta_build_fork_command(
+                config, case, setting, seed, experiment_name
+            )
+            fork_mode = "exact_sobol"
+        else:
+            command = auto_meta_build_command(config, case, setting, seed, experiment_name)
+            fork_mode = "independent"
+        printer(
+            f"[auto-meta] {index}/{total} case={case.case_id} "
+            f"setting={setting.setting_id} seed={seed} fork={fork_mode}"
+        )
+        if config.dry_run:
+            printer("[auto-meta] dry run: " + " ".join(shlex.quote(part) for part in command))
+            continue
+        per_run_tools = os.path.join(config.output_dir, "run_tools", experiment_name)
+        os.makedirs(per_run_tools, exist_ok=True)
+        env = os.environ.copy()
+        env["OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR"] = per_run_tools
+        env["DONT_SHOW_DONT_INSTALL_MESSAGE"] = "1"
+        log_path = os.path.join(log_root, experiment_name + ".log")
+        started = time.time()
+        return_code, output_text = auto_meta_stream_command(command, env, log_path, printer)
+        elapsed = time.time() - started
+        run_folder = auto_meta_find_run_folder(run_root, experiment_name)
+        results_path = os.path.join(run_folder, META_RESULTS_FILENAME) if run_folder else ""
+        best_values = auto_meta_read_best_values(
+            results_path,
+            case.result_specs,
+        ) if run_folder else {}
+        measurements = auto_meta_read_measurements(
+            results_path,
+            case.result_specs,
+            [str(parameter[0]) for parameter in case.parameters if parameter],
+        ) if run_folder else {}
+        parameter_features = auto_meta_parameter_features(case)
+        result_behavior = auto_meta_result_behavior(measurements)
+        success = return_code == 0 and bool(best_values)
+        run_manifest = auto_meta_load_json(
+            os.path.join(run_folder, META_RUN_MANIFEST_FILENAME)
+        ) if run_folder else None
+        if not isinstance(run_manifest, dict):
+            run_manifest = {}
+        error = ""
+        if not run_folder:
+            error = "No OmniOpt run folder was created."
+        elif not best_values:
+            error = "No completed result was found in the result file."
+        elif return_code != 0:
+            error = f"OmniOpt exited with code {return_code}."
+        entry = {
+            "version": META_VERSION,
+            "kind": "omniopt_auto_optimizer_meta_run_instance",
+            "meta_run_id": config.meta_run_id,
+            "meta_run_name": config.meta_run_name,
+            "case_id": case.case_id,
+            "case_description": case.description,
+            "auto_groups": list(case.auto_groups),
+            "setting_id": setting.setting_id,
+            "setting_description": setting.description,
+            "model": setting.model or config.model,
+            "seed": seed,
+            "fork_mode": fork_mode,
+            "run_index": index,
+            "run_folder": os.path.abspath(run_folder) if run_folder else "",
+            "output_dir": config.output_dir,
+            "tools_dir": per_run_tools,
+            "log_path": log_path,
+            "command": " ".join(shlex.quote(part) for part in command),
+            "exit_code": return_code,
+            "success": success,
+            "runtime_seconds": elapsed,
+            "best_values": best_values,
+            "result_modes": [mode for _, mode in case.result_specs],
+            "measurements": measurements,
+            "parameter_features": parameter_features,
+            "result_behavior": result_behavior,
+            "selected_model": run_manifest.get("selected_model", ""),
+            "labels": run_manifest.get("labels", []),
+            "n_observations": run_manifest.get("n_observations", 0),
+            "explanation": run_manifest.get("explanation", []),
+            "error": error,
+            "output_tail": output_text.splitlines()[-20:],
+        }
+        entries.append(entry)
+        auto_meta_write_index(os.path.join(config.tools_dir, META_INDEX_FILENAME), entries[-1:])
+        live_stats = auto_meta_compute_stats(entries, config)
+        auto_meta_write_stats(live_stats, config.output_dir, config.tools_dir)
+        auto_meta_write_learning(
+            auto_meta_build_learning(entries, config),
+            config.output_dir,
+            config.tools_dir,
+        )
     manifest = {
         "version": META_VERSION,
         "kind": "omniopt_auto_optimizer_meta_run",
@@ -1859,6 +1870,7 @@ def auto_meta_build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--baseline-setting", default=None, help="Setting used for paired comparisons.")
     parser.add_argument("--score-mode", choices=("final", "best_so_far", "both"), default=None, help="Optimizer comparison metric: final best, best-so-far AUC, or both.")
     parser.add_argument("--no-fork-sobol", dest="fork_sobol", action="store_false", default=None, help="Run every setting independently instead of forking the same initial SOBOL points.")
+    parser.add_argument("--random-order", "--random", dest="randomize_order", action="store_true", default=None, help="Generate every case/setting/seed job but execute the jobs in random order.")
     parser.add_argument("--dry-run", action="store_true", help="Print commands without executing them.")
     parser.add_argument("--debug", action="store_true", help="Show a traceback for unexpected errors.")
     return parser

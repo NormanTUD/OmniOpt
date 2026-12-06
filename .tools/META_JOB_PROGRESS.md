@@ -133,7 +133,13 @@ next to it and uses the same measurement-first style.
 - [x] Added `yolo_detection` with a license-free synthetic YOLO dataset and
       optional real Ultralytics training on large/HPC GPU runs.
 - [x] Learning page shows training sample images, parameter bounds, best
-      observed parameter values and an abstract model/layer structure.
+      observed parameter values and an abstract model/layer structure. Case
+      details are shown only once across overlapping AUTO groups; parameters are
+      columns and models are rows; model layers run top-to-bottom beside them.
+- [x] Added `smooth_quadratic_5d`, `smooth_quadratic_10d` and
+      `smooth_quadratic_20d` for smoother dimensionality coverage.
+- [x] Added `--append`/`--parallel` for non-overwriting parallel runs and
+      `--random-order`/`--random` for a shuffled but complete job schedule.
 - [ ] Host validation: PHP syntax, browser rendering, copied meta-job command,
       real `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and
       large HPC learning runs.

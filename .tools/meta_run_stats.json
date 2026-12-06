@@ -455,12 +455,12 @@
       },
       "counts": {
         "cases": 8,
-        "individual_runs": 5,
+        "individual_runs": 6,
         "seeds": 1,
         "settings": 16,
-        "successful_runs": 3
+        "successful_runs": 4
       },
-      "generated_at": "2026-12-06T12:23:36Z",
+      "generated_at": "2026-12-06T12:26:13Z",
       "groups": [
         {
           "case_id": "math",
@@ -588,6 +588,32 @@
             }
           },
           "setting_id": "OPTUNA_CMAES",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        },
+        {
+          "case_id": "math",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.0181817754,
+              "best": 6.52220313372,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": -6.504021358319999,
+              "improvement_ci95": 0.0,
+              "max": 6.52220313372,
+              "mean": 6.52220313372,
+              "median": 6.52220313372,
+              "min": 6.52220313372,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": -35772.201642750464,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "OPTUNA_GP",
           "success_count": 1,
           "success_rate": 1.0,
           "total": 1

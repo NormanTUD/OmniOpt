@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Check that GUI meta-job data is shared and rendered like normal results."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+SHARE_PATH = REPO_ROOT / "omniopt_share"
+SHARE_FUNCTIONS = REPO_ROOT / ".gui" / "share_functions.php"
+SHARE_PAGE = REPO_ROOT / ".gui" / "share.php"
+SHARE_SERVER = REPO_ROOT / ".gui" / "share_internal.php"
+
+
+def _load_share() -> Any:
+    loader = SourceFileLoader("meta_optimizer_share_test", str(SHARE_PATH))
+    module = loader.load_module()
+    sys.modules[loader.name] = module
+    return module
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def test_shareable_files() -> None:
+    share = _load_share()
+    with tempfile.TemporaryDirectory(prefix="meta_share_") as tmp_dir:
+        run_dir = Path(tmp_dir) / "run"
+        run_dir.mkdir()
+        (run_dir / "results.csv").write_text(
+            "trial_index,trial_status,SCORE\n0,COMPLETED,1.0\n", encoding="utf-8"
+        )
+        (run_dir / "meta_trials.csv").write_text(
+            "timestamp,trial_signature,score,param_model\n2026-01-01T00:00:00+0000,abc,1.0,TPE\n",
+            encoding="utf-8",
+        )
+        manifest = {
+            "version": 1,
+            "kind": "omniopt_meta_optimizer",
+            "name": "unit_meta",
+            "trial_count": 1,
+            "best_trial": {"score": 1.0, "parameters": {"model": "TPE"}},
+        }
+        (run_dir / "meta_optimizer_meta.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (run_dir / "meta_job_summary.json").write_text(json.dumps(manifest), encoding="utf-8")
+        trials = run_dir / "meta_trials"
+        trials.mkdir()
+        (trials / "trial_abc_12345678.json").write_text(
+            json.dumps({"kind": "omniopt_meta_optimizer_trial", "score": 1.0}), encoding="utf-8"
+        )
+        files = share.collect_shareable_files(str(run_dir))
+        paths = {str(item["archive_path"]) for item in files}
+        _check("meta_optimizer_meta.json" in paths, "the meta optimizer manifest is not shared")
+        _check("meta_job_summary.json" in paths, "the meta job summary is not shared")
+        _check("meta_trials.csv" in paths, "the meta trials CSV is not shared")
+        _check("meta_trials/trial_abc_12345678.json" in paths, "live meta trial JSON is not shared")
+        built = share.build_manifest(
+            run_dir=str(run_dir),
+            user_id="test_user",
+            experiment_name="meta_share",
+            update=False,
+            update_uuid=None,
+            password=None,
+            send_single_runs=True,
+            include_state_files=False,
+        )
+        names = {str(item["archive_path"]) for item in built["files"]}
+        _check("meta_optimizer_meta.json" in names, "the meta manifest is missing from the share manifest")
+        _check("results.csv" in names, "the normal result file was lost")
+
+
+def test_share_tabs() -> None:
+    functions = SHARE_FUNCTIONS.read_text(encoding="utf-8")
+    page = SHARE_PAGE.read_text(encoding="utf-8")
+    server = SHARE_SERVER.read_text(encoding="utf-8")
+    _check("function add_meta_optimizer_tab(" in functions, "the meta optimizer tab function is missing")
+    _check("add_meta_optimizer_tab($tabs, $warnings, $run_dir)" in page, "the share page does not add the meta tab")
+    _check("Meta optimizer" in functions and "Meta trials" in functions, "the meta summary/trials tabs are missing")
+    _check("tab_meta_optimizer_group" in page, "the meta tabs are not grouped")
+    _check("meta_optimizer_meta.json" in functions, "the share tab does not read the meta manifest")
+    _check("meta_trials.csv" in functions, "the share tab does not use the meta trial CSV")
+    _check("meta_trials.csv" in server, "the share server does not accept the meta trial CSV")
+    _check("meta_trials:" in functions, "the live-share version ignores live meta trials")
+
+
+def main() -> int:
+    print("[meta-share] checking shareable meta-job files")
+    test_shareable_files()
+    print("[meta-share] checking share tabs and live version")
+    test_share_tabs()
+    print("[meta-share] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[meta-share] FAILED: {error}")
+        sys.exit(1)
+    except Exception as error:
+        print(f"[meta-share] ERROR: {error}")
+        raise

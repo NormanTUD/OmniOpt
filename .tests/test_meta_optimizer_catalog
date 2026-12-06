@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Check the multi-run catalog, problem families and generator contract."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, Dict, List
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+CATALOG = REPO_ROOT / ".tools" / "meta_optimizer_catalog.json"
+PROBLEMS = REPO_ROOT / ".tools" / "meta_problem.py"
+GENERATOR = REPO_ROOT / ".tools" / "create_meta_optimizer"
+
+
+def _check(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+def _read_json(path: Path) -> Dict[str, Any]:
+    with open(path, mode="r", encoding="utf-8") as stream:
+        data = json.load(stream)
+    _check(isinstance(data, dict), f"{path} is not a JSON object")
+    return data
+
+
+def _run(command: List[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, cwd=str(REPO_ROOT), capture_output=True, text=True, timeout=120, check=False)
+
+
+def _catalog_checks() -> None:
+    print("[meta-catalog] step 1/4: catalog shape")
+    catalog = _read_json(CATALOG)
+    _check(isinstance(catalog.get("sizes"), dict) and catalog["sizes"], "sizes are missing")
+    _check("tiny" in catalog["sizes"], "the tiny size is missing")
+    _check(isinstance(catalog.get("problem_groups"), dict) and catalog["problem_groups"], "problem groups are missing")
+    _check(isinstance(catalog.get("meta_parameters"), dict) and catalog["meta_parameters"], "meta parameters are missing")
+    for name, parameter in catalog["meta_parameters"].items():
+        _check(str(parameter.get("flag", "")).startswith("--"), f"{name} has no flag")
+        _check(parameter.get("type") in ("int", "float", "choice", "string"), f"{name} has an unknown type")
+        _check("default" in parameter, f"{name} has no default")
+        _check(parameter.get("omit_if_default") is True, f"{name} must omit its default from commands")
+
+
+def _problem_checks() -> None:
+    print("[meta-catalog] step 2/4: problem families")
+    catalog = _read_json(CATALOG)
+    completed = _run([sys.executable, str(PROBLEMS), "--list"])
+    _check(completed.returncode == 0, completed.stderr.strip())
+    families = json.loads(completed.stdout)
+    for name, group in catalog["problem_groups"].items():
+        family = str(group.get("family", ""))
+        _check(family in families, f"{name} points to unknown family {family}")
+        _check(str(group.get("run_program", "")).startswith("python3 .tools/meta_problem.py"), f"{name} has no portable run program")
+        _check(isinstance(group.get("parameters"), list) and group["parameters"], f"{name} has no parameters")
+        _check(isinstance(group.get("result_names"), list) and group["result_names"], f"{name} has no result names")
+        catalog_params = [str(row[0]) for row in group["parameters"]]
+        family_params = [str(row["name"]) for row in families[family]["parameters"]]
+        _check(catalog_params == family_params, f"{name} parameters drift from {family}")
+
+
+def _problem_run() -> None:
+    print("[meta-catalog] step 3/4: synthetic problem families")
+    completed = _run([sys.executable, str(PROBLEMS), "--self-check"])
+    _check(completed.returncode == 0, completed.stderr.strip())
+    _check("OK" in completed.stdout, "the problem self-check did not report success")
+
+
+def _generator_checks() -> None:
+    print("[meta-catalog] step 4/4: generator contract")
+    with tempfile.TemporaryDirectory(prefix="oo_meta_catalog_") as tmp:
+        output = Path(tmp) / "generated"
+        completed = _run(
+            [
+                sys.executable,
+                str(GENERATOR),
+                "--problems", "math,neural_network",
+                "--size", "tiny",
+                "--name", "catalog_check",
+                "--output-dir", str(output),
+            ]
+        )
+        _check(completed.returncode == 0, completed.stderr.strip())
+        for name in ("meta_optimizer_config.json", "auto_training_meta.json", "manifest.json", "run.sh"):
+            _check((output / name).is_file(), f"{name} was not generated")
+        _check((output / "run.sh").stat().st_mode & 0o111, "run.sh is not executable")
+        config = _read_json(output / "meta_optimizer_config.json")
+        _check(set(config["problems"]) == {"math", "neural_network"}, "the selected problems were not written")
+        _check(config["meta_parameters"]["model"]["omit_if_default"] is True, "default omission is not carried over")
+        training = _read_json(output / "auto_training_meta.json")
+        programs = [case["run_program"] for case in training["cases"]]
+        _check(all("%(size)" not in program for program in programs), "the size placeholder was not resolved")
+        _check(any("%(x)" in program for program in programs), "the math parameter placeholders disappeared")
+        dry = _run(
+            [
+                sys.executable,
+                str(GENERATOR),
+                "--problems", "llm",
+                "--size", "hpc",
+                "--dry-run",
+            ]
+        )
+        _check(dry.returncode == 0, dry.stderr.strip())
+        dry_payload = json.loads(dry.stdout)
+        _check(bool(dry_payload["config"]["warnings"]), "the hardware safety warnings are missing")
+
+
+def main() -> int:
+    _catalog_checks()
+    _problem_checks()
+    _problem_run()
+    _generator_checks()
+    print("[meta-catalog] all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except AssertionError as error:
+        print(f"[meta-catalog] FAIL: {error}", file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        print(f"[meta-catalog] ERROR: {error}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)

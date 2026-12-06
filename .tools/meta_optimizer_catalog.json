@@ -1,0 +1,262 @@
+{
+  "version": 1,
+  "comment": "Problem catalog for the multi-run feature. AUTO group names refer to .tools/auto_optimizer_defaults.json. Run programs are synthetic by default so laptops and CI stay safe.",
+  "defaults": {
+    "problems": ["math", "tabular"],
+    "size": "tiny",
+    "seeds": [1, 2],
+    "max_eval": 8,
+    "num_random_steps": 2,
+    "num_parallel_jobs": 1,
+    "run_mode": "local"
+  },
+  "safety": {
+    "ram_fraction": 0.35,
+    "cpu_fraction": 0.5,
+    "gpu_memory_fraction": 0.8,
+    "max_parallel_jobs": 4,
+    "max_slurm_jobs": 4,
+    "warn_only": true
+  },
+  "sizes": {
+    "tiny": {
+      "max_eval": 8,
+      "num_random_steps": 2,
+      "inner_max_eval": 6,
+      "inner_random_steps": 2,
+      "num_parallel_jobs": 1,
+      "mem_gb": 1,
+      "time": "00:05:00",
+      "worker_timeout": 300
+    },
+    "small": {
+      "max_eval": 16,
+      "num_random_steps": 3,
+      "inner_max_eval": 10,
+      "inner_random_steps": 3,
+      "num_parallel_jobs": 2,
+      "mem_gb": 2,
+      "time": "00:15:00",
+      "worker_timeout": 900
+    },
+    "medium": {
+      "max_eval": 32,
+      "num_random_steps": 4,
+      "inner_max_eval": 20,
+      "inner_random_steps": 4,
+      "num_parallel_jobs": 4,
+      "mem_gb": 8,
+      "time": "01:00:00",
+      "worker_timeout": 3600
+    },
+    "hpc": {
+      "max_eval": 64,
+      "num_random_steps": 6,
+      "inner_max_eval": 40,
+      "inner_random_steps": 6,
+      "num_parallel_jobs": 4,
+      "mem_gb": 16,
+      "time": "02:00:00",
+      "worker_timeout": 7200
+    }
+  },
+  "meta_parameters": {
+    "model": {
+      "flag": "--model",
+      "type": "choice",
+      "default": "AUTO",
+      "values": ["AUTO", "BOTORCH_MODULAR", "BO_MIXED", "TPE", "OPTUNA_TPE", "RANDOMFOREST", "SAASBO", "SOBOL"],
+      "omit_if_default": true,
+      "description": "Outer model for the multi-run layer."
+    },
+    "num_random_steps": {
+      "flag": "--num_random_steps",
+      "type": "int",
+      "default": 2,
+      "min": 1,
+      "max": 20,
+      "omit_if_default": true,
+      "description": "Fixed SOBOL steps before the outer model starts."
+    },
+    "auto_optimizer_min_observations": {
+      "flag": "--auto_optimizer_min_observations",
+      "type": "int",
+      "default": 4,
+      "min": 1,
+      "max": 16,
+      "omit_if_default": true,
+      "description": "Completed trials before AUTO may switch models."
+    },
+    "auto_optimizer_performance_bonus": {
+      "flag": "--auto_optimizer_performance_bonus",
+      "type": "float",
+      "default": 0.25,
+      "min": 0.0,
+      "max": 1.0,
+      "omit_if_default": true,
+      "description": "Bonus for models that already performed well in this run."
+    },
+    "auto_optimizer_hysteresis_margin": {
+      "flag": "--auto_optimizer_hysteresis_margin",
+      "type": "float",
+      "default": 0.03,
+      "min": 0.0,
+      "max": 0.2,
+      "omit_if_default": true,
+      "description": "Required improvement before AUTO changes the model."
+    },
+    "auto_optimizer_exploration_jitter": {
+      "flag": "--auto_optimizer_exploration_jitter",
+      "type": "float",
+      "default": 0.03,
+      "min": 0.0,
+      "max": 0.2,
+      "omit_if_default": true,
+      "description": "Deterministic jitter that avoids always picking the same tie winner."
+    }
+  },
+  "problem_groups": {
+    "math": {
+      "title": "Simple math",
+      "family": "math",
+      "auto_groups": ["cheap_local", "smooth_low_dimensional"],
+      "supports": ["cpu", "gpu", "slurm"],
+      "run_program": "python3 .tools/meta_problem.py --family math --size %(size) --x %(x) --y %(y)",
+      "parameters": [
+        ["x", "range", "-5", "5", "float"],
+        ["y", "range", "-5", "5", "float"]
+      ],
+      "result_names": ["loss=min"],
+      "synthetic": {"name": "generated_math", "downloaded": false},
+      "real_datasets": []
+    },
+    "tabular": {
+      "title": "Tabular regression",
+      "family": "tabular",
+      "auto_groups": ["cheap_local", "smooth_low_dimensional"],
+      "supports": ["cpu", "gpu", "slurm"],
+      "run_program": "python3 .tools/meta_problem.py --family tabular --size %(size) --learning_rate %(learning_rate) --epochs %(epochs) --regularization %(regularization)",
+      "parameters": [
+        ["learning_rate", "range", "0.00001", "1", "float"],
+        ["epochs", "range", "1", "200", "int"],
+        ["regularization", "range", "0", "1", "float"]
+      ],
+      "result_names": ["loss=min"],
+      "synthetic": {"name": "generated_linear_regression", "downloaded": false},
+      "real_datasets": ["iris", "wine", "california_housing"]
+    },
+    "neural_network": {
+      "title": "Small neural network",
+      "family": "neural_network",
+      "auto_groups": ["neural_network_training"],
+      "supports": ["cpu", "gpu", "slurm"],
+      "run_program": "python3 .tools/meta_problem.py --family neural_network --size %(size) --hidden %(hidden) --learning_rate %(learning_rate) --epochs %(epochs) --dropout %(dropout) --weight_decay %(weight_decay)",
+      "parameters": [
+        ["hidden", "range", "1", "128", "int"],
+        ["learning_rate", "range", "0.00001", "1", "float"],
+        ["epochs", "range", "1", "200", "int"],
+        ["dropout", "range", "0", "0.9", "float"],
+        ["weight_decay", "range", "0", "0.1", "float"]
+      ],
+      "result_names": ["loss=min"],
+      "synthetic": {"name": "generated_mlp_regression", "downloaded": false},
+      "real_datasets": ["iris", "wine"]
+    },
+    "image_classification": {
+      "title": "Small image classification",
+      "family": "image_classification",
+      "auto_groups": ["neural_network_training"],
+      "supports": ["cpu", "gpu", "slurm"],
+      "run_program": "python3 .tools/meta_problem.py --family image_classification --size %(size) --hidden %(hidden) --learning_rate %(learning_rate) --epochs %(epochs) --dropout %(dropout) --weight_decay %(weight_decay)",
+      "parameters": [
+        ["hidden", "range", "1", "128", "int"],
+        ["learning_rate", "range", "0.00001", "1", "float"],
+        ["epochs", "range", "1", "200", "int"],
+        ["dropout", "range", "0", "0.9", "float"],
+        ["weight_decay", "range", "0", "0.1", "float"]
+      ],
+      "result_names": ["loss=min"],
+      "synthetic": {"name": "generated_image_patches", "downloaded": false},
+      "real_datasets": ["mnist", "fashion_mnist", "cifar10"]
+    },
+    "image_generation": {
+      "title": "Small image generation",
+      "family": "image_generation",
+      "auto_groups": ["neural_network_training"],
+      "supports": ["cpu", "gpu", "slurm"],
+      "run_program": "python3 .tools/meta_problem.py --family image_generation --size %(size) --latent_dim %(latent_dim) --learning_rate %(learning_rate) --steps %(steps) --noise %(noise)",
+      "parameters": [
+        ["latent_dim", "range", "1", "64", "int"],
+        ["learning_rate", "range", "0.00001", "1", "float"],
+        ["steps", "range", "1", "200", "int"],
+        ["noise", "range", "0", "1", "float"]
+      ],
+      "result_names": ["loss=min"],
+      "synthetic": {"name": "generated_image_reconstruction", "downloaded": false},
+      "real_datasets": ["mnist", "fashion_mnist"]
+    },
+    "llm": {
+      "title": "Small language model surrogate",
+      "family": "llm",
+      "auto_groups": ["llm_hyperparameters", "expensive_hpc"],
+      "supports": ["cpu", "gpu", "slurm"],
+      "run_program": "python3 .tools/meta_problem.py --family llm --size %(size) --learning_rate %(learning_rate) --batch_size %(batch_size) --warmup %(warmup) --dropout %(dropout) --weight_decay %(weight_decay) --seq_len %(seq_len) --layers %(layers) --temperature %(temperature) --top_p %(top_p)",
+      "parameters": [
+        ["learning_rate", "range", "0.000001", "0.1", "float"],
+        ["batch_size", "range", "1", "512", "int"],
+        ["warmup", "range", "0", "5000", "int"],
+        ["dropout", "range", "0", "0.9", "float"],
+        ["weight_decay", "range", "0", "0.1", "float"],
+        ["seq_len", "range", "8", "4096", "int"],
+        ["layers", "range", "1", "48", "int"],
+        ["temperature", "range", "0.05", "2", "float"],
+        ["top_p", "range", "0.05", "1", "float"]
+      ],
+      "result_names": ["loss=min"],
+      "synthetic": {"name": "generated_llm_surrogate", "downloaded": false},
+      "real_datasets": ["tiny_shakespeare", "tinystories_tiny"]
+    },
+    "simulation_3d": {
+      "title": "Three dimensional simulation",
+      "family": "simulation_3d",
+      "auto_groups": ["simulation_3d", "expensive_hpc"],
+      "supports": ["cpu", "gpu", "slurm"],
+      "run_program": "python3 .tools/meta_problem.py --family simulation_3d --size %(size) --resolution %(resolution) --steps %(steps) --conductivity %(conductivity) --dt %(dt) --source %(source) --cooling %(cooling)",
+      "parameters": [
+        ["resolution", "range", "4", "64", "int"],
+        ["steps", "range", "1", "200", "int"],
+        ["conductivity", "range", "0", "1", "float"],
+        ["dt", "range", "0.000001", "0.1", "float"],
+        ["source", "range", "0", "10", "float"],
+        ["cooling", "range", "0", "1", "float"]
+      ],
+      "result_names": ["loss=min"],
+      "synthetic": {"name": "generated_heat_equation", "downloaded": false},
+      "real_datasets": []
+    },
+    "simulation_high_dim": {
+      "title": "High dimensional simulation",
+      "family": "simulation_high_dim",
+      "auto_groups": ["high_dimensional_simulation", "high_dimensional"],
+      "supports": ["cpu", "gpu", "slurm"],
+      "run_program": "python3 .tools/meta_problem.py --family simulation_high_dim --size %(size) --x0 %(x0) --x1 %(x1) --x2 %(x2) --x3 %(x3) --x4 %(x4) --x5 %(x5) --x6 %(x6) --x7 %(x7) --x8 %(x8) --x9 %(x9) --x10 %(x10) --x11 %(x11)",
+      "parameters": [
+        ["x0", "range", "-5", "5", "float"],
+        ["x1", "range", "-5", "5", "float"],
+        ["x2", "range", "-5", "5", "float"],
+        ["x3", "range", "-5", "5", "float"],
+        ["x4", "range", "-5", "5", "float"],
+        ["x5", "range", "-5", "5", "float"],
+        ["x6", "range", "-5", "5", "float"],
+        ["x7", "range", "-5", "5", "float"],
+        ["x8", "range", "-5", "5", "float"],
+        ["x9", "range", "-5", "5", "float"],
+        ["x10", "range", "-5", "5", "float"],
+        ["x11", "range", "-5", "5", "float"]
+      ],
+      "result_names": ["loss=min"],
+      "synthetic": {"name": "generated_sparse_high_dim", "downloaded": false},
+      "real_datasets": []
+    }
+  }
+}

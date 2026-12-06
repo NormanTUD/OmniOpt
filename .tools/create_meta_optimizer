@@ -1,0 +1,404 @@
+#!/usr/bin/env python3
+"""Create a safe multi-run configuration from the problem catalog.
+
+The generated files live below runs/meta_optimizer by default. The script never
+writes into the repository root. Every value has an argparse flag and a sane
+default from .tools/meta_optimizer_catalog.json.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+THIS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = THIS_DIR.parent
+CATALOG = THIS_DIR / "meta_optimizer_catalog.json"
+
+
+def _read_json(path: Path) -> Dict[str, Any]:
+    with open(path, mode="r", encoding="utf-8") as stream:
+        data = json.load(stream)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} does not contain a JSON object")
+    return data
+
+
+def _write_text(path: Path, text: str, mode: int = 0o644) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, mode="w", encoding="utf-8") as stream:
+        stream.write(text)
+    os.chmod(path, mode)
+
+
+def _write_json(path: Path, data: Any) -> None:
+    _write_text(path, json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
+def _ram_gb() -> float:
+    try:
+        for line in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines():
+            if line.startswith("MemTotal:"):
+                return float(line.split()[1]) / (1024.0 * 1024.0)
+    except OSError:
+        pass
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1024.0 ** 3)
+    except (ValueError, OSError):
+        return 0.0
+
+
+def _gpu_info() -> List[Dict[str, Any]]:
+    if shutil.which("nvidia-smi") is None:
+        return []
+    command = [
+        "nvidia-smi",
+        "--query-gpu=name,memory.total",
+        "--format=csv,noheader,nounits",
+    ]
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if completed.returncode != 0:
+        return []
+    result: List[Dict[str, Any]] = []
+    for line in completed.stdout.splitlines():
+        parts = [part.strip() for part in line.split(",")]
+        if len(parts) >= 2:
+            try:
+                memory = float(parts[1]) / 1024.0
+            except ValueError:
+                memory = 0.0
+            result.append({"name": parts[0], "memory_gb": memory})
+    return result
+
+
+def _slurm_info() -> Dict[str, Any]:
+    return {
+        "sbatch": shutil.which("sbatch") is not None,
+        "partition": os.environ.get("SLURM_PARTITION", os.environ.get("OMNIOPT_HPC_PARTITION", "")),
+        "job_id": os.environ.get("SLURM_JOB_ID", ""),
+        "cluster": os.environ.get("SLURM_CLUSTER_NAME", ""),
+    }
+
+
+def _split_problems(values: Sequence[str]) -> List[str]:
+    result: List[str] = []
+    for value in values:
+        for part in str(value).split(","):
+            name = part.strip()
+            if name and name not in result:
+                result.append(name)
+    return result
+
+
+def _seeds(values: Sequence[int] | None, fallback: Sequence[int]) -> List[int]:
+    if values:
+        return [int(value) for value in values]
+    return [int(value) for value in fallback]
+
+
+def _safe_numbers(catalog: Dict[str, Any], size_name: str, hardware: Dict[str, Any], mode: str) -> Tuple[Dict[str, int], List[str]]:
+    size = catalog["sizes"][size_name]
+    safety = catalog["safety"]
+    warnings: List[str] = []
+    cpus = max(1, int(hardware["cpu_count"]))
+    ram = float(hardware["ram_gb"])
+    safe_cpu_jobs = max(1, int(cpus * float(safety["cpu_fraction"])))
+    job_cap = int(safety["max_slurm_jobs"] if mode == "slurm" else safety["max_parallel_jobs"])
+    safe_jobs = max(1, min(int(size["num_parallel_jobs"]), safe_cpu_jobs, job_cap))
+    requested_mem = int(size["mem_gb"])
+    safe_mem = requested_mem
+    if ram > 0.0:
+        safe_mem = max(1, min(requested_mem, int(ram * float(safety["ram_fraction"]))))
+    if int(size["num_parallel_jobs"]) > safe_jobs:
+        warnings.append(
+            "The selected size asks for more parallel jobs than this machine can safely run. "
+            f"Using {safe_jobs} instead of {size['num_parallel_jobs']}."
+        )
+    if requested_mem > safe_mem:
+        warnings.append(
+            "The selected size asks for more memory than the safe share of this machine. "
+            f"Using {safe_mem} GB instead of {requested_mem} GB."
+        )
+    if size_name in ("medium", "hpc") and mode != "slurm":
+        warnings.append(
+            "A medium or HPC sized multi-run is usually better on Slurm. "
+            "The local run will still work, but it may be slow."
+        )
+    if size_name == "hpc" and not hardware["slurm"]["sbatch"]:
+        warnings.append(
+            "No sbatch was found. The HPC size is a budget suggestion and will run locally only if you force it."
+        )
+    if size_name in ("medium", "hpc") and not hardware["gpus"]:
+        warnings.append(
+            "No GPU was detected. The selected size will use CPU only and can take much longer."
+        )
+    if ram and ram < 4.0 and size_name != "tiny":
+        warnings.append("Less than 4 GB RAM was detected. Prefer --size tiny.")
+    return {
+        "num_parallel_jobs": safe_jobs,
+        "mem_gb": safe_mem,
+        "time": str(size["time"]),
+        "worker_timeout": int(size["worker_timeout"]),
+        "max_eval": int(size["max_eval"]),
+        "num_random_steps": int(size["num_random_steps"]),
+        "inner_max_eval": int(size["inner_max_eval"]),
+        "inner_random_steps": int(size["inner_random_steps"]),
+    }, warnings
+
+
+def _replace_size(template: str, size_name: str) -> str:
+    return template.replace("%(size)", size_name)
+
+
+def _cases(catalog: Dict[str, Any], problems: Sequence[str], size_name: str) -> List[Dict[str, Any]]:
+    cases: List[Dict[str, Any]] = []
+    for name in problems:
+        group = catalog["problem_groups"][name]
+        cases.append(
+            {
+                "id": name,
+                "description": str(group["title"]),
+                "parameters": copy.deepcopy(group["parameters"]),
+                "run_program": _replace_size(str(group["run_program"]), size_name),
+                "result_names": copy.deepcopy(group["result_names"]),
+                "extra_args": [],
+            }
+        )
+    return cases
+
+
+def _auto_training_config(
+    args: argparse.Namespace,
+    catalog: Dict[str, Any],
+    problems: Sequence[str],
+    numbers: Dict[str, int],
+    mode: str,
+    seeds: Sequence[int],
+) -> Dict[str, Any]:
+    return {
+        "meta_run_name": f"{args.name}_auto_training",
+        "model": "AUTO",
+        "seeds": list(seeds),
+        "max_eval": numbers["max_eval"],
+        "num_random_steps": numbers["num_random_steps"],
+        "num_parallel_jobs": numbers["num_parallel_jobs"],
+        "baseline_setting": "default",
+        "base_args": [
+            "--run_mode", mode,
+            "--mem_gb", str(numbers["mem_gb"]),
+            "--time", str(numbers["time"]),
+            "--worker_timeout", str(numbers["worker_timeout"]),
+            "--no_sleep",
+        ],
+        "cases": _cases(catalog, problems, args.size),
+        "settings": [
+            {"id": "default", "description": "Central defaults", "extra_args": []},
+            {
+                "id": "early_switch",
+                "description": "Switch earlier to the measured best model",
+                "extra_args": ["--auto_optimizer_min_observations", "1", "--auto_optimizer_hysteresis_margin", "0"],
+            },
+            {
+                "id": "explore_more",
+                "description": "Prefer exploration for longer",
+                "extra_args": ["--auto_optimizer_exploration_jitter", "0.1"],
+            },
+        ],
+    }
+
+
+def _run_script(args: argparse.Namespace, numbers: Dict[str, int], mode: str, warnings: Sequence[str], seeds: Sequence[int]) -> str:
+    seed_text = ",".join(str(seed) for seed in seeds)
+    warning_lines = "\n".join(f"# WARNING: {warning}" for warning in warnings)
+    gpus = str(args.gpus if args.gpus is not None else ("1" if mode == "slurm" else "0"))
+    lines = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
+        'REPO_ROOT="${REPO_ROOT:-$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || pwd)}"',
+        'cd "$REPO_ROOT"',
+        warning_lines,
+        'python3 .tools/meta_problem.py --self-check',
+        f'./omniopt_auto_meta --config "$SCRIPT_DIR/auto_training_meta.json" --seeds "{seed_text}" --output-dir "$SCRIPT_DIR/auto_training_runs"',
+        "python3 .tests/test_auto_optimizer_hpc_metrics \\",
+        f"    --run-mode {shlex.quote(mode)} \\",
+        f"    --max-eval {numbers['max_eval']} \\",
+        f"    --num-random-steps {numbers['num_random_steps']} \\",
+        f"    --inner-max-eval {numbers['inner_max_eval']} \\",
+        f"    --inner-random-steps {numbers['inner_random_steps']} \\",
+        f"    --num-parallel-jobs {numbers['num_parallel_jobs']} \\",
+        f"    --gpus {shlex.quote(gpus)} \\",
+        f"    --mem-gb {numbers['mem_gb']} \\",
+        f"    --time {shlex.quote(numbers['time'])} \\",
+        f"    --worker-timeout {numbers['worker_timeout']} \\",
+        '    --output-dir "$SCRIPT_DIR/auto_self_tuning"',
+        "",
+    ]
+    return "\n".join(line for line in lines if line != "")
+
+
+def _catalog_summary(catalog: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "version": catalog.get("version", 1),
+        "sizes": list(catalog["sizes"]),
+        "default_size": catalog["defaults"]["size"],
+        "default_problems": catalog["defaults"]["problems"],
+        "problems": {
+            name: {
+                "title": group["title"],
+                "auto_groups": group["auto_groups"],
+                "supports": group["supports"],
+                "real_datasets": group.get("real_datasets", []),
+            }
+            for name, group in catalog["problem_groups"].items()
+        },
+        "meta_parameters": catalog["meta_parameters"],
+    }
+
+
+def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
+    catalog = _read_json(CATALOG)
+    defaults = catalog["defaults"]
+    parser = argparse.ArgumentParser(description="Create a safe multi-run configuration.")
+    parser.add_argument("--name", default="meta_optimizer", help="Name of the generated experiment.")
+    parser.add_argument("--problems", action="append", default=None, help="Problem group or comma separated groups.")
+    parser.add_argument("--size", choices=list(catalog["sizes"]), default=defaults["size"], help="Problem size preset.")
+    parser.add_argument("--output-dir", default=None, help="Output folder. Default: runs/meta_optimizer/<name>.")
+    parser.add_argument("--seeds", action="append", type=int, default=None, help="Seed, repeat for many seeds.")
+    parser.add_argument("--max-eval", type=int, default=None, help="Outer evaluations.")
+    parser.add_argument("--num-random-steps", type=int, default=None, help="Outer SOBOL steps.")
+    parser.add_argument("--num-parallel-jobs", type=int, default=None, help="Parallel workers.")
+    parser.add_argument("--run-mode", choices=("auto", "local", "slurm"), default=defaults["run_mode"], help="Execution mode.")
+    parser.add_argument("--gpus", default=None, help="GPUs per worker. Default depends on mode and detection.")
+    parser.add_argument("--force", action="store_true", help="Overwrite an existing output folder.")
+    parser.add_argument("--dry-run", action="store_true", help="Print the plan and generated JSON without writing.")
+    parser.add_argument("--json", action="store_true", help="Print the generated configuration as JSON.")
+    parser.add_argument("--list", action="store_true", help="List catalog groups, sizes and meta parameters.")
+    parser.add_argument("--self-check", action="store_true", help="Validate the catalog and run the problem self-check.")
+    return parser.parse_args(list(argv) if argv is not None else None)
+
+
+def _selected_problems(args: argparse.Namespace, catalog: Dict[str, Any]) -> List[str]:
+    problems = _split_problems(args.problems or catalog["defaults"]["problems"])
+    known = catalog["problem_groups"]
+    unknown = [name for name in problems if name not in known]
+    if unknown:
+        raise ValueError(f"Unknown problem group(s): {', '.join(unknown)}. Use --list to see all groups.")
+    if not problems:
+        raise ValueError("Select at least one problem group.")
+    return problems
+
+
+def _resolve_mode(args: argparse.Namespace, slurm: Dict[str, Any]) -> str:
+    if args.run_mode == "auto":
+        return "slurm" if slurm["sbatch"] else "local"
+    return str(args.run_mode)
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    catalog = _read_json(CATALOG)
+    args = _parse_args(argv)
+    if args.list:
+        print(json.dumps(_catalog_summary(catalog), indent=2, sort_keys=True))
+        return 0
+    if args.self_check:
+        completed = subprocess.run(
+            [sys.executable, str(THIS_DIR / "meta_problem.py"), "--self-check"],
+            cwd=str(REPO_ROOT),
+            check=False,
+        )
+        status = "ok" if completed.returncode == 0 else "failed"
+        print(f"catalog: {status}")
+        return completed.returncode
+    problems = _selected_problems(args, catalog)
+    hardware = {
+        "cpu_count": os.cpu_count() or 1,
+        "ram_gb": round(_ram_gb(), 2),
+        "gpus": _gpu_info(),
+        "slurm": _slurm_info(),
+    }
+    mode = _resolve_mode(args, hardware["slurm"])
+    numbers, warnings = _safe_numbers(catalog, args.size, hardware, mode)
+    if args.num_parallel_jobs is not None:
+        numbers["num_parallel_jobs"] = max(1, int(args.num_parallel_jobs))
+        if numbers["num_parallel_jobs"] > hardware["cpu_count"]:
+            warnings.append("You requested more parallel jobs than CPUs. The machine can become unresponsive.")
+    if args.max_eval is not None:
+        numbers["max_eval"] = max(1, int(args.max_eval))
+    if args.num_random_steps is not None:
+        numbers["num_random_steps"] = max(1, int(args.num_random_steps))
+    seeds = _seeds(args.seeds, catalog["defaults"].get("seeds", [1, 2]))
+    output_dir = Path(args.output_dir) if args.output_dir else REPO_ROOT / "runs" / "meta_optimizer" / args.name
+    if output_dir.exists() and not args.force:
+        print(f"Output folder already exists: {output_dir}", file=sys.stderr)
+        print("Use --force to overwrite it.", file=sys.stderr)
+        return 3
+    auto_training = _auto_training_config(args, catalog, problems, numbers, mode, seeds)
+    config = {
+        "version": 1,
+        "kind": "omniopt_multi_run_config",
+        "name": args.name,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "catalog": ".tools/meta_optimizer_catalog.json",
+        "size": args.size,
+        "run_mode": mode,
+        "problems": {name: copy.deepcopy(catalog["problem_groups"][name]) for name in problems},
+        "meta_parameters": copy.deepcopy(catalog["meta_parameters"]),
+        "budget": numbers,
+        "seeds": seeds,
+        "hardware": hardware,
+        "warnings": warnings,
+    }
+    if args.dry_run or args.json:
+        print(json.dumps({"config": config, "auto_training": auto_training}, indent=2, sort_keys=True))
+        return 0
+    for warning in warnings:
+        print(f"WARNING: {warning}", file=sys.stderr)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    _write_json(output_dir / "meta_optimizer_config.json", config)
+    _write_json(output_dir / "auto_training_meta.json", auto_training)
+    manifest = {
+        "version": 1,
+        "kind": "omniopt_multi_run_manifest",
+        "name": args.name,
+        "created_at": config["created_at"],
+        "generated_files": [
+            "meta_optimizer_config.json",
+            "auto_training_meta.json",
+            "run.sh",
+            "manifest.json",
+        ],
+        "problems": problems,
+        "size": args.size,
+        "run_mode": mode,
+        "warnings": warnings,
+    }
+    _write_json(output_dir / "manifest.json", manifest)
+    _write_text(output_dir / "run.sh", _run_script(args, numbers, mode, warnings, seeds), mode=0o755)
+    print(f"Created {output_dir}")
+    print(f"Run with: {output_dir / 'run.sh'}")
+    if warnings:
+        print(f"{len(warnings)} warning(s). Read manifest.json before starting a large run.", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, json.JSONDecodeError) as error:
+        print(f"[create-meta-optimizer] {error}", file=sys.stderr)
+        sys.exit(2)
+    except KeyboardInterrupt:
+        sys.exit(130)

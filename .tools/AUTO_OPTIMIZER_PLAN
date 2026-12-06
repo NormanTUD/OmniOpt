@@ -277,12 +277,24 @@ Portability and output polish (2026-12-06)
 [x] Fixed flake8 W503 line-break warnings in .auto_meta.py and .auto_optimizer.py
     and the remaining SHA1 bandit warning with usedforsecurity=False.
 
-Meta optimizer program (new direction, 2026-12-06)
---------------------------------------------------
-Definition used here: a meta optimizer is an OmniOpt run that starts other
+Two related features: AUTO and multi-run (2026-12-06)
+-----------------------------------------------------
+Feature 1: AUTO selects the next optimizer for one normal OmniOpt run from the
+measured problem structure. It is a single-run feature.
+
+Feature 2: multi-run (the general meta optimizer) runs many OmniOpt runs, or
+many nested OmniOpt runs, compares their parameters and visualizes the result.
+It can optimize AUTO itself, but it is not limited to AUTO settings.
+
+They are separate features with separate docs, entry points and GUI sections.
+They share the same catalog, defaults, metrics and share pipeline. Do not merge
+their documentation or pretend one is the other. The multi-run feature can use
+AUTO for its own decisions and can tune AUTO as one special case.
+
+Definition used here: a multi-run optimizer is an OmniOpt run that starts other
 OmniOpt runs and optimizes their parameters. AUTO self tuning is one special
 case of this. The same structure can be layered again, so the GUI can wrap a
-meta optimizer in another meta optimizer without a new engine.
+multi-run layer in another multi-run layer without a new engine.
 
 Design rules
 ------------
@@ -299,40 +311,68 @@ Design rules
   tables and plots. Live views use the same data.
 - Synthetic problem variants run offline and in CI. Real small datasets are
   optional and size checked. Large LLM and HPC variants are opt-in.
-- Documentation is split: meta_optimizer.md is the general concept and
-  auto_optimizer.md is the AUTO special case.
+- Documentation is split: multi_run_optimizer.md is the general concept and
+  auto_optimizer.md is the AUTO single-run feature. The docs cross-link, but
+  neither one pretends to be the other.
 
 Work packages, in order
 -----------------------
-[ ] 1. Catalog: one JSON file that maps problem groups to AUTO groups, size
-       tiers, synthetic and real datasets, run programs, resource needs and
-       publication plot descriptions.
-[ ] 2. Generator: .tools/create_meta_optimizer reads the catalog, detects CPU,
-       RAM, GPU and Slurm, lets the user select groups/sizes and writes a
-       config plus a run script into a generated folder. Every value has a
-       flag and a default. It writes a manifest of what it generated.
-[ ] 3. Generic meta runner: one entry point that takes the generated config,
-       builds the outer OmniOpt command, omits default meta parameters, calls a
-       generic worker and writes a portable manifest.
-[ ] 4. Generic worker: runs one inner OmniOpt with the sampled meta parameters
-       and a selected problem group, then prints one score. It must accept any
-       OmniOpt flag, not only the four AUTO knobs.
-[ ] 5. Infinite nesting: the generated run script can use the meta runner as
-       its own inner program, so each GUI layer adds one more level. Add a
+[x] 1. Catalog: .tools/meta_optimizer_catalog.json maps problem groups to AUTO
+       groups, size tiers, synthetic and optional real datasets, run programs,
+       meta parameters and resource needs. The size and safety sections are
+       the single source for the generator.
+[x] 1b. .tools/meta_problem.py provides the actual synthetic run programs for
+       math, tabular, neural network, image classification, image generation,
+       LLM surrogate, 3D simulation and high dimensional simulation. It is
+       numpy-only, offline, and passes a tiny self-check.
+[x] 2. Generator: .tools/create_meta_optimizer reads the catalog, detects CPU,
+       RAM, GPU and Slurm, warns about unsafe sizes and writes a config,
+       auto-training config, run script and manifest into
+       runs/meta_optimizer/<name> by default. Every value has a flag and a
+       default. --dry-run writes nothing.
+[x] 2b. .tests/test_meta_optimizer_catalog checks catalog shape, parameter
+       drift between catalog and problem runner, all synthetic families,
+       generator files, executable run script, placeholder resolution and
+       hardware warnings. It is wired into .tests/config.yaml.
+[ ] 3. Generic multi-run runner: one entry point that takes the generated
+       config, builds the outer OmniOpt command, omits default meta parameters,
+       calls a generic worker and writes a portable manifest.
+[ ] 4. Generic multi-run worker: runs one inner OmniOpt with the sampled meta
+       parameters and a selected problem group, then prints one score. It must
+       accept any OmniOpt flag, not only the four AUTO knobs.
+[ ] 5. Infinite nesting: the generated run script can use the multi-run runner
+       as its own inner program, so each GUI layer adds one more level. Add a
        depth guard and a clear explanation.
-[ ] 6. GUI: a meta optimizer section reads the catalog and parameter schema,
-       shows controls by type (checkbox for lists, text for strings, number for
-       int/float), and generates the same command as the CLI.
-[ ] 7. Share: a new meta optimizer tab with leaderboard, uncertainty,
-       parameter influence, quality versus cost, convergence, heatmaps and
-       per-group analysis. Provide JSON/CSV downloads and PNG/SVG plus
-       interactive HTML.
+[ ] 6. GUI: a multi-run section reads the catalog and parameter schema, shows
+       controls by type (checkbox for lists, text for strings, number for
+       int/float), and generates the same command as the CLI. AUTO stays its own
+       section.
+[ ] 7. Share: a new multi-run tab with leaderboard, uncertainty, parameter
+       influence, quality versus cost, convergence, heatmaps and per-group
+       analysis. Provide JSON/CSV downloads and PNG/SVG plus interactive HTML.
 [ ] 8. Live view: stream inner runs and parameter-space movement into the GUI.
 [ ] 9. Tests: synthetic variants for every group, flag-dependent real-data
        tests, generator tests, config round trips, omission of defaults,
        hardware warning tests, nesting depth tests and share plot tests.
 
+Documentation checker regression (2026-12-06)
+--------------------------------------------
+[x] doc_has_outdated_params flagged helper flags in the tutorial. The checker
+    now also reads .auto_meta.py, .tests/test_auto_optimizer_hpc_metrics and
+    .tests/auto_optimizer_hpc_score, so multi-run and wrapper flags are
+    recognized instead of being reported as outdated.
+[x] The AUTO tutorial was rewritten as AUTO only.
+[x] Added .gui/_tutorials/multi_run_optimizer.md as the separate multi-run
+    tutorial. It explains the two-feature boundary, the existing meta runner and
+    the nested AUTO self-tuning wrapper, Slurm portability, custom rules and the
+    planned dedicated multi-run view.
+[x] Re-ran python3 .tests/doc_has_outdated_params, find_typos_in_md and
+    find_missing_toc_in_md_files after the split; all pass.
+
 Current step
 ------------
-[~] 1. Catalog and 2. Generator. Documentation split first so the vocabulary
-    is stable and the doc flag checker stays green.
+[~] 3. Generic multi-run runner and worker. The catalog and generator are the
+    first usable layer. Next is one production entry point that consumes the
+    generated config, omits default meta parameters from commands, runs one
+    inner OmniOpt per problem group and writes a portable multi-run manifest.
+    After that: nesting depth, GUI controls and the share visualizations.

@@ -918,6 +918,12 @@ tests:
     cmd: "python3 {REPO_ROOT}/.tests/test_auto_optimizer_meta_fake"
     wanted_exit_code: 0
     tags: [suite:auto_optimizer, quick:no]
+  - id: meta_optimizer_share
+    class: auto_optimizer_meta
+    name: "GUI meta-job files in normal share"
+    cmd: "python3 {REPO_ROOT}/.tests/test_meta_optimizer_share"
+    wanted_exit_code: 0
+    tags: [suite:auto_optimizer, quick:no]
   - id: omniopt_param_meta_gui
     class: auto_optimizer_meta
     name: "GUI meta-job runner for OmniOpt parameters"

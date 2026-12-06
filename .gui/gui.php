@@ -620,6 +620,11 @@
 			again, searches over the selected OmniOpt parameters, and each outer trial runs the inner job once and
 			returns its score.
 		</p>
+		<p>
+			If the normal <strong>live share</strong> option is enabled, only the outer meta-job is shared. Its normal
+			results keep all usual tabs, and extra meta-job tabs show the inner trials. Inner trials do not start
+			their own shares.
+		</p>
 		<div class="meta_job_grid">
 			<label>Meta-job name
 				<input type="text" id="meta_job_name" value="meta_job" onchange="update_meta_job_preview()" onkeyup="update_meta_job_preview()" />

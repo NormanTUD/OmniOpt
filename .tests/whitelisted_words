@@ -4109,3 +4109,8 @@ HPC
 PY
 tpu
 megaparameters
+cryptoObj
+resultSpecs
+scoreResult
+scoreMode
+rawCommand

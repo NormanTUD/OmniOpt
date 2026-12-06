@@ -134,6 +134,79 @@ def test_worker_end_to_end() -> None:
         _check(payload["parameters"]["max_eval"] == "3", "the outer parameter was not stored")
 
 
+def test_live_share_and_inner_isolation() -> None:
+    with tempfile.TemporaryDirectory(prefix="param_meta_live_") as tmp:
+        config = _config(tmp)
+        config["outer"]["live_share"] = True
+        config["inner"]["base_command"] = (
+            "./omniopt --experiment_name fake --run_dir fake --run_mode local --live_share "
+            "--model AUTO --max_eval 2 --num_random_steps 1 --result_names loss=min "
+            "--parameter x range 0 1 float"
+        )
+        path = Path(tmp) / "meta_job.json"
+        runner._write_json(path, config)
+        outer, _seed_dir, _experiment = runner._build_outer_command(
+            path, config, 1, Path(tmp) / "out", "local", sys.executable
+        )
+        _check("--live_share" in outer, "the outer meta-job does not enable live-share")
+        inner, _root, _experiment, _metadata = runner._build_inner_command(
+            config, {"model": "TPE", "max_eval": "5"}, Path(tmp) / "out"
+        )
+        _check("--live_share" not in inner, "inner trials must not start their own live-share")
+
+
+def test_worker_writes_meta_share_files() -> None:
+    with tempfile.TemporaryDirectory(prefix="param_meta_share_") as tmp:
+        fake = Path(tmp) / "fake_omniopt"
+        fake.write_text(FAKE_OMNIOPT, encoding="utf-8")
+        fake.chmod(0o755)
+        config = _config(tmp)
+        config["outer"]["experiment"] = "unit_meta_seed_1"
+        path = Path(tmp) / "meta_job.json"
+        runner._write_json(path, config)
+        outer_root = Path(tmp) / "seed_1"
+        outer_folder = outer_root / "unit_meta_seed_1" / "0"
+        outer_folder.mkdir(parents=True)
+        (outer_folder / "results.csv").write_text(
+            "trial_index,trial_status,SCORE\n0,COMPLETED,4.01\n", encoding="utf-8"
+        )
+        old_omniopt = runner.OMNIOPT
+        runner.OMNIOPT = fake
+        output = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(output):
+                code = runner._run_worker(
+                    path,
+                    ["model=BOTORCH_MODULAR", "max_eval=3"],
+                    str(outer_root),
+                    "unit_meta_seed_1",
+                )
+        finally:
+            runner.OMNIOPT = old_omniopt
+        _check(code == 0, output.getvalue())
+        _check("META_TRIAL:" in output.getvalue(), "the worker did not report the live meta trial")
+        trial_files = list((outer_folder / "meta_trials").glob("trial_*.json"))
+        _check(len(trial_files) == 1, "the live meta trial JSON was not written")
+        csv_text = (outer_folder / "meta_trials.csv").read_text(encoding="utf-8")
+        _check("param_model" in csv_text and "inner_best_loss" in csv_text, "the live meta CSV header is wrong")
+        _check("BOTORCH_MODULAR" in csv_text, "the tuned parameter is missing from the live meta CSV")
+        summary = {
+            "version": 1,
+            "kind": "omniopt_gui_meta_job_summary",
+            "name": "unit_meta",
+            "mode": "local",
+            "seeds": [1],
+            "runs": [{"seed": 1, "experiment": "unit_meta_seed_1", "exit_code": 0, "run_folder": str(outer_folder), "best_score": 4.01, "completed_trials": 1}],
+            "best": {"seed": 1, "best_score": 4.01, "run_folder": str(outer_folder)},
+        }
+        row = summary["runs"][0]
+        runner._write_meta_manifest(outer_folder, config, summary, row)
+        manifest = json.loads((outer_folder / "meta_optimizer_meta.json").read_text(encoding="utf-8"))
+        _check(manifest["kind"] == "omniopt_meta_optimizer", "the share manifest kind is wrong")
+        _check(manifest["trial_count"] == 1, "the share manifest did not aggregate the trial")
+        _check(manifest["best_trial"]["parameters"]["max_eval"] == "3", "the best meta trial is missing")
+
+
 def test_gui_hooks() -> None:
     php = GUI_PATH.read_text(encoding="utf-8")
     js = GUI_JS_PATH.read_text(encoding="utf-8")
@@ -150,6 +223,8 @@ def main() -> int:
         test_self_check,
         test_outer_and_inner_commands,
         test_worker_end_to_end,
+        test_live_share_and_inner_isolation,
+        test_worker_writes_meta_share_files,
         test_gui_hooks,
     ]
     for test in tests:

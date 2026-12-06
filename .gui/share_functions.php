@@ -1752,7 +1752,10 @@
 			"result_min_max.txt",
 			"best_result.txt",
 			"get_next_trials.csv",
-			"arm_evals_results.csv"
+			"arm_evals_results.csv",
+			"meta_optimizer_meta.json",
+			"meta_job_summary.json",
+			"meta_trials.csv"
 		];
 
 		$parts = [];
@@ -1763,6 +1766,13 @@
 			if (is_file($path)) {
 				$parts[] = $file . ":" . @filemtime($path) . ":" . @filesize($path);
 			}
+		}
+
+		$meta_trials_dir = $run_dir . "/meta_trials";
+		if (is_dir($meta_trials_dir)) {
+			$meta_trial_files = glob($meta_trials_dir . "/trial_*.json");
+			$meta_trial_files = is_array($meta_trial_files) ? $meta_trial_files : [];
+			$parts[] = "meta_trials:" . @filemtime($meta_trials_dir) . ":" . count($meta_trial_files);
 		}
 
 		$gpu_files = glob($run_dir . "/gpu_usage__*.csv");
@@ -4530,6 +4540,204 @@ $onclick_string
 			'id' => 'tab_auto_optimizer',
 			'content' => $html
 		];
+		return [$tabs, $warnings];
+	}
+
+	function meta_optimizer_number($value) {
+		if($value === null || $value === "") {
+			return "";
+		}
+		if(!is_numeric($value)) {
+			return (string)$value;
+		}
+		return rtrim(rtrim(number_format((float)$value, 6, ".", ""), "0"), ".");
+	}
+
+	function meta_optimizer_read_json_file($file, $warnings) {
+		if(!is_file($file)) {
+			return null;
+		}
+		if(!filesize($file)) {
+			$warnings[] = "$file is empty";
+			return null;
+		}
+		if(filesize($file) > 8 * 1024 * 1024 || !is_ascii_or_utf8($file)) {
+			$warnings[] = "$file cannot be read safely";
+			return null;
+		}
+		$raw = file_get_contents($file);
+		$data = json_decode((string)$raw, true);
+		if(!is_array($data)) {
+			$warnings[] = "$file is not valid JSON";
+			return null;
+		}
+		return $data;
+	}
+
+	function add_meta_optimizer_tab($tabs, $warnings, $run_dir) {
+		$meta = meta_optimizer_read_json_file("$run_dir/meta_optimizer_meta.json", $warnings);
+		$summary = meta_optimizer_read_json_file("$run_dir/meta_job_summary.json", $warnings);
+		$trials = [];
+		if(is_array($meta) && isset($meta["trials"]) && is_array($meta["trials"])) {
+			$trials = $meta["trials"];
+		} else {
+			$trial_dir = "$run_dir/meta_trials";
+			if(is_dir($trial_dir)) {
+				$trial_files = glob("$trial_dir/trial_*.json");
+				if(is_array($trial_files)) {
+					foreach(array_slice($trial_files, 0, 2000) as $trial_file) {
+						$trial = meta_optimizer_read_json_file($trial_file, $warnings);
+						if(is_array($trial) && ($trial["kind"] ?? "") === "omniopt_meta_optimizer_trial") {
+							$trials[] = $trial;
+						}
+					}
+				}
+			}
+		}
+		$csv_file = "$run_dir/meta_trials.csv";
+		$has_csv = is_file($csv_file) && filesize($csv_file) > 0;
+		if(!is_array($meta) && !is_array($summary) && !count($trials) && !$has_csv) {
+			return [$tabs, $warnings];
+		}
+
+		$name = (string)($meta["name"] ?? ($summary["name"] ?? "meta job"));
+		$mode = (string)($meta["mode"] ?? ($summary["mode"] ?? ""));
+		$seeds = $meta["seeds"] ?? ($summary["seeds"] ?? []);
+		if(is_array($seeds)) {
+			$seeds = implode(", ", array_map(function($item) { return (string)$item; }, $seeds));
+		}
+		$best = $meta["best"] ?? ($summary["best"] ?? null);
+		$best_trial = $meta["best_trial"] ?? null;
+		$html = "<h2>Meta optimizer</h2>";
+		$html .= "<p>This is a normal OmniOpt run. Its trials tune OmniOpt parameters for an inner job; the normal result tabs remain available.</p>";
+		$html .= "<p><strong>Meta-job:</strong> " . my_htmlentities($name) . "</p>";
+		if($mode !== "") {
+			$html .= "<p><strong>Outer run mode:</strong> " . my_htmlentities($mode) . "</p>";
+		}
+		if($seeds !== "") {
+			$html .= "<p><strong>Seeds:</strong> " . my_htmlentities($seeds) . "</p>";
+		}
+		if(is_array($best)) {
+			$html .= "<p><strong>Best outer score:</strong> " . my_htmlentities(meta_optimizer_number($best["best_score"] ?? null));
+			$html .= " (seed " . my_htmlentities((string)($best["seed"] ?? "")) . ")</p>";
+			if(!empty($best["run_folder"])) {
+				$html .= "<p><strong>Best seed run:</strong> <code>" . my_htmlentities((string)$best["run_folder"]) . "</code></p>";
+			}
+		}
+		if(is_array($best_trial)) {
+			$metrics = isset($best_trial["inner_metrics"]) && is_array($best_trial["inner_metrics"]) ? $best_trial["inner_metrics"] : [];
+			$best_values = isset($metrics["best"]) && is_array($metrics["best"]) ? $metrics["best"] : [];
+			$html .= "<h3>Best inner trial</h3>";
+			$html .= "<p><strong>Score:</strong> " . my_htmlentities(meta_optimizer_number($best_trial["score"] ?? null));
+			$html .= " &nbsp; <strong>Status:</strong> " . my_htmlentities((string)($best_trial["inner_status"] ?? ""));
+			$html .= " &nbsp; <strong>Completed inner trials:</strong> " . my_htmlentities((string)($metrics["completed"] ?? ""));
+			$html .= "</p>";
+			$params = isset($best_trial["parameters"]) && is_array($best_trial["parameters"]) ? $best_trial["parameters"] : [];
+			if(count($params)) {
+				$html .= "<p><strong>Tuned parameters:</strong> <code>";
+				$parts = [];
+				foreach($params as $key => $value) {
+					$parts[] = (string)$key . "=" . (string)$value;
+				}
+				$html .= my_htmlentities(implode(", ", $parts)) . "</code></p>";
+			}
+			if(count($best_values)) {
+				$html .= "<p><strong>Inner best results:</strong> <code>";
+				$parts = [];
+				foreach($best_values as $key => $value) {
+					$parts[] = (string)$key . "=" . meta_optimizer_number($value);
+				}
+				$html .= my_htmlentities(implode(", ", $parts)) . "</code></p>";
+			}
+			if(!empty($best_trial["inner_run_folder"])) {
+				$html .= "<p><strong>Inner run folder:</strong> <code>" . my_htmlentities((string)$best_trial["inner_run_folder"]) . "</code></p>";
+			}
+		}
+		if(is_array($summary) && isset($summary["runs"]) && is_array($summary["runs"]) && count($summary["runs"])) {
+			$html .= "<h3>Outer seeds</h3><table><thead><tr><th>Seed</th><th>Score</th><th>Completed</th><th>Exit</th><th>Run folder</th></tr></thead><tbody>";
+			foreach($summary["runs"] as $run) {
+				if(!is_array($run)) {
+					continue;
+				}
+				$html .= "<tr><td>" . my_htmlentities((string)($run["seed"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(meta_optimizer_number($run["best_score"] ?? null)) . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($run["completed_trials"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($run["exit_code"] ?? "")) . "</td>";
+				$html .= "<td><code>" . my_htmlentities((string)($run["run_folder"] ?? "")) . "</code></td></tr>";
+			}
+			$html .= "</tbody></table>";
+		}
+		if(count($trials)) {
+			usort($trials, function($a, $b) {
+				$left = is_array($a) && is_numeric($a["score"] ?? null) ? (float)$a["score"] : INF;
+				$right = is_array($b) && is_numeric($b["score"] ?? null) ? (float)$b["score"] : INF;
+				return $left <=> $right;
+			});
+			$parameter_names = [];
+			$result_names = [];
+			foreach($trials as $trial) {
+				if(!is_array($trial)) {
+					continue;
+				}
+				if(isset($trial["parameters"]) && is_array($trial["parameters"])) {
+					foreach(array_keys($trial["parameters"]) as $key) {
+						if(!in_array($key, $parameter_names, true)) {
+							$parameter_names[] = $key;
+						}
+					}
+				}
+				$metrics = $trial["inner_metrics"] ?? null;
+				if(is_array($metrics) && isset($metrics["best"]) && is_array($metrics["best"])) {
+					foreach(array_keys($metrics["best"]) as $key) {
+						if(!in_array($key, $result_names, true)) {
+							$result_names[] = $key;
+						}
+					}
+				}
+			}
+			$html .= "<h3>Meta trials</h3><table><thead><tr><th>#</th><th>Score</th><th>Status</th><th>Completed</th><th>Runtime</th>";
+			foreach($parameter_names as $parameter_name) {
+				$html .= "<th>" . my_htmlentities((string)$parameter_name) . "</th>";
+			}
+			foreach($result_names as $result_name) {
+				$html .= "<th>Inner " . my_htmlentities((string)$result_name) . "</th>";
+			}
+			$html .= "<th>Inner run</th></tr></thead><tbody>";
+			$shown = 0;
+			foreach($trials as $trial) {
+				if(!is_array($trial) || $shown >= 1000) {
+					break;
+				}
+				$shown++;
+				$metrics = isset($trial["inner_metrics"]) && is_array($trial["inner_metrics"]) ? $trial["inner_metrics"] : [];
+				$best_values = isset($metrics["best"]) && is_array($metrics["best"]) ? $metrics["best"] : [];
+				$params = isset($trial["parameters"]) && is_array($trial["parameters"]) ? $trial["parameters"] : [];
+				$html .= "<tr><td>" . my_htmlentities((string)$shown) . "</td>";
+				$html .= "<td>" . my_htmlentities(meta_optimizer_number($trial["score"] ?? null)) . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($trial["inner_status"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities((string)($metrics["completed"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(meta_optimizer_number($metrics["median_runtime"] ?? null)) . "</td>";
+				foreach($parameter_names as $parameter_name) {
+					$html .= "<td>" . my_htmlentities((string)($params[$parameter_name] ?? "")) . "</td>";
+				}
+				foreach($result_names as $result_name) {
+					$html .= "<td>" . my_htmlentities(meta_optimizer_number($best_values[$result_name] ?? null)) . "</td>";
+				}
+				$html .= "<td><code>" . my_htmlentities((string)($trial["inner_run_folder"] ?? "")) . "</code></td></tr>";
+			}
+			$html .= "</tbody></table>";
+			if(count($trials) > $shown) {
+				$html .= "<p>Only the first $shown sorted trials are shown here; the Meta trials tab contains the full CSV.</p>";
+			}
+		}
+		$svg_icon = get_icon_html("insights.svg");
+		$tabs["{$svg_icon}Meta optimizer"] = [
+			'id' => 'tab_meta_optimizer',
+			'content' => $html
+		];
+		if($has_csv) {
+			[$tabs, $warnings] = add_simple_csv_tab_from_file($tabs, $warnings, $csv_file, "Meta trials", "tab_meta_trials");
+		}
 		return [$tabs, $warnings];
 	}
 

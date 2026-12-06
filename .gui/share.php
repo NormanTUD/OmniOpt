@@ -128,6 +128,7 @@
 				$status_data = null;
 				[$tabs, $warnings, $status_data] = add_overview_tab($tabs, $warnings, $run_dir, $status_data, $result_names, $result_min_max);
 				[$tabs, $warnings] = add_auto_optimizer_tab($tabs, $warnings, $run_dir);
+				[$tabs, $warnings] = add_meta_optimizer_tab($tabs, $warnings, $run_dir);
 
 				if (count($result_names) > 1) {
 					$tabs = add_pareto_cloud_tab($tabs);
@@ -410,6 +411,12 @@
 				[$tabs, $warnings] = get_export_tab($tabs, $warnings, $run_dir, $run_nr);
 
 				$tabs = group_share_tabs($tabs, [
+					[
+						"id" => "tab_meta_optimizer_group",
+						"label" => "Meta optimizer",
+						"icon" => "insights.svg",
+						"ids" => ["tab_meta_optimizer", "tab_meta_trials"]
+					],
 					[
 						"id" => "tab_additional_plots",
 						"label" => "Additional plots",

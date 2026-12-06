@@ -67,7 +67,10 @@
 		"formula_pretty.txt",
 		"formula_underbraces.txt",
 		"formula_params.json",
-		"auto_optimizer_meta.json"
+		"auto_optimizer_meta.json",
+		"meta_optimizer_meta.json",
+		"meta_job_summary.json",
+		"meta_trials.csv"
 	];
 
 	$acceptable_files = array_map(function($file) {

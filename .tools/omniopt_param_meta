@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 THIS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THIS_DIR.parent
 OMNIOPT = REPO_ROOT / "omniopt"
+OMNIOPT_SHARE = REPO_ROOT / "omniopt_share"
 RESULT_NAME = "SCORE"
 
 
@@ -96,12 +97,20 @@ def _outer_parameter_row(spec: Dict[str, Any]) -> List[str]:
     raise ValueError(f"Unsupported tuned parameter type: {kind}")
 
 
-def _worker_program(config_path: Path, specs: Sequence[Dict[str, Any]], python: str) -> str:
+def _worker_program(
+    config_path: Path,
+    specs: Sequence[Dict[str, Any]],
+    python: str,
+    outer_run_dir: Path,
+    outer_experiment: str,
+) -> str:
     parts = [
         shlex.quote(python),
         shlex.quote(str(THIS_DIR / "omniopt_param_meta")),
         "--config", shlex.quote(str(config_path)),
         "--worker",
+        "--outer-run-dir", shlex.quote(str(outer_run_dir)),
+        "--outer-experiment", shlex.quote(outer_experiment),
     ]
     for spec in specs:
         name = str(spec["name"])
@@ -125,7 +134,7 @@ def _build_outer_command(
     name = str(config.get("name") or "meta_job")
     experiment = f"{name}_seed_{seed}"
     seed_dir = output_dir / f"seed_{seed}"
-    program = _worker_program(config_path, specs, python)
+    program = _worker_program(config_path, specs, python, seed_dir, experiment)
     encoded = base64.b64encode(program.encode("utf-8")).decode("ascii")
     command = [
         str(OMNIOPT),
@@ -140,6 +149,8 @@ def _build_outer_command(
         "--run_program", encoded,
         "--result_names", f"{RESULT_NAME}=min",
     ]
+    if outer.get("live_share"):
+        command.append("--live_share")
     if mode == "slurm":
         if str(outer.get("partition", "")):
             command.extend(["--partition", str(outer["partition"])])
@@ -241,8 +252,18 @@ def _base_command(inner: Dict[str, Any]) -> List[str]:
     tokens = shlex.split(raw)
     for index, token in enumerate(tokens):
         if os.path.basename(token) == "omniopt":
-            return tokens[index + 1:]
+            return _strip_inner_share_flags(tokens[index + 1:])
     raise ValueError("inner.base_command does not call omniopt")
+
+
+def _strip_inner_share_flags(tokens: Sequence[str]) -> List[str]:
+    """Keep inner trials out of live-share; only the outer meta-job is shared."""
+    cleaned: List[str] = []
+    for token in tokens:
+        if token == "--live_share" or token.startswith("--live_share="):
+            continue
+        cleaned.append(token)
+    return cleaned
 
 
 def _build_inner_command(
@@ -326,7 +347,191 @@ def _score_value(
     return objective + runtime_weight * float(metrics.get("median_runtime", 0.0)) + failure_penalty * (1.0 - success)
 
 
-def _run_worker(config_path: Path, param_tokens: Sequence[str]) -> int:
+def _format_number(value: Any) -> str:
+    if value is None:
+        return ""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    return f"{number:.12g}" if math.isfinite(number) else ""
+
+
+def _meta_headers(
+    outer_specs: Sequence[Dict[str, Any]],
+    result_specs: Sequence[Tuple[str, str]],
+) -> List[str]:
+    parameter_names = [str(spec.get("name", "")) for spec in outer_specs if spec.get("name")]
+    result_names = [name for name, _mode in result_specs]
+    return [
+        "timestamp",
+        "trial_signature",
+        "score",
+        "inner_completed",
+        "inner_runtime",
+        "inner_status",
+        "inner_exit_code",
+    ] + [f"inner_best_{name}" for name in result_names] + [
+        f"param_{name}" for name in parameter_names
+    ] + ["inner_run_folder"]
+
+
+def _meta_row(
+    trial: Dict[str, Any],
+    outer_specs: Sequence[Dict[str, Any]],
+    result_specs: Sequence[Tuple[str, str]],
+) -> Dict[str, Any]:
+    metrics = trial.get("inner_metrics") if isinstance(trial.get("inner_metrics"), dict) else {}
+    best = metrics.get("best") if isinstance(metrics.get("best"), dict) else {}
+    values = trial.get("parameters") if isinstance(trial.get("parameters"), dict) else {}
+    row: Dict[str, Any] = {
+        "timestamp": str(trial.get("timestamp", "")),
+        "trial_signature": str(trial.get("signature", "")),
+        "score": _format_number(trial.get("score")),
+        "inner_completed": str(metrics.get("completed", "")),
+        "inner_runtime": _format_number(metrics.get("median_runtime")),
+        "inner_status": str(trial.get("inner_status", "")),
+        "inner_exit_code": str(trial.get("inner_exit_code", "")),
+        "inner_run_folder": str(trial.get("inner_run_folder", "")),
+    }
+    for name, _mode in result_specs:
+        row[f"inner_best_{name}"] = _format_number(best.get(name))
+    for spec in outer_specs:
+        name = str(spec.get("name", ""))
+        if name:
+            row[f"param_{name}"] = str(values.get(name, ""))
+    return row
+
+
+def _append_meta_csv(
+    run_folder: Path,
+    outer_specs: Sequence[Dict[str, Any]],
+    result_specs: Sequence[Tuple[str, str]],
+    trial: Dict[str, Any],
+) -> None:
+    headers = _meta_headers(outer_specs, result_specs)
+    path = run_folder / "meta_trials.csv"
+    lock_path = run_folder / ".meta_trials.lock"
+    try:
+        import fcntl
+    except ImportError:  # pragma: no cover - non-Unix fallback
+        fcntl = None
+    with open(lock_path, mode="a", encoding="utf-8") as lock_stream:
+        if fcntl is not None:
+            fcntl.flock(lock_stream.fileno(), fcntl.LOCK_EX)
+        existing_headers: List[str] = []
+        if path.is_file() and path.stat().st_size:
+            with open(path, mode="r", encoding="utf-8", newline="") as stream:
+                existing_headers = next(csv.reader(stream), [])
+        if existing_headers and existing_headers != headers:
+            return
+        with open(path, mode="a", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=headers)
+            if not existing_headers:
+                writer.writeheader()
+            writer.writerow(_meta_row(trial, outer_specs, result_specs))
+        if fcntl is not None:
+            fcntl.flock(lock_stream.fileno(), fcntl.LOCK_UN)
+
+
+def _write_meta_trial(
+    run_folder: Path,
+    outer_specs: Sequence[Dict[str, Any]],
+    result_specs: Sequence[Tuple[str, str]],
+    trial: Dict[str, Any],
+) -> Path:
+    trials_dir = run_folder / "meta_trials"
+    trials_dir.mkdir(parents=True, exist_ok=True)
+    path = trials_dir / f"trial_{trial['signature']}_{uuid.uuid4().hex[:8]}.json"
+    _write_json(path, trial)
+    _append_meta_csv(run_folder, outer_specs, result_specs, trial)
+    return path
+
+
+def _read_meta_trials(run_folder: Path) -> List[Dict[str, Any]]:
+    trials_dir = run_folder / "meta_trials"
+    if not trials_dir.is_dir():
+        return []
+    trials: List[Dict[str, Any]] = []
+    for path in sorted(trials_dir.glob("trial_*.json")):
+        try:
+            if path.stat().st_size > 2 * 1024 * 1024:
+                continue
+            trial = _read_json(path)
+        except (OSError, ValueError, json.JSONDecodeError):
+            continue
+        if trial.get("kind") == "omniopt_meta_optimizer_trial":
+            trials.append(trial)
+    return trials
+
+
+def _write_meta_trials_csv(
+    run_folder: Path,
+    outer_specs: Sequence[Dict[str, Any]],
+    result_specs: Sequence[Tuple[str, str]],
+) -> None:
+    trials = _read_meta_trials(run_folder)
+    headers = _meta_headers(outer_specs, result_specs)
+    path = run_folder / "meta_trials.csv"
+    with open(path, mode="w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=headers)
+        writer.writeheader()
+        for trial in sorted(trials, key=lambda item: str(item.get("timestamp", ""))):
+            writer.writerow(_meta_row(trial, outer_specs, result_specs))
+
+
+def _record_meta_trial(
+    outer_run_dir: str,
+    outer_experiment: str,
+    trial: Dict[str, Any],
+    outer_specs: Sequence[Dict[str, Any]],
+    result_specs: Sequence[Tuple[str, str]],
+) -> Path:
+    run_folder = _latest_run_folder(Path(outer_run_dir), outer_experiment)
+    if not run_folder:
+        raise FileNotFoundError(f"outer run folder for {outer_experiment!r} is not available")
+    return _write_meta_trial(Path(run_folder), outer_specs, result_specs, trial)
+
+
+def _write_meta_manifest(
+    run_folder: Path,
+    config: Dict[str, Any],
+    summary: Dict[str, Any],
+    row: Dict[str, Any],
+) -> None:
+    outer = config.get("outer") if isinstance(config.get("outer"), dict) else {}
+    inner = config.get("inner") if isinstance(config.get("inner"), dict) else {}
+    outer_specs = outer.get("tuned_parameters") or []
+    result_specs = _result_specs(inner)
+    _write_meta_trials_csv(run_folder, outer_specs, result_specs)
+    trials = _read_meta_trials(run_folder)
+    best_trial = None
+    for trial in trials:
+        score = _safe_float(trial.get("score"), math.inf)
+        if math.isfinite(score) and (best_trial is None or score < _safe_float(best_trial.get("score"), math.inf)):
+            best_trial = trial
+    payload = {
+        "version": 1,
+        "kind": "omniopt_meta_optimizer",
+        "name": summary.get("name"),
+        "mode": summary.get("mode"),
+        "seeds": summary.get("seeds"),
+        "run": row,
+        "runs": summary.get("runs", []),
+        "best": summary.get("best"),
+        "trial_count": len(trials),
+        "best_trial": best_trial,
+        "trials": trials,
+    }
+    _write_json(run_folder / "meta_optimizer_meta.json", payload)
+
+
+def _run_worker(
+    config_path: Path,
+    param_tokens: Sequence[str],
+    outer_run_dir: str = "",
+    outer_experiment: str = "",
+) -> int:
     config = _read_json(config_path)
     values = _parse_param_tokens(param_tokens)
     output_dir = _output_path((config.get("outer") or {}).get("output_dir"))
@@ -353,25 +558,64 @@ def _run_worker(config_path: Path, param_tokens: Sequence[str]) -> int:
         "completed": 0, "best": {}, "median_runtime": 0.0,
     }
     score = _score_value(config, metrics)
-    metrics_dir = output_dir / "worker_metrics"
-    metrics_dir.mkdir(parents=True, exist_ok=True)
-    metrics_path = metrics_dir / f"trial_{metadata['signature']}_{uuid.uuid4().hex[:8]}.json"
-    _write_json(metrics_path, {
+    elapsed = time.time() - started
+    trial = {
         "version": 1,
-        "kind": "omniopt_gui_meta_job_worker",
+        "kind": "omniopt_meta_optimizer_trial",
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "parameters": values,
         "signature": metadata["signature"],
         "inner_command": command,
         "inner_run_folder": run_folder,
         "inner_exit_code": return_code,
-        "inner_elapsed_seconds": time.time() - started,
+        "inner_status": "COMPLETED" if int(metrics.get("completed", 0)) > 0 else "FAILED",
+        "inner_elapsed_seconds": elapsed,
         "inner_metrics": metrics,
         "score": score,
         "output_tail": output.splitlines()[-40:],
-    })
+    }
+    metrics_dir = output_dir / "worker_metrics"
+    metrics_dir.mkdir(parents=True, exist_ok=True)
+    metrics_path = metrics_dir / f"trial_{metadata['signature']}_{uuid.uuid4().hex[:8]}.json"
+    _write_json(metrics_path, trial)
+    if outer_run_dir and outer_experiment:
+        try:
+            trial_path = _record_meta_trial(
+                outer_run_dir,
+                outer_experiment,
+                trial,
+                (config.get("outer") or {}).get("tuned_parameters") or [],
+                metadata["result_specs"],
+            )
+        except OSError as error:
+            print(f"[param-meta] warning: could not write live meta trial: {error}", file=sys.stderr)
+        else:
+            print(f"META_TRIAL: {trial_path}", flush=True)
     print(f"SCORE: {score:.12g}", flush=True)
     print(f"INNER_METRICS: {metrics_path}", flush=True)
     return 0
+
+
+def _refresh_live_share(run_folder: Path) -> None:
+    live_marker = run_folder / "state_files" / "live_share"
+    if not live_marker.is_file() or not OMNIOPT_SHARE.is_file():
+        return
+    try:
+        if live_marker.read_text(encoding="utf-8").strip() == "0":
+            return
+    except OSError:
+        return
+    try:
+        subprocess.run(
+            [sys.executable, str(OMNIOPT_SHARE), str(run_folder), "--update"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"[param-meta] warning: live-share update failed: {error}", file=sys.stderr)
 
 
 def _run_outer(config_path: Path, dry_run: bool) -> int:
@@ -429,6 +673,24 @@ def _run_outer(config_path: Path, dry_run: bool) -> int:
     summary["best"] = best
     summary_path = output_dir / "meta_job_summary.json"
     _write_json(summary_path, summary)
+    for row in summary["runs"]:
+        run_folder = str(row.get("run_folder") or "")
+        if not run_folder:
+            continue
+        try:
+            _write_meta_manifest(Path(run_folder), config, summary, row)
+        except OSError as error:
+            print(f"[param-meta] warning: could not write meta manifest in {run_folder}: {error}", file=sys.stderr)
+    if best is not None and best.get("run_folder"):
+        best_folder = Path(str(best["run_folder"]))
+        try:
+            _write_json(best_folder / "meta_job_summary.json", summary)
+        except OSError as error:
+            print(f"[param-meta] warning: could not write best meta summary: {error}", file=sys.stderr)
+    if outer.get("live_share"):
+        for row in summary["runs"]:
+            if row.get("run_folder"):
+                _refresh_live_share(Path(str(row["run_folder"])))
     if best is not None:
         print(f"[param-meta] best score: {best['best_score']}")
         print(f"[param-meta] best run:   {best['run_folder']}")
@@ -491,6 +753,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", help="Path to the GUI meta job JSON.")
     parser.add_argument("--worker", action="store_true", help="Internal worker mode.")
     parser.add_argument("--param", action="append", default=None, help="Internal worker parameter name=value.")
+    parser.add_argument("--outer-run-dir", default="", help="Internal outer run root for live meta trials.")
+    parser.add_argument("--outer-experiment", default="", help="Internal outer experiment name.")
     parser.add_argument("--dry-run", action="store_true", help="Print the outer commands without running.")
     parser.add_argument("--self-check", action="store_true", help="Run fast internal checks.")
     return parser
@@ -506,7 +770,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     config_path = Path(args.config).resolve()
     try:
         if args.worker:
-            return _run_worker(config_path, args.param or [])
+            return _run_worker(config_path, args.param or [], args.outer_run_dir, args.outer_experiment)
         return _run_outer(config_path, args.dry_run)
     except (OSError, ValueError, KeyError) as error:
         print(f"[param-meta] Error: {error}", file=sys.stderr)

@@ -218,6 +218,19 @@ def collect_shareable_files(
     if git_version.is_file():
         add_entry("git_version", "git_version", git_version)
 
+    # meta_trials/ - small per-trial JSON files for GUI meta-jobs.  They are
+    # kept next to the normal results so live-share and the share page can
+    # show incremental meta-job information.
+    meta_trials = root / "meta_trials"
+    if meta_trials.is_dir():
+        for entry in sorted(meta_trials.iterdir()):
+            if entry.is_file() and entry.suffix.lower() == ".json":
+                add_entry(
+                    f"meta_trial_{entry.name}",
+                    f"meta_trials/{entry.name}",
+                    entry,
+                )
+
     # state_files/ - only csv/txt/json.  Large checkpoint/model snapshots are
     # skipped by default; the GUI only needs run_uuid (added separately).
     sf = root / "state_files"

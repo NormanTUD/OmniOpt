@@ -4126,6 +4126,7 @@ function build_meta_job_config() {
 			num_parallel_jobs: Math.max(1, parseInt($("#meta_job_outer_parallel_jobs").val(), 10) || 1),
 			seeds: meta_job_parse_seeds(),
 			run_mode: $("#meta_job_run_mode").val() || "auto",
+			live_share: $("#live_share").is(":checked"),
 			mem_gb: "2",
 			time: "00:30:00",
 			worker_timeout: "1800",

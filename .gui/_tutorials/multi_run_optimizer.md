@@ -27,6 +27,20 @@ The outer OmniOpt run searches over the selected OmniOpt parameters. Every outer
 
 The inner job stays visible and editable inside the blue frame. The outer frame only adds the meta parameters that control how OmniOpt runs the normal job.
 
+If **Live share** is enabled, only the outer meta-job starts a share. The inner
+trials never start their own shares. The outer run is a normal OmniOpt run, so
+all normal result tabs, plots and live updates keep working. In addition, the
+share page gets a **Meta optimizer** group with:
+
+- **Meta optimizer**: best inner trial, outer seed runs, parameters and scores.
+- **Meta trials**: the complete trial table as CSV with tuned OmniOpt
+  parameters, inner best results and runtimes.
+
+The runner writes `meta_optimizer_meta.json`, `meta_job_summary.json`,
+`meta_trials.csv` and incremental `meta_trials/trial_*.json` files into the
+outer run folder. These are normal share files, so live-share and the normal
+export/download workflow include them automatically.
+
 ## Generate a safe multi-run from the catalog
 
 The catalog at `.tools/meta_optimizer_catalog.json` maps problem groups to the AUTO groups they exercise, their synthetic and real dataset options, their run programs and their safe size tiers. The generator reads that catalog and writes everything into `runs/meta_optimizer/<name>` by default, so the repository root stays clean.

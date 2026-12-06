@@ -32,6 +32,8 @@
 - [x] Registered the new AUTO checks in the normal `smoke_tests` list, so they run automatically with the complete smoke suite.
 - [x] Normal AUTO runs now write `decision.csv`, `decision.jsonl`, `metrics.jsonl` and `auto_optimizer_meta.json` into the run folder; developer runs with explicit AUTO config write next to that config and only they update `.tools` indexes/learning.
 - [x] GUI text, tutorial and storage regression test updated for the run-folder/developer split.
+- [x] Share whitelist now includes `.jsonl`, so `decision.jsonl` and `metrics.jsonl` travel with the run; the AUTO share test checks all four per-run files.
+- [x] The AUTO model-switch panel is now written above the live progress bar with a leading blank line, instead of gluing onto the progress-bar line.
 
 ## Blocked / environment
 - [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. `Basic tests`, `Share end-to-end` and `AUTO end to end decision log` hit the same blocker.

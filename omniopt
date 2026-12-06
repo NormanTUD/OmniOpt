@@ -13125,7 +13125,24 @@ def auto_optimizer_log_decision(decision: Any) -> None:
         )
         table.add_row("Why", "\n".join(list(decision.explanation)[:3]))
         table.add_row("Details", "See auto_optimizer_meta.json in the run folder or OmniOpt share")
-        console.print(Panel(table, title="AUTO changed model", border_style="cyan"))
+        panel = Panel(table, title="AUTO changed model", border_style="cyan")
+        bar = progress_bar if progress_bar_active else None
+        if bar is not None:
+            from io import StringIO
+
+            buffer = StringIO()
+            render_console = Console(
+                file=buffer,
+                force_terminal=True,
+                width=max(80, console.width or 120),
+            )
+            render_console.print(panel)
+            text = "\n" + buffer.getvalue().rstrip("\n") + "\n"
+            if liveshare.write_above_progress_bar(bar, text, fallback=lambda _message: None):
+                return
+        console.print("")
+        console.print(panel)
+        console.print("")
     except Exception as e:
         print_debug(f"[auto] Rich rendering failed: {e}")
         original_print(auto_optimizer.auto_render_decision(decision))

@@ -149,6 +149,11 @@ next to it and uses the same measurement-first style.
       config write next to that config, and only those runs update `.tools`
       indexes and measured learning.
 - [x] Updated the GUI help, tutorial and storage regression test for this split.
+- [x] The share whitelist now includes `.jsonl` entries, so decision and
+      metrics records are included with the run. The HPC benchmark reader
+      accepts both run-folder files and the legacy developer `.tools` layout.
+- [x] The AUTO switch panel is emitted through the progress-bar-safe writer
+      with a leading newline, so it no longer starts on the progress-bar line.
 - [x] Example media/text/model-summary/dataset support for problem classes,
       including three MNIST-like sample images per image classification case.
 - [x] `.tools/meta_problem.py` gained text-classification and model-summary

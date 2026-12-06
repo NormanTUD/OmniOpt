@@ -205,6 +205,17 @@ def test_run_manifest_is_gui_friendly() -> None:
             json.loads(line)
 
 
+def test_auto_decision_panel_is_written_above_progress_bar() -> None:
+    content = (REPO_ROOT / "omniopt").read_text(encoding="utf-8")
+    start = content.index("def auto_optimizer_log_decision")
+    end = content.index("def auto_optimizer_rebuild_generation_strategy")
+    block = content[start:end]
+    _check("write_above_progress_bar" in block, "the AUTO panel does not use the progress-bar-safe writer")
+    _check("progress_bar_active" in block, "the AUTO panel does not detect the live progress bar")
+    _check('text = "\\n" + buffer.getvalue()' in block, "the AUTO panel has no leading newline")
+    _check('console.print("")' in block, "the non-progress fallback does not put the panel on its own line")
+
+
 def test_omniopt_loader_registers_the_module() -> None:
     content = (REPO_ROOT / "omniopt").read_text(encoding="utf-8")
     registration = 'sys.modules["auto_optimizer"] = auto_optimizer'
@@ -350,6 +361,7 @@ def main() -> int:
         test_stage_groups_change_recommendation,
         test_real_group_scores_are_merged,
         test_omniopt_loader_registers_the_module,
+        test_auto_decision_panel_is_written_above_progress_bar,
         test_dataclass_module_loads_with_registration,
         test_run_manifest_is_gui_friendly,
     ]

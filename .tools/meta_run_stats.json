@@ -1,0 +1,49 @@
+{
+  "meta_runs": [
+    {
+      "baseline_setting": "default",
+      "best_by_case": {},
+      "counts": {
+        "cases": 8,
+        "individual_runs": 1,
+        "seeds": 1,
+        "settings": 3,
+        "successful_runs": 1
+      },
+      "generated_at": "2026-12-06T10:37:52Z",
+      "groups": [
+        {
+          "case_id": "math",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.0181817754,
+              "best": 0.0181817754,
+              "ci95": 0.0,
+              "count": 1,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 0.0181817754,
+              "mean": 0.0181817754,
+              "median": 0.0181817754,
+              "min": 0.0181817754,
+              "mode": "min",
+              "paired_count": 1,
+              "relative_improvement_pct": 0.0,
+              "std": 0.0,
+              "stderr": 0.0
+            }
+          },
+          "setting_id": "default",
+          "success_count": 1,
+          "success_rate": 1.0,
+          "total": 1
+        }
+      ],
+      "meta_run_id": "all_classes_auto_training_20261206_103459_1072458",
+      "meta_run_name": "all_classes_auto_training",
+      "output_dir": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs",
+      "version": 1
+    }
+  ],
+  "version": 1
+}

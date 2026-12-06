@@ -132,7 +132,7 @@ var valid_models_with_descriptions = Object.fromEntries(
 	])
 );
 
-valid_models_with_descriptions["AUTO"] = "Measure the completed trials, group the problem by practical properties, and choose the next algorithm for each batch with a written reason. Starts with a fixed SOBOL phase and records decisions and metrics under .tools.";
+valid_models_with_descriptions["AUTO"] = "Measure the completed trials, group the problem by practical properties, and choose the next algorithm for each batch with a written reason. Starts with a fixed SOBOL phase and stores decisions and metrics in the run folder, so they are included in the share. Developer runs with an explicit defaults file also write them next to that file.";
 
 var model_list_html = `<ul class="make_markable"><li><strong>AUTO</strong>: ${valid_models_with_descriptions["AUTO"]}</li>${model_data.map(model => `
 	<li><strong>${model.id}</strong>: ${valid_models_with_descriptions[model.id]}</li>

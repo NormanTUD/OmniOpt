@@ -13011,26 +13011,49 @@ def auto_optimizer_cli_overrides() -> Dict[str, Any]:
     }
 
 def auto_optimizer_init_state() -> None:
-    """Create the decision state and the editable defaults file."""
+    """Create the decision state and, for developers, the editable defaults file."""
     global AUTO_OPTIMIZER_STATE
     try:
         defaults_file = args.auto_optimizer_defaults_file
+        developer_mode = auto_optimizer.auto_uses_developer_config(defaults_file)
+        run_dir = get_current_run_folder()
+        output_dir = (
+            auto_optimizer.auto_developer_output_dir(defaults_file)
+            if developer_mode
+            else (run_dir or auto_optimizer.auto_get_tools_dir())
+        )
         if AUTO_OPTIMIZER_STATE is None:
-            AUTO_OPTIMIZER_STATE = auto_optimizer.AOState(defaults_path=defaults_file)
+            AUTO_OPTIMIZER_STATE = auto_optimizer.AOState(
+                defaults_path=defaults_file,
+                tools_dir=output_dir,
+                run_dir=run_dir,
+            )
+        else:
+            AUTO_OPTIMIZER_STATE.tools_dir = output_dir
+            AUTO_OPTIMIZER_STATE.run_dir = run_dir
         AUTO_OPTIMIZER_STATE.set_overrides(auto_optimizer_cli_overrides())
-        defaults_path = auto_optimizer.auto_ensure_defaults_file(defaults_file)
-        tools_dir = auto_optimizer.auto_get_tools_dir()
-        original_print(f"[auto] Decisions: {os.path.join(tools_dir, 'decision.csv')}")
-        original_print(f"[auto] Metrics:   {os.path.join(tools_dir, 'metrics.jsonl')}")
+        defaults_path = (
+            auto_optimizer.auto_ensure_defaults_file(defaults_file)
+            if developer_mode
+            else auto_optimizer.auto_defaults_path(defaults_file)
+        )
+        original_print(f"[auto] Decisions: {os.path.join(output_dir, 'decision.csv')}")
+        original_print(f"[auto] Metrics:   {os.path.join(output_dir, 'metrics.jsonl')}")
         original_print(f"[auto] Defaults:  {defaults_path}")
+        if not developer_mode:
+            original_print("[auto] This run writes only into its run folder, so the share contains the decision and metrics files.")
     except Exception as e:
         print_red(
             f"[auto] Could not prepare the auto optimizer files: {e}. "
-            "Check that the .tools directory is writable or set OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR to a writable folder. "
+            "Check that the run folder is writable, or set a writable --auto_optimizer_defaults_file for developer runs. "
             "AUTO will continue with safe built-in defaults."
         )
         try:
-            AUTO_OPTIMIZER_STATE = auto_optimizer.AOState(tools_dir=os.path.join(tempfile.gettempdir(), "omniopt_auto_optimizer"))
+            run_dir = get_current_run_folder()
+            AUTO_OPTIMIZER_STATE = auto_optimizer.AOState(
+                tools_dir=run_dir or os.path.join(tempfile.gettempdir(), "omniopt_auto_optimizer"),
+                run_dir=run_dir,
+            )
         except Exception as fallback_error:
             AUTO_OPTIMIZER_STATE = None
             print_red(f"[auto] Could not create a fallback state either: {fallback_error}. AUTO will keep the current model.")
@@ -13141,8 +13164,11 @@ def auto_optimizer_rebuild_generation_strategy(model: str, remaining: int) -> bo
         return False
 
 def auto_optimizer_record_real_learning(decision: Any) -> None:
-    """Store compact measurements from this AUTO run in the shared learning file."""
+    """Store compact measurements from a developer-controlled AUTO run."""
     if not auto_optimizer_is_selected() or decision is None:
+        return
+    defaults_file = getattr(args, "auto_optimizer_defaults_file", None)
+    if not auto_optimizer.auto_uses_developer_config(defaults_file):
         return
     try:
         result_specs = []
@@ -13192,12 +13218,22 @@ def auto_optimizer_write_manifest(decision: Any = None) -> None:
         history = []
         if state is not None and isinstance(getattr(state, "history", None), list):
             history = list(state.history)
+        defaults_file = getattr(args, "auto_optimizer_defaults_file", None)
+        developer_mode = auto_optimizer.auto_uses_developer_config(defaults_file)
+        run_dir = get_current_run_folder()
+        data_dir = (
+            state.tools_dir
+            if developer_mode and state is not None
+            else run_dir
+        )
         auto_optimizer.auto_write_run_manifest(
-            get_current_run_folder(),
+            run_dir,
             experiment_name,
             chosen,
+            tools_dir=data_dir if developer_mode else None,
             history=history,
             defaults=state.get_defaults() if state is not None else None,
+            data_dir=data_dir,
         )
         auto_optimizer_record_real_learning(chosen)
     except Exception as e:

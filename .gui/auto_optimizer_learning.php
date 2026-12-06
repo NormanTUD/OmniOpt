@@ -1248,7 +1248,7 @@
 	<?php if (!$has_learning): ?>
 		<div class="ao_l_formula">
 			<p><strong>No learning data yet.</strong> Start a quick training run with <code>./omniopt_auto_meta --profile quick</code>.
-			AUTO runs also append their measurements automatically.</p>
+			Developer-controlled AUTO runs with an explicit defaults file append their measurements automatically.</p>
 		</div>
 	<?php else: ?>
 		<?php

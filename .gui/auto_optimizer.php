@@ -7,16 +7,17 @@
 	$stats_file = ao_safe_tools_file("meta_run_stats.json", $tools_dir);
 	$defaults_file = ao_safe_tools_file("auto_optimizer_defaults.json", $tools_dir);
 	$learning_file = ao_safe_tools_file("auto_optimizer_learning.json", $tools_dir, 67108864);
-	$decision_file = ao_safe_tools_file("decision.csv", $tools_dir);
 	$stats = ao_read_json_file($stats_file);
 	$learning = ao_read_json_file($learning_file, 67108864);
 ?>
 <div class="content_box">
 	<h1>AUTO optimizer runs</h1>
 	<p>
-		This page lists runs that used <code>--model AUTO</code>. Each entry points to a normal
-		OmniOpt run folder and to the decision and metric files that explain the choices.
-		The same index can be used to build a meta run from many individual runs.
+		This page lists developer meta runs and runs that used <code>--model AUTO</code>. Each entry points to a
+		normal OmniOpt run folder. Every AUTO run keeps <code>decision.csv</code>, <code>metrics.jsonl</code>
+		and <code>auto_optimizer_meta.json</code> in its run folder, so sharing the run sends the explanation with it.
+		Developer runs with an explicit <code>--auto_optimizer_defaults_file</code> also write these files next to that
+		configuration so benchmark runs can be aggregated.
 	</p>
 	<p>New to AUTO? Read the <a href="tutorials?tutorial=auto_optimizer">practical AUTO tutorial</a>.</p>
 	<?php if ($defaults_file): ?>
@@ -36,9 +37,7 @@
 	<?php else: ?>
 		<p>No measured AUTO learning file exists yet. The multi-run training phase creates <code>.tools/auto_optimizer_learning.json</code>.</p>
 	<?php endif; ?>
-	<?php if ($decision_file): ?>
-		<p>Decision log: <code>.tools/decision.csv</code></p>
-	<?php endif; ?>
+	<p>Per-run files: <code>decision.csv</code>, <code>metrics.jsonl</code> and <code>auto_optimizer_meta.json</code> inside the run folder.</p>
 	<h2>Meta-run statistics</h2>
 	<?php if (!is_array($stats) || !isset($stats["meta_runs"]) || !is_array($stats["meta_runs"]) || !count($stats["meta_runs"])): ?>
 		<p>No meta-run statistics exist yet. Start one with <code>./omniopt_auto_meta</code>.</p>
@@ -105,7 +104,7 @@
 		</table>
 	<?php endif; ?>
 	<?php if (!$meta_file): ?>
-		<p>No AUTO meta run index exists yet. Start a run with <code>--model AUTO</code>.</p>
+		<p>No developer AUTO meta-run index exists yet. Normal AUTO runs keep their files in their run folder.</p>
 	<?php else: ?>
 		<table class="display">
 			<thead>

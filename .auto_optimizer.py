@@ -142,6 +142,7 @@ class AOState:
 
     tools_dir: str = field(default_factory=_ao_state_tools_dir)
     defaults_path: Optional[str] = None
+    run_dir: Optional[str] = None
     batch_index: int = 0
     last_decision: Optional[AODecision] = None
     history: List[Dict[str, Any]] = field(default_factory=list)
@@ -191,9 +192,10 @@ class AOState:
         self._defaults = auto_apply_overrides(auto_load_defaults(self.defaults_path), self.overrides)
 
     def record(self, decision: AODecision) -> None:
-        """Persist a decision and its metrics under the tools directory."""
-        auto_write_decision(decision, self.tools_dir)
-        auto_write_metrics(decision, self.tools_dir)
+        """Persist a decision in the run folder, or in the developer tools folder."""
+        directory = self.run_dir or self.tools_dir
+        auto_write_decision(decision, directory)
+        auto_write_metrics(decision, directory)
 
 
 # ---------------------------------------------------------------------------
@@ -202,10 +204,35 @@ class AOState:
 
 
 def auto_get_tools_dir(path: Optional[str] = None) -> str:
-    """Return the directory that receives metrics and decisions."""
+    """Return the developer directory for defaults, learning and aggregate indexes."""
     if path:
         return path
     return os.environ.get("OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR", AO_DEFAULT_TOOLS_DIR)
+
+
+def auto_uses_developer_config(defaults_path: Optional[str] = None) -> bool:
+    """Return True when a developer explicitly selects AUTO's decision files."""
+    if defaults_path:
+        return True
+    for name in (
+        "OMNIOPT_AUTO_OPTIMIZER_DEFAULTS",
+        "OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR",
+        "OMNIOPT_AUTO_OPTIMIZER_LEARNING",
+    ):
+        if os.environ.get(name):
+            return True
+    return False
+
+
+def auto_developer_output_dir(defaults_path: Optional[str] = None) -> str:
+    """Return where developer-mode decision files live, next to the chosen config."""
+    tools_override = os.environ.get("OMNIOPT_AUTO_OPTIMIZER_TOOLS_DIR")
+    if tools_override:
+        return tools_override
+    selected = defaults_path or os.environ.get("OMNIOPT_AUTO_OPTIMIZER_DEFAULTS")
+    if selected:
+        return os.path.dirname(os.path.abspath(selected))
+    return auto_get_tools_dir()
 
 
 def auto_defaults_path(path: Optional[str] = None) -> str:
@@ -1944,15 +1971,17 @@ def auto_build_run_manifest(
     experiment_name: str,
     history: Optional[Sequence[Dict[str, Any]]] = None,
     defaults: Optional[Dict[str, Any]] = None,
+    data_dir: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build a GUI and share friendly manifest for one AUTO run."""
+    storage_dir = data_dir or run_folder
     manifest: Dict[str, Any] = {
         "version": AO_VERSION,
         "kind": "omniopt_auto_optimizer_run",
         "experiment_name": experiment_name,
         "run_folder": run_folder,
-        "decision_file": os.path.join(auto_get_tools_dir(), AO_DECISION_FILENAME),
-        "metrics_file": os.path.join(auto_get_tools_dir(), AO_METRICS_FILENAME),
+        "decision_file": os.path.join(storage_dir, AO_DECISION_FILENAME),
+        "metrics_file": os.path.join(storage_dir, AO_METRICS_FILENAME),
         "selected_model": "",
         "selected_model_class": "",
         "selected_model_description": "",
@@ -2013,22 +2042,32 @@ def auto_write_run_manifest(
     tools_dir: Optional[str] = None,
     history: Optional[Sequence[Dict[str, Any]]] = None,
     defaults: Optional[Dict[str, Any]] = None,
+    data_dir: Optional[str] = None,
 ) -> str:
-    """Write the per-run manifest and append it to the meta-run index."""
+    """Write the per-run manifest and optionally a developer meta-run index."""
     if not run_folder:
         return ""
     try:
         os.makedirs(run_folder, exist_ok=True)
-        manifest = auto_build_run_manifest(decision, run_folder, experiment_name, history=history, defaults=defaults)
+        storage_dir = data_dir or (tools_dir if tools_dir else run_folder)
+        manifest = auto_build_run_manifest(
+            decision,
+            run_folder,
+            experiment_name,
+            history=history,
+            defaults=defaults,
+            data_dir=storage_dir,
+        )
         run_path = os.path.join(run_folder, "auto_optimizer_meta.json")
         with open(run_path, mode="w", encoding="utf-8") as handle:
             json.dump(_ao_replace_nan(manifest), handle, indent=2, sort_keys=True)
             handle.write("\n")
-        directory = auto_get_tools_dir(tools_dir)
-        os.makedirs(directory, exist_ok=True)
-        index_path = os.path.join(directory, "meta_runs.jsonl")
-        with open(index_path, mode="a", encoding="utf-8") as handle:
-            handle.write(json.dumps(_ao_replace_nan(manifest), sort_keys=True) + "\n")
+        if tools_dir:
+            directory = auto_get_tools_dir(tools_dir)
+            os.makedirs(directory, exist_ok=True)
+            index_path = os.path.join(directory, "meta_runs.jsonl")
+            with open(index_path, mode="a", encoding="utf-8") as handle:
+                handle.write(json.dumps(_ao_replace_nan(manifest), sort_keys=True) + "\n")
         return run_path
     except OSError as error:
         raise RuntimeError(f"Could not write the AUTO run manifest: {error}") from error

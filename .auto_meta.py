@@ -1189,7 +1189,6 @@ def _auto_meta_best_by_group(groups: Dict[str, Dict[str, float]]) -> Dict[str, s
 def _auto_meta_case_scores(
     raw: Dict[str, Dict[str, Dict[str, List[float]]]],
     case_specs: Dict[str, List[Tuple[str, str]]],
-    metric: str,
 ) -> Dict[str, Dict[str, float]]:
     case_scores: Dict[str, Dict[str, float]] = {}
     for case_id, model_values in raw.items():
@@ -1298,11 +1297,11 @@ def auto_meta_build_learning(
             model_summary["stages"].setdefault(label, []).append(
                 [result.get("stages", {}).get(label) for result in series]
             )
-    case_scores = _auto_meta_case_scores(final_values, case_specs, "final")
-    case_auc_scores = _auto_meta_case_scores(auc_values, case_specs, "auc")
+    case_scores = _auto_meta_case_scores(final_values, case_specs)
+    case_auc_scores = _auto_meta_case_scores(auc_values, case_specs)
     case_stage_scores: Dict[str, Dict[str, Dict[str, float]]] = {}
     for label, values in stage_values.items():
-        scores = _auto_meta_case_scores(values, case_specs, label)
+        scores = _auto_meta_case_scores(values, case_specs)
         if scores:
             case_stage_scores[label] = scores
     groups_final = _auto_meta_group_scores(case_scores, case_groups)

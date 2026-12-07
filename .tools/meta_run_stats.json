@@ -2318,287 +2318,287 @@
       "baseline_setting": "BOTORCH_MODULAR",
       "best_by_case": {
         "loss": {
-          "case_id": "neural_network",
-          "improvement": 0.04452883606800002,
-          "mean": 0.33955933716666664,
-          "relative_improvement_pct": 11.593389010911876,
-          "setting_id": "SAASBO"
+          "case_id": "image_generation",
+          "improvement": 0.23439391182670008,
+          "mean": 0.35151712880633335,
+          "relative_improvement_pct": 40.00503413853661,
+          "setting_id": "OPTUNA_BruteForce"
         }
       },
       "counts": {
         "cases": 8,
-        "individual_runs": 114,
+        "individual_runs": 264,
         "seeds": 3,
         "settings": 14,
-        "successful_runs": 103
+        "successful_runs": 209
       },
-      "generated_at": "2026-12-06T21:28:37Z",
+      "generated_at": "2026-12-07T03:24:01Z",
       "groups": [
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.24966170669999999,
+              "baseline_mean": 0.24965323033333334,
               "best": 0.2475277826,
-              "ci95": 0.004182491236000007,
-              "count": 2,
+              "ci95": 0.00241481959175514,
+              "count": 3,
               "improvement": 0.0,
               "improvement_ci95": 0.0,
               "max": 0.2517956308,
-              "mean": 0.24966170669999999,
-              "median": 0.24966170669999999,
+              "mean": 0.24965323033333334,
+              "median": 0.2496362776,
               "min": 0.2475277826,
               "mode": "min",
-              "paired_count": 2,
+              "paired_count": 3,
               "relative_improvement_pct": 0.0,
-              "std": 0.003017824403294806,
-              "stderr": 0.0021339241000000037
+              "std": 0.0021339746040982843,
+              "stderr": 0.0012320508121199695
             }
           },
           "setting_id": "BOTORCH_MODULAR",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.24966170669999999,
+              "baseline_mean": 0.24965323033333334,
               "best": 0.2475277826,
-              "ci95": 0.004182491236000007,
-              "count": 2,
+              "ci95": 0.00241481959175514,
+              "count": 3,
               "improvement": 0.0,
               "improvement_ci95": 0.0,
               "max": 0.2517956308,
-              "mean": 0.24966170669999999,
-              "median": 0.24966170669999999,
+              "mean": 0.24965323033333334,
+              "median": 0.2496362776,
               "min": 0.2475277826,
               "mode": "min",
-              "paired_count": 2,
+              "paired_count": 3,
               "relative_improvement_pct": 0.0,
-              "std": 0.003017824403294806,
-              "stderr": 0.0021339241000000037
+              "std": 0.0021339746040982843,
+              "stderr": 0.0012320508121199695
             }
           },
           "setting_id": "BO_MIXED",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.24966170669999999,
-              "best": 0.249824759844,
-              "ci95": 0.31794709272494004,
-              "count": 2,
-              "improvement": -0.16238095759550003,
-              "improvement_ci95": 0.31376460148894003,
+              "baseline_mean": 0.24965323033333334,
+              "best": 0.224172447774,
+              "ci95": 0.22082199260649887,
+              "count": 3,
+              "improvement": -0.099766028455,
+              "improvement_ci95": 0.218809425676796,
               "max": 0.574260568747,
-              "mean": 0.4120426642955,
-              "median": 0.4120426642955,
-              "min": 0.249824759844,
+              "mean": 0.34941925878833335,
+              "median": 0.249824759844,
+              "min": 0.224172447774,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -65.040393956219,
-              "std": 0.22941076053505421,
-              "stderr": 0.16221790445150003
+              "paired_count": 3,
+              "relative_improvement_pct": -39.96184159996402,
+              "std": 0.19514026052196684,
+              "stderr": 0.11266428194209126
             }
           },
           "setting_id": "OPTUNA_BruteForce",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.24966170669999999,
-              "best": 0.249824759844,
-              "ci95": 0.31794709272494004,
-              "count": 2,
-              "improvement": -0.16238095759550003,
-              "improvement_ci95": 0.31376460148894003,
+              "baseline_mean": 0.24965323033333334,
+              "best": 0.224172447774,
+              "ci95": 0.22082199260649887,
+              "count": 3,
+              "improvement": -0.099766028455,
+              "improvement_ci95": 0.218809425676796,
               "max": 0.574260568747,
-              "mean": 0.4120426642955,
-              "median": 0.4120426642955,
-              "min": 0.249824759844,
+              "mean": 0.34941925878833335,
+              "median": 0.249824759844,
+              "min": 0.224172447774,
               "mode": "min",
-              "paired_count": 2,
-              "relative_improvement_pct": -65.040393956219,
-              "std": 0.22941076053505421,
-              "stderr": 0.16221790445150003
+              "paired_count": 3,
+              "relative_improvement_pct": -39.96184159996402,
+              "std": 0.19514026052196684,
+              "stderr": 0.11266428194209126
             }
           },
           "setting_id": "OPTUNA_CMAES",
-          "success_count": 2,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 2
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.2475277826,
-              "best": 0.249824759844,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -0.0022969772439999925,
-              "improvement_ci95": 0.0,
-              "max": 0.249824759844,
-              "mean": 0.249824759844,
+              "baseline_mean": 0.24965323033333334,
+              "best": 0.224172447774,
+              "ci95": 0.22082199260649887,
+              "count": 3,
+              "improvement": -0.099766028455,
+              "improvement_ci95": 0.218809425676796,
+              "max": 0.574260568747,
+              "mean": 0.34941925878833335,
               "median": 0.249824759844,
-              "min": 0.249824759844,
+              "min": 0.224172447774,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -0.9279674466731933,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 3,
+              "relative_improvement_pct": -39.96184159996402,
+              "std": 0.19514026052196684,
+              "stderr": 0.11266428194209126
             }
           },
           "setting_id": "OPTUNA_GP",
-          "success_count": 1,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 1
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.2475277826,
-              "best": 0.249824759844,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -0.0022969772439999925,
-              "improvement_ci95": 0.0,
-              "max": 0.249824759844,
-              "mean": 0.249824759844,
+              "baseline_mean": 0.24965323033333334,
+              "best": 0.224172447774,
+              "ci95": 0.22082199260649887,
+              "count": 3,
+              "improvement": -0.099766028455,
+              "improvement_ci95": 0.218809425676796,
+              "max": 0.574260568747,
+              "mean": 0.34941925878833335,
               "median": 0.249824759844,
-              "min": 0.249824759844,
+              "min": 0.224172447774,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -0.9279674466731933,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 3,
+              "relative_improvement_pct": -39.96184159996402,
+              "std": 0.19514026052196684,
+              "stderr": 0.11266428194209126
             }
           },
           "setting_id": "OPTUNA_GRID",
-          "success_count": 1,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 1
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.2475277826,
-              "best": 0.249824759844,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -0.0022969772439999925,
-              "improvement_ci95": 0.0,
-              "max": 0.249824759844,
-              "mean": 0.249824759844,
+              "baseline_mean": 0.24965323033333334,
+              "best": 0.224172447774,
+              "ci95": 0.22082199260649887,
+              "count": 3,
+              "improvement": -0.099766028455,
+              "improvement_ci95": 0.218809425676796,
+              "max": 0.574260568747,
+              "mean": 0.34941925878833335,
               "median": 0.249824759844,
-              "min": 0.249824759844,
+              "min": 0.224172447774,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -0.9279674466731933,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 3,
+              "relative_improvement_pct": -39.96184159996402,
+              "std": 0.19514026052196684,
+              "stderr": 0.11266428194209126
             }
           },
           "setting_id": "OPTUNA_QMC",
-          "success_count": 1,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 1
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.2475277826,
-              "best": 0.249824759844,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -0.0022969772439999925,
-              "improvement_ci95": 0.0,
-              "max": 0.249824759844,
-              "mean": 0.249824759844,
+              "baseline_mean": 0.24965323033333334,
+              "best": 0.224172447774,
+              "ci95": 0.22082199260649887,
+              "count": 3,
+              "improvement": -0.099766028455,
+              "improvement_ci95": 0.218809425676796,
+              "max": 0.574260568747,
+              "mean": 0.34941925878833335,
               "median": 0.249824759844,
-              "min": 0.249824759844,
+              "min": 0.224172447774,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -0.9279674466731933,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 3,
+              "relative_improvement_pct": -39.96184159996402,
+              "std": 0.19514026052196684,
+              "stderr": 0.11266428194209126
             }
           },
           "setting_id": "OPTUNA_RANDOM",
-          "success_count": 1,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 1
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.2475277826,
-              "best": 0.249824759844,
-              "ci95": 0.0,
-              "count": 1,
-              "improvement": -0.0022969772439999925,
-              "improvement_ci95": 0.0,
-              "max": 0.249824759844,
-              "mean": 0.249824759844,
+              "baseline_mean": 0.24965323033333334,
+              "best": 0.224172447774,
+              "ci95": 0.22082199260649887,
+              "count": 3,
+              "improvement": -0.099766028455,
+              "improvement_ci95": 0.218809425676796,
+              "max": 0.574260568747,
+              "mean": 0.34941925878833335,
               "median": 0.249824759844,
-              "min": 0.249824759844,
+              "min": 0.224172447774,
               "mode": "min",
-              "paired_count": 1,
-              "relative_improvement_pct": -0.9279674466731933,
-              "std": 0.0,
-              "stderr": 0.0
+              "paired_count": 3,
+              "relative_improvement_pct": -39.96184159996402,
+              "std": 0.19514026052196684,
+              "stderr": 0.11266428194209126
             }
           },
           "setting_id": "OPTUNA_TPE",
-          "success_count": 1,
+          "success_count": 3,
           "success_rate": 1.0,
-          "total": 1
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.2475277826,
-              "best": null,
-              "ci95": null,
-              "count": 0,
-              "improvement": null,
-              "improvement_ci95": null,
-              "max": null,
-              "mean": null,
-              "median": null,
-              "min": null,
+              "baseline_mean": 0.24965323033333334,
+              "best": 0.2478523189,
+              "ci95": 0.253943536644,
+              "count": 2,
+              "improvement": -0.1266993936,
+              "improvement_ci95": 0.25182737050799997,
+              "max": 0.5069783767,
+              "mean": 0.3774153478,
+              "median": 0.3774153478,
+              "min": 0.2478523189,
               "mode": "min",
-              "paired_count": 0,
-              "relative_improvement_pct": null,
-              "std": null,
-              "stderr": null
+              "paired_count": 2,
+              "relative_improvement_pct": -50.7501518930209,
+              "std": 0.18322979265251726,
+              "stderr": 0.1295630289
             }
           },
           "setting_id": "SAASBO",
-          "success_count": 0,
-          "success_rate": 0.0,
-          "total": 1
+          "success_count": 2,
+          "success_rate": 0.6666666666666666,
+          "total": 3
         },
         {
           "case_id": "image_classification",
           "results": {
             "loss": {
-              "baseline_mean": 0.2475277826,
+              "baseline_mean": 0.24965323033333334,
               "best": null,
               "ci95": null,
               "count": 0,
@@ -2618,7 +2618,579 @@
           "setting_id": "TPE",
           "success_count": 0,
           "success_rate": 0.0,
-          "total": 1
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.0872442169991,
+              "ci95": 0.5004385934823944,
+              "count": 3,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 0.9304933979000001,
+              "mean": 0.5859110406330333,
+              "median": 0.739995507,
+              "min": 0.0872442169991,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 0.0,
+              "std": 0.44223728060194606,
+              "stderr": 0.25532581300122165
+            }
+          },
+          "setting_id": "BOTORCH_MODULAR",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.0872442169991,
+              "ci95": 0.5004385934823944,
+              "count": 3,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 0.9304933979000001,
+              "mean": 0.5859110406330333,
+              "median": 0.739995507,
+              "min": 0.0872442169991,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 0.0,
+              "std": 0.44223728060194606,
+              "stderr": 0.25532581300122165
+            }
+          },
+          "setting_id": "BO_MIXED",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.160179304225,
+              "ci95": 0.2211258091393657,
+              "count": 3,
+              "improvement": 0.23439391182670008,
+              "improvement_ci95": 0.6839602849879929,
+              "max": 0.550757053002,
+              "mean": 0.35151712880633335,
+              "median": 0.343615029192,
+              "min": 0.160179304225,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 40.00503413853661,
+              "std": 0.19540874300722436,
+              "stderr": 0.11281929037722739
+            }
+          },
+          "setting_id": "OPTUNA_BruteForce",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.160179304225,
+              "ci95": 0.2211258091393657,
+              "count": 3,
+              "improvement": 0.23439391182670008,
+              "improvement_ci95": 0.6839602849879929,
+              "max": 0.550757053002,
+              "mean": 0.35151712880633335,
+              "median": 0.343615029192,
+              "min": 0.160179304225,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 40.00503413853661,
+              "std": 0.19540874300722436,
+              "stderr": 0.11281929037722739
+            }
+          },
+          "setting_id": "OPTUNA_CMAES",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.160179304225,
+              "ci95": 0.2211258091393657,
+              "count": 3,
+              "improvement": 0.23439391182670008,
+              "improvement_ci95": 0.6839602849879929,
+              "max": 0.550757053002,
+              "mean": 0.35151712880633335,
+              "median": 0.343615029192,
+              "min": 0.160179304225,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 40.00503413853661,
+              "std": 0.19540874300722436,
+              "stderr": 0.11281929037722739
+            }
+          },
+          "setting_id": "OPTUNA_GP",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.160179304225,
+              "ci95": 0.2211258091393657,
+              "count": 3,
+              "improvement": 0.23439391182670008,
+              "improvement_ci95": 0.6839602849879929,
+              "max": 0.550757053002,
+              "mean": 0.35151712880633335,
+              "median": 0.343615029192,
+              "min": 0.160179304225,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 40.00503413853661,
+              "std": 0.19540874300722436,
+              "stderr": 0.11281929037722739
+            }
+          },
+          "setting_id": "OPTUNA_GRID",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.160179304225,
+              "ci95": 0.2211258091393657,
+              "count": 3,
+              "improvement": 0.23439391182670008,
+              "improvement_ci95": 0.6839602849879929,
+              "max": 0.550757053002,
+              "mean": 0.35151712880633335,
+              "median": 0.343615029192,
+              "min": 0.160179304225,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 40.00503413853661,
+              "std": 0.19540874300722436,
+              "stderr": 0.11281929037722739
+            }
+          },
+          "setting_id": "OPTUNA_QMC",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.160179304225,
+              "ci95": 0.2211258091393657,
+              "count": 3,
+              "improvement": 0.23439391182670008,
+              "improvement_ci95": 0.6839602849879929,
+              "max": 0.550757053002,
+              "mean": 0.35151712880633335,
+              "median": 0.343615029192,
+              "min": 0.160179304225,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 40.00503413853661,
+              "std": 0.19540874300722436,
+              "stderr": 0.11281929037722739
+            }
+          },
+          "setting_id": "OPTUNA_RANDOM",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.160179304225,
+              "ci95": 0.2211258091393657,
+              "count": 3,
+              "improvement": 0.23439391182670008,
+              "improvement_ci95": 0.6839602849879929,
+              "max": 0.550757053002,
+              "mean": 0.35151712880633335,
+              "median": 0.343615029192,
+              "min": 0.160179304225,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 40.00503413853661,
+              "std": 0.19540874300722436,
+              "stderr": 0.11281929037722739
+            }
+          },
+          "setting_id": "OPTUNA_TPE",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": 0.739995507,
+              "ci95": 0.321420946864211,
+              "count": 3,
+              "improvement": -0.4038283666669667,
+              "improvement_ci95": 0.7915035986672548,
+              "max": 1.298729317,
+              "mean": 0.9897394073000001,
+              "median": 0.9304933979000001,
+              "min": 0.739995507,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -68.92315362937353,
+              "std": 0.2840394951967907,
+              "stderr": 0.16399027901235255
+            }
+          },
+          "setting_id": "SAASBO",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "image_generation",
+          "results": {
+            "loss": {
+              "baseline_mean": 0.5859110406330333,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "TPE",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.31984341289,
+              "ci95": 0.18268177547673622,
+              "count": 3,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 3.63499076332,
+              "mean": 3.4571517979333333,
+              "median": 3.41662121759,
+              "min": 3.31984341289,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 0.0,
+              "std": 0.16143577384826394,
+              "stderr": 0.09320498748813073
+            }
+          },
+          "setting_id": "BOTORCH_MODULAR",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.31984341289,
+              "ci95": 0.18268177547673622,
+              "count": 3,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 3.63499076332,
+              "mean": 3.4571517979333333,
+              "median": 3.41662121759,
+              "min": 3.31984341289,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 0.0,
+              "std": 0.16143577384826394,
+              "stderr": 0.09320498748813073
+            }
+          },
+          "setting_id": "BO_MIXED",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.52503729914,
+              "ci95": 0.21103003743009272,
+              "count": 3,
+              "improvement": -0.2682216718433333,
+              "improvement_ci95": 0.1863134034412927,
+              "max": 3.89392655615,
+              "mean": 3.7253734697766667,
+              "median": 3.75715655404,
+              "min": 3.52503729914,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -7.758458046409034,
+              "std": 0.186487115689838,
+              "stderr": 0.10766838644392486
+            }
+          },
+          "setting_id": "OPTUNA_BruteForce",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.52503729914,
+              "ci95": 0.21103003743009272,
+              "count": 3,
+              "improvement": -0.2682216718433333,
+              "improvement_ci95": 0.1863134034412927,
+              "max": 3.89392655615,
+              "mean": 3.7253734697766667,
+              "median": 3.75715655404,
+              "min": 3.52503729914,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -7.758458046409034,
+              "std": 0.186487115689838,
+              "stderr": 0.10766838644392486
+            }
+          },
+          "setting_id": "OPTUNA_CMAES",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.52503729914,
+              "ci95": 0.21103003743009272,
+              "count": 3,
+              "improvement": -0.2682216718433333,
+              "improvement_ci95": 0.1863134034412927,
+              "max": 3.89392655615,
+              "mean": 3.7253734697766667,
+              "median": 3.75715655404,
+              "min": 3.52503729914,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -7.758458046409034,
+              "std": 0.186487115689838,
+              "stderr": 0.10766838644392486
+            }
+          },
+          "setting_id": "OPTUNA_GP",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.52503729914,
+              "ci95": 0.21103003743009272,
+              "count": 3,
+              "improvement": -0.2682216718433333,
+              "improvement_ci95": 0.1863134034412927,
+              "max": 3.89392655615,
+              "mean": 3.7253734697766667,
+              "median": 3.75715655404,
+              "min": 3.52503729914,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -7.758458046409034,
+              "std": 0.186487115689838,
+              "stderr": 0.10766838644392486
+            }
+          },
+          "setting_id": "OPTUNA_GRID",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.52503729914,
+              "ci95": 0.21103003743009272,
+              "count": 3,
+              "improvement": -0.2682216718433333,
+              "improvement_ci95": 0.1863134034412927,
+              "max": 3.89392655615,
+              "mean": 3.7253734697766667,
+              "median": 3.75715655404,
+              "min": 3.52503729914,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -7.758458046409034,
+              "std": 0.186487115689838,
+              "stderr": 0.10766838644392486
+            }
+          },
+          "setting_id": "OPTUNA_QMC",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.52503729914,
+              "ci95": 0.21103003743009272,
+              "count": 3,
+              "improvement": -0.2682216718433333,
+              "improvement_ci95": 0.1863134034412927,
+              "max": 3.89392655615,
+              "mean": 3.7253734697766667,
+              "median": 3.75715655404,
+              "min": 3.52503729914,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -7.758458046409034,
+              "std": 0.186487115689838,
+              "stderr": 0.10766838644392486
+            }
+          },
+          "setting_id": "OPTUNA_RANDOM",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.52503729914,
+              "ci95": 0.21103003743009272,
+              "count": 3,
+              "improvement": -0.2682216718433333,
+              "improvement_ci95": 0.1863134034412927,
+              "max": 3.89392655615,
+              "mean": 3.7253734697766667,
+              "median": 3.75715655404,
+              "min": 3.52503729914,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -7.758458046409034,
+              "std": 0.186487115689838,
+              "stderr": 0.10766838644392486
+            }
+          },
+          "setting_id": "OPTUNA_TPE",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": 3.5250372991,
+              "ci95": 0.2152434000829698,
+              "count": 3,
+              "improvement": -0.27394901036666663,
+              "improvement_ci95": 0.19259942680302447,
+              "max": 3.8999610702,
+              "mean": 3.7311008083,
+              "median": 3.7683040556,
+              "min": 3.5250372991,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -7.924124434756723,
+              "std": 0.1902104617028463,
+              "stderr": 0.10981806126682132
+            }
+          },
+          "setting_id": "SAASBO",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "llm",
+          "results": {
+            "loss": {
+              "baseline_mean": 3.4571517979333333,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "TPE",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
         },
         {
           "case_id": "math",
@@ -3171,6 +3743,578 @@
           "results": {
             "loss": {
               "baseline_mean": 0.3840881732346667,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "TPE",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "BOTORCH_MODULAR",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "BO_MIXED",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "OPTUNA_BruteForce",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "OPTUNA_CMAES",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "OPTUNA_GP",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "OPTUNA_GRID",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "OPTUNA_QMC",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "OPTUNA_RANDOM",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "OPTUNA_TPE",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "SAASBO",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_3d",
+          "results": {
+            "loss": {
+              "baseline_mean": null,
+              "best": null,
+              "ci95": null,
+              "count": 0,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": null,
+              "mean": null,
+              "median": null,
+              "min": null,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": null,
+              "stderr": null
+            }
+          },
+          "setting_id": "TPE",
+          "success_count": 0,
+          "success_rate": 0.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 1.6255318067,
+              "ci95": 1.3756726835862436,
+              "count": 3,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 4.0521596623,
+              "mean": 2.8826250387666668,
+              "median": 2.9701836473,
+              "min": 1.6255318067,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 0.0,
+              "std": 1.2156811135489785,
+              "stderr": 0.7018738181562467
+            }
+          },
+          "setting_id": "BOTORCH_MODULAR",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 1.6255318067,
+              "ci95": 1.3756726835862436,
+              "count": 3,
+              "improvement": 0.0,
+              "improvement_ci95": 0.0,
+              "max": 4.0521596623,
+              "mean": 2.8826250387666668,
+              "median": 2.9701836473,
+              "min": 1.6255318067,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": 0.0,
+              "std": 1.2156811135489785,
+              "stderr": 0.7018738181562467
+            }
+          },
+          "setting_id": "BO_MIXED",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 6.19372958893,
+              "ci95": 2.497196516811613,
+              "count": 3,
+              "improvement": -5.501334101076667,
+              "improvement_ci95": 2.098214595706183,
+              "max": 10.6069078217,
+              "mean": 8.383959139843334,
+              "median": 8.3512400089,
+              "min": 6.19372958893,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -190.84459571024945,
+              "std": 2.2067710426539495,
+              "stderr": 1.274079855516129
+            }
+          },
+          "setting_id": "OPTUNA_BruteForce",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 6.19372958893,
+              "ci95": 2.497196516811613,
+              "count": 3,
+              "improvement": -5.501334101076667,
+              "improvement_ci95": 2.098214595706183,
+              "max": 10.6069078217,
+              "mean": 8.383959139843334,
+              "median": 8.3512400089,
+              "min": 6.19372958893,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -190.84459571024945,
+              "std": 2.2067710426539495,
+              "stderr": 1.274079855516129
+            }
+          },
+          "setting_id": "OPTUNA_CMAES",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 6.19372958893,
+              "ci95": 2.497196516811613,
+              "count": 3,
+              "improvement": -5.501334101076667,
+              "improvement_ci95": 2.098214595706183,
+              "max": 10.6069078217,
+              "mean": 8.383959139843334,
+              "median": 8.3512400089,
+              "min": 6.19372958893,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -190.84459571024945,
+              "std": 2.2067710426539495,
+              "stderr": 1.274079855516129
+            }
+          },
+          "setting_id": "OPTUNA_GP",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 6.19372958893,
+              "ci95": 2.497196516811613,
+              "count": 3,
+              "improvement": -5.501334101076667,
+              "improvement_ci95": 2.098214595706183,
+              "max": 10.6069078217,
+              "mean": 8.383959139843334,
+              "median": 8.3512400089,
+              "min": 6.19372958893,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -190.84459571024945,
+              "std": 2.2067710426539495,
+              "stderr": 1.274079855516129
+            }
+          },
+          "setting_id": "OPTUNA_GRID",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 6.19372958893,
+              "ci95": 2.497196516811613,
+              "count": 3,
+              "improvement": -5.501334101076667,
+              "improvement_ci95": 2.098214595706183,
+              "max": 10.6069078217,
+              "mean": 8.383959139843334,
+              "median": 8.3512400089,
+              "min": 6.19372958893,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -190.84459571024945,
+              "std": 2.2067710426539495,
+              "stderr": 1.274079855516129
+            }
+          },
+          "setting_id": "OPTUNA_QMC",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 6.19372958893,
+              "ci95": 2.497196516811613,
+              "count": 3,
+              "improvement": -5.501334101076667,
+              "improvement_ci95": 2.098214595706183,
+              "max": 10.6069078217,
+              "mean": 8.383959139843334,
+              "median": 8.3512400089,
+              "min": 6.19372958893,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -190.84459571024945,
+              "std": 2.2067710426539495,
+              "stderr": 1.274079855516129
+            }
+          },
+          "setting_id": "OPTUNA_RANDOM",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 6.19372958893,
+              "ci95": 2.497196516811613,
+              "count": 3,
+              "improvement": -5.501334101076667,
+              "improvement_ci95": 2.098214595706183,
+              "max": 10.6069078217,
+              "mean": 8.383959139843334,
+              "median": 8.3512400089,
+              "min": 6.19372958893,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -190.84459571024945,
+              "std": 2.2067710426539495,
+              "stderr": 1.274079855516129
+            }
+          },
+          "setting_id": "OPTUNA_TPE",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
+              "best": 6.1937295889,
+              "ci95": 28.60308270767469,
+              "count": 3,
+              "improvement": -28.240890565,
+              "improvement_ci95": 27.232714273905156,
+              "max": 56.7330703931,
+              "mean": 31.123515603766666,
+              "median": 30.4437468293,
+              "min": 6.1937295889,
+              "mode": "min",
+              "paired_count": 3,
+              "relative_improvement_pct": -979.6935149457692,
+              "std": 25.276526787136394,
+              "stderr": 14.593409544731985
+            }
+          },
+          "setting_id": "SAASBO",
+          "success_count": 3,
+          "success_rate": 1.0,
+          "total": 3
+        },
+        {
+          "case_id": "simulation_high_dim",
+          "results": {
+            "loss": {
+              "baseline_mean": 2.8826250387666668,
               "best": null,
               "ci95": null,
               "count": 0,

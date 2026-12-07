@@ -1,4 +1,5 @@
 import gzip
+import importlib.util
 import os
 import pickle
 import shutil
@@ -306,8 +307,6 @@ def _numpy_cnn_loss(dataset: str, params: Dict[str, Any], size: str, seed: int) 
 
 
 def evaluate_real_image(dataset: str, params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
-    try:
-        import torch  # noqa: F401
-    except Exception:
+    if importlib.util.find_spec("torch") is None:
         return {"loss": _numpy_cnn_loss(dataset, params, size, seed)}
     return {"loss": _torch_cnn_loss(dataset, params, size, seed)}

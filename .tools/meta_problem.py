@@ -9,15 +9,10 @@ sizes are opt-in and are meant for GPU or Slurm runs.
 from __future__ import annotations
 
 import argparse
-import gzip
 import json
 import math
 import os
-import pickle
-import shutil
 import sys
-import tarfile
-import urllib.request
 from typing import Any, Callable, Dict, Sequence, Tuple
 
 import importlib.util
@@ -1100,7 +1095,6 @@ def _eval_yolo_detection(params: Dict[str, Any], size: str, seed: int) -> Dict[s
     if mode != "synthetic" and size in ("large", "hpc"):
         try:
             import torch  # noqa: F401
-            import ultralytics  # noqa: F401
             if mode == "real" or torch.cuda.is_available():
                 return {"loss": _yolo_real_training(params, size, seed)}
         except Exception as error:  # pragma: no cover - optional GPU path

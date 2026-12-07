@@ -20,6 +20,7 @@ COPY ./.optuna_tpe.py ./.optuna_tpe.py
 COPY ./.executor_backend.py ./.executor_backend.py
 COPY ./.formulas.py ./.formulas.py
 COPY ./.auto_optimizer.py ./.auto_optimizer.py
+COPY ./.auto_meta.py ./.auto_meta.py
 COPY ./requirements.txt ./requirements.txt
 COPY ./test_requirements.txt ./test_requirements.txt
 

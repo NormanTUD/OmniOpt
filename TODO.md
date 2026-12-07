@@ -49,6 +49,7 @@
 - [x] Added new training programs: `llm_finetuning`, `llm_serving`, `retrieval_embedding`, `data_pipeline`, `reinforcement_learning`, `speech_recognition` and `graph_learning` with parameters, evaluators, catalog entries, formulas and AUTO default score tables.
 - [x] Extended AUTO classification for LLM serving, retrieval/embedding, data-pipeline, reinforcement-learning, speech/audio and graph-learning parameter names and evidence.
 - [x] Added `test_auto_optimizer_class_transfer`: executes all new training families, then runs held-out commands with renamed parameters and checks the expected groups at all four learning stages `0-10`, `10-30`, `30-60` and `60-100`; registered it in `suite:auto_optimizer` and the smoke list.
+- [x] Docker build: copy `.auto_meta.py` before `RUN ./omniopt --install`; the post-install re-exec loads the AUTO meta module and previously failed with `FileNotFoundError: /var/opt/omniopt/.auto_meta.py`.
 - [ ] Run the exact full test command until the suite completes. It is still blocked before tests by the environment's missing musl-compatible `torch`/botorch/Ax stack; see Blocked.
 
 ## Blocked / environment
@@ -85,6 +86,7 @@
 - `test_meta_optimizer_catalog` passes with the seven new catalog groups and their exact parameter lists; `meta_problem.py --self-check` passes for every family.
 - `auto_optimizer_storage` passes: normal runs write only into the run folder, developer runs write next to the explicit config, and normal runs do not update `.tools` indexes or learning.
 - `python3 .tools/meta_problem.py --self-check` passes.
+- Docker CI failure was caused by the missing `.auto_meta.py` in the pre-install layer, not by a full disk; the Dockerfile now copies it before `--install`. Docker is not available in this sandbox, so the image build could not be rerun locally.
 - Lorenz example is `meta_example_lorenz_attractor.gif` (10,000 steps, 42 frames).
 
 ## Notes

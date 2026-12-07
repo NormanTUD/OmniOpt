@@ -1,6 +1,6 @@
 # GUI meta-job progress
 
-Updated: 2026-12-06 (latest GUI command work)
+Updated: 2026-12-07 (AUTO multi-result test fix)
 
 ## Goal
 
@@ -249,6 +249,15 @@ next to it and uses the same measurement-first style.
       formula, AUTO, meta and GUI-source smoke tests pass; the three remaining
       failures are real OmniOpt runs blocked by the missing musl
       torch/botorch/Ax stack.
+- [x] Fixed the new `AUTO` failure in `.tests/multi_results_different_models`:
+      AUTO produces `SOBOL` and `BOTORCH_MODULAR` generation nodes, so the
+      validator now checks the effective `BOTORCH_MODULAR` model instead of the
+      literal string `AUTO`. A synthetic results.csv check passes for `AUTO`
+      and `BOTORCH_MODULAR` and still rejects an AUTO run without
+      `BOTORCH_MODULAR` rows.
 - [ ] Host validation: browser rendering, copied meta-job command, real
       `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and large
       HPC learning runs.
+- [ ] Real CI verification of the AUTO multi-result fix. Local Ax execution is
+      unavailable, and GitHub Actions logs/artifacts require authentication;
+      only run/job metadata and annotations can be read anonymously.

@@ -54,8 +54,10 @@ def _validate_results(run_dir: Path, model: str) -> bool:
         red_text(f"Incorrect SOBOL jobs count: {sobol_jobs}, expected 1")
         return False
 
+    systematic_model = "BOTORCH_MODULAR" if model == "AUTO" else model
     systematic_jobs = sum(
-        1 for line in second.open() if "trial_index" not in line and model in line.upper()
+        1 for line in second.open()
+        if "trial_index" not in line and systematic_model in line.upper()
     )
     if systematic_jobs != 3:
         red_text(f"Incorrect systematic jobs count: {systematic_jobs}, expected 3")

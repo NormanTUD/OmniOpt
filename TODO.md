@@ -50,10 +50,12 @@
 - [x] Extended AUTO classification for LLM serving, retrieval/embedding, data-pipeline, reinforcement-learning, speech/audio and graph-learning parameter names and evidence.
 - [x] Added `test_auto_optimizer_class_transfer`: executes all new training families, then runs held-out commands with renamed parameters and checks the expected groups at all four learning stages `0-10`, `10-30`, `30-60` and `60-100`; registered it in `suite:auto_optimizer` and the smoke list.
 - [x] Docker build: copy `.auto_meta.py` before `RUN ./omniopt --install`; the post-install re-exec loads the AUTO meta module and previously failed with `FileNotFoundError: /var/opt/omniopt/.auto_meta.py`. Extended `test_omniopt_install` to guard the Dockerfile ordering.
+- [x] Fixed `.tests/multi_results_different_models` for the new `AUTO` model: AUTO runs produce `SOBOL` and `BOTORCH_MODULAR` generation nodes, so validation now checks the effective `BOTORCH_MODULAR` model instead of the literal `AUTO`.
 - [ ] Run the exact full test command until the suite completes. It is still blocked before tests by the environment's missing musl-compatible `torch`/botorch/Ax stack; see Blocked.
 
 ## Blocked / environment
 - [ ] Full `.tests/main` completion. Exact command stops at dependency installation because this Alpine sandbox has no musl-compatible `torch`/botorch/Ax stack. The full smoke suite is now 54/57: only `share_end_to_end`, `test_omniopt_install`, and `test_lmod_modules_and_venv` fail, all from the same unavailable musl torch/botorch/Ax stack. `js_syntax` still needs node.
+- [ ] Real AUTO multi-result verification. The validator change passes a synthetic `results.csv` check, but the full test still needs a working Ax runtime. GitHub Actions logs/artifacts also require authentication; only run/job metadata and annotations are available.
 - [ ] Installed `omniopt` command can be older than the repo (observed missing `--auto_optimizer_*` flags). The GUI generator is current; the executed binary/install source must be verified before treating this as a parser bug.
 - [ ] Get a working Python 3.12/3.13 OmniOpt venv. Current blocker: `scikit-learn` has no musllinux wheel and fails to build on Alpine/Python 3.12.
 
@@ -89,6 +91,7 @@
 - Docker CI failure was caused by the missing `.auto_meta.py` in the pre-install layer, not by a full disk; the Dockerfile now copies it before `--install`. Docker is not available in this sandbox, so the image build could not be rerun locally.
 - `deadcode` passes on the source tree after excluding generated artifacts (`runs`, `logs`, `.git`, `.mypy_cache`, `coverage`, `.tests/mnist`, `_plot_example_runs`); the exact full linter is only slow locally because those generated trees are huge.
 - `test_omniopt_install`: both Dockerfile ordering checks (`.auto_optimizer.py` and `.auto_meta.py`) pass.
+- `.tests/multi_results_different_models` validator: synthetic results with one `SOBOL` and three `BOTORCH_MODULAR` rows now pass for both `AUTO` and `BOTORCH_MODULAR`; an `AUTO` result without `BOTORCH_MODULAR` still fails.
 - Lorenz example is `meta_example_lorenz_attractor.gif` (10,000 steps, 42 frames).
 
 ## Notes

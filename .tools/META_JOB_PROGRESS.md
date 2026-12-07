@@ -255,6 +255,12 @@ next to it and uses the same measurement-first style.
       literal string `AUTO`. A synthetic results.csv check passes for `AUTO`
       and `BOTORCH_MODULAR` and still rejects an AUTO run without
       `BOTORCH_MODULAR` rows.
+- [x] Fixed the flaky multimodal/noisy AUTO metric check: `_ao_knn` now masks
+      the diagonal before sorting, so a row can never be selected as its own
+      neighbor when duplicate parameter points exist. This stabilizes
+      local-minima counts and the `multi_modal` score across NumPy orderings.
+      `test_auto_optimizer_metrics` passes all checks, as do the selection,
+      pipeline, stage, class-transfer, storage and consistency checks.
 - [ ] Host validation: browser rendering, copied meta-job command, real
       `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and large
       HPC learning runs.

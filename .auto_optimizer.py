@@ -770,8 +770,10 @@ def _ao_knn(distances: np.ndarray, k: int = 6) -> Tuple[np.ndarray, np.ndarray]:
     if count < 2:
         return np.zeros((count, 0), dtype=int), np.zeros((count, 0), dtype=float)
     neighbours = min(k, count - 1)
-    order = np.argsort(distances, axis=1)[:, 1:neighbours + 1]
-    return order, np.take_along_axis(distances, order, axis=1)
+    working = distances.copy()
+    np.fill_diagonal(working, np.inf)
+    order = np.argsort(working, axis=1)[:, :neighbours]
+    return order, np.take_along_axis(working, order, axis=1)
 
 
 def _ao_moran_i(values: np.ndarray, distances: np.ndarray, indices: np.ndarray) -> float:

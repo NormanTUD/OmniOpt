@@ -193,6 +193,8 @@ def _outer_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> List[s
             command.extend(["--nodes_per_job", str(resolved["nodes_per_job"])])
     else:
         command.extend(["--mem_gb", str(resolved["mem_gb"])])
+        command.extend(["--time", str(resolved["time"])])
+        command.extend(["--worker_timeout", str(resolved["worker_timeout"])])
     for parameter in _parameter_specs(args):
         command.append("--parameter")
         command.extend(parameter)

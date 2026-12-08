@@ -274,6 +274,12 @@ next to it and uses the same measurement-first style.
       worker's command-line x formatting at float-representation boundaries.
       `test_auto_optimizer_meta_stats` passes; the real two-OmniOpt CI test
       still needs an Ax-capable runtime.
+- [x] Fixed the local-mode HPC metrics wrapper: `_outer_command` now forwards
+      `--time` and `--worker_timeout` to OmniOpt for local runs as well. OmniOpt
+      requires `--time` unconditionally, so
+      `test_auto_optimizer_hpc_metrics_ci` previously exited with
+      `Missing --time parameter` before creating the outer run folder. The
+      wrapper self-check passes and shows the forwarded values.
 - [ ] Host validation: browser rendering, copied meta-job command, real
       `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and large
       HPC learning runs.

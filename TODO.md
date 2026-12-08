@@ -54,6 +54,7 @@
 - [x] Fixed unstable AUTO multimodal detection: `_ao_knn` now excludes each row explicitly instead of assuming `argsort` puts self first, so duplicate parameter rows no longer distort local-minima counts and `multi_modal` scores.
 - [x] Fixed `.auto_meta.py` result parsing for CI: best values now follow Ax's `trial_status=COMPLETED` decision instead of re-filtering on the CSV `exit_code`, which can be `0`, `0.0`, blank, or missing after the job-info merge. Completed rows with `exit_code=0.0` are also accepted for measurements, preventing `recorded best value is not the expected value` / missing-result failures.
 - [x] Hardened `.tests/test_auto_optimizer_meta_ci` expected-value check: it now compares recorded best to the CSV RESULT source of truth, which is what the meta runner records. The old recompute-only check was brittle because the worker's command-line x formatting can differ from the CSV x column at float-representation boundaries.
+- [x] Fixed `.tests/test_auto_optimizer_hpc_metrics` in local mode: forward `--time` and `--worker_timeout` to the outer OmniOpt command. OmniOpt requires `--time` even for local runs, so `test_auto_optimizer_hpc_metrics_ci` previously failed with `Missing --time parameter`.
 - [ ] Run the exact full test command until the suite completes. It is still blocked before tests by the environment's missing musl-compatible `torch`/botorch/Ax stack; see Blocked.
 
 ## Blocked / environment

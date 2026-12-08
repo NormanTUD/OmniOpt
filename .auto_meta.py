@@ -533,8 +533,8 @@ def auto_meta_read_best_values(
             if not available:
                 return best
             for row in reader:
-                status = str(row.get("trial_status", "COMPLETED")).upper()
-                if status not in ("COMPLETED", ""):
+                status = str(row.get("trial_status", "")).strip().upper()
+                if status != "COMPLETED":
                     continue
                 for name, mode in available:
                     raw = str(row.get(name, "")).strip()

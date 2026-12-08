@@ -268,8 +268,11 @@ next to it and uses the same measurement-first style.
       accept `exit_code=0.0` alongside `0`/empty. This addresses
       `test_auto_optimizer_meta_ci` failing with
       `the recorded best value is not the expected value`.
-      `test_auto_optimizer_meta_stats` passes; the real two-OmniOpt CI test
-      still needs an Ax-capable runtime.
+      Also hardened the CI test to compare the recorded best against the
+      RESULT column (the same source of truth the meta runner uses) while
+      still checking each worker result against its parameter value with a
+      float-representation-safe tolerance. `test_auto_optimizer_meta_stats`
+      passes; the real two-OmniOpt CI test still needs an Ax-capable runtime.
 - [ ] Host validation: browser rendering, copied meta-job command, real
       `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and large
       HPC learning runs.

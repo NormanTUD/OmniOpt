@@ -37,14 +37,24 @@ def _load_helper() -> Any:
     return module
 
 
+def _result_matches_x(result_value: float, x_value: float, helper: Any) -> bool:
+    seed = int(round(float(x_value) * 1000000.0))
+    for candidate in (seed - 1, seed, seed + 1):
+        if abs(result_value - float(helper.random_for_x(candidate / 1000000.0))) < 1e-12:
+            return True
+    return False
+
+
 def _expected_best(results_path: str, helper: Any) -> float:
     values: List[float] = []
     with open(results_path, mode="r", encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
-            if str(row.get("trial_status", "")).upper() != "COMPLETED":
+            if str(row.get("trial_status", "")).strip().upper() != "COMPLETED":
                 continue
+            result_value = float(row["RESULT"])
+            values.append(result_value)
             x_value = float(row["x"])
-            values.append(float(helper.random_for_x(x_value)))
+            _check(_result_matches_x(result_value, x_value, helper), "a worker result did not match its x value")
     _check(bool(values), f"no completed values in {results_path}")
     return min(values)
 

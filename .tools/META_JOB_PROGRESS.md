@@ -280,6 +280,13 @@ next to it and uses the same measurement-first style.
       `test_auto_optimizer_hpc_metrics_ci` previously exited with
       `Missing --time parameter` before creating the outer run folder. The
       wrapper self-check passes and shows the forwarded values.
+- [x] Fixed the nested HPC score worker: inner OmniOpt commands now receive
+      `--time` and `--mem_gb` from new `--inner-time` / `--inner-mem-gb`
+      options. Both are required by OmniOpt even for local runs; without them
+      the inner processes exited before writing `results.csv`, leaving
+      `best_inner_metrics.inner_best_result` empty. The wrapper self-check now
+      dry-runs the inner benchmark and asserts both flags. A fake inner
+      OmniOpt run produced a valid sidecar with `inner_best_result=0.5`.
 - [ ] Host validation: browser rendering, copied meta-job command, real
       `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and large
       HPC learning runs.

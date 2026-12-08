@@ -138,6 +138,8 @@ def _resolve_mode(args: argparse.Namespace) -> Tuple[str, Dict[str, Any]]:
 def _worker_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> str:
     metrics_dir = os.path.abspath(os.path.join(args.output_dir, "metrics"))
     inner_root = os.path.abspath(os.path.join(args.output_dir, "inner_runs"))
+    inner_time = str(args.inner_time or resolved.get("time") or "00:10:00")
+    inner_mem_gb = str(args.inner_mem_gb or resolved.get("mem_gb") or "2")
     parts = [
         args.worker_python,
         str(WORKER),
@@ -150,6 +152,8 @@ def _worker_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> str:
         "--inner-random-steps", str(args.inner_random_steps),
         "--inner-parallel-jobs", str(args.inner_parallel_jobs),
         "--inner-timeout", str(args.inner_timeout),
+        "--inner-time", inner_time,
+        "--inner-mem-gb", inner_mem_gb,
         "--inner-python", args.inner_python,
         "--omniopt-cmd", args.omniopt_cmd,
         "--metrics-dir", metrics_dir,
@@ -456,6 +460,28 @@ def _self_check() -> int:
         _check("--inner-extra-arg" in _worker_command(args, resolved), "the inner extra flags were not forwarded")
         args.outer_extra_arg = None
         args.inner_extra_arg = None
+        worker_text = _worker_command(args, resolved)
+        _check("--inner-time" in worker_text and "--inner-mem-gb" in worker_text,
+               "the inner run time or memory was not forwarded")
+        dry_run = subprocess.run(
+            [
+                sys.executable, str(WORKER), "--dry-run",
+                "--inner-time", str(resolved["time"]),
+                "--inner-mem-gb", str(resolved["mem_gb"]),
+                "--inner-run-root", os.path.join(tmp_root, "inner_dry"),
+                "--metrics-dir", os.path.join(tmp_root, "inner_metrics_dry"),
+            ],
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+        _check(dry_run.returncode == 0, "the inner benchmark dry run failed")
+        inner_line = next(
+            (line for line in dry_run.stdout.splitlines() if line.startswith("INNER_COMMAND:")),
+            "",
+        )
+        _check("--time" in inner_line and str(resolved["time"]) in inner_line,
+               "the inner OmniOpt command does not forward --time")
+        _check("--mem_gb" in inner_line and str(resolved["mem_gb"]) in inner_line,
+               "the inner OmniOpt command does not forward --mem_gb")
         specs = _parameter_specs(args)
         _check([row[0] for row in specs] == ["min_observations", "performance_bonus", "hysteresis_margin", "exploration_jitter"],
                "the default parameter names changed")
@@ -533,6 +559,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--inner-random-steps", type=int, default=2)
     parser.add_argument("--inner-parallel-jobs", type=int, default=1)
     parser.add_argument("--inner-timeout", type=int, default=900)
+    parser.add_argument("--inner-time", default=None)
+    parser.add_argument("--inner-mem-gb", dest="inner_mem_gb", default=None)
     parser.add_argument("--keep-inner-runs", action="store_true")
     parser.add_argument("--verbose", action="store_true")
     return parser

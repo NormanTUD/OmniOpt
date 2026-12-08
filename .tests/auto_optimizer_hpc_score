@@ -126,6 +126,8 @@ def _build_inner_command(args: argparse.Namespace, values: Dict[str, Any], run_d
         "--max_eval", str(args.inner_max_eval),
         "--num_random_steps", str(args.inner_random_steps),
         "--num_parallel_jobs", str(args.inner_parallel_jobs),
+        "--time", str(args.inner_time),
+        "--mem_gb", str(args.inner_mem_gb),
         "--auto_optimizer_min_observations", str(values["min_observations"]),
         "--auto_optimizer_performance_bonus", str(values["performance_bonus"]),
         "--auto_optimizer_hysteresis_margin", str(values["hysteresis_margin"]),
@@ -256,6 +258,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--inner-parallel-jobs", type=int, default=1)
     parser.add_argument("--inner-seed", type=int, default=None)
     parser.add_argument("--inner-timeout", type=int, default=900)
+    parser.add_argument("--inner-time", default="00:10:00")
+    parser.add_argument("--inner-mem-gb", dest="inner_mem_gb", default="2")
     parser.add_argument("--inner-run-root", default=os.path.join(str(REPO_ROOT), "runs", "hpc_metrics_inner"))
     parser.add_argument("--metrics-dir", default=os.path.join(str(REPO_ROOT), "runs", "hpc_metrics_sidecars"))
     parser.add_argument("--keep-inner-runs", action="store_true")

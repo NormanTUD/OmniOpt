@@ -534,8 +534,7 @@ def auto_meta_read_best_values(
                 return best
             for row in reader:
                 status = str(row.get("trial_status", "COMPLETED")).upper()
-                exit_code = str(row.get("exit_code", "0")).strip()
-                if status not in ("COMPLETED", "") or (exit_code not in ("0", "")):
+                if status not in ("COMPLETED", ""):
                     continue
                 for name, mode in available:
                     raw = str(row.get(name, "")).strip()
@@ -567,10 +566,19 @@ META_STAGE_BUCKETS = (
 )
 
 
+def _auto_meta_exit_code_is_success(value: Any) -> bool:
+    text = str(value).strip()
+    if text in ("", "0", "0.0"):
+        return True
+    try:
+        return int(float(text)) == 0
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def _auto_meta_is_completed(row: Dict[str, str]) -> bool:
     status = str(row.get("trial_status", "COMPLETED")).upper()
-    exit_code = str(row.get("exit_code", "0")).strip()
-    return status in ("COMPLETED", "") and exit_code in ("0", "")
+    return status in ("COMPLETED", "") and _auto_meta_exit_code_is_success(row.get("exit_code", "0"))
 
 
 def _auto_meta_best_so_far(values: Sequence[float], mode: str) -> List[float]:

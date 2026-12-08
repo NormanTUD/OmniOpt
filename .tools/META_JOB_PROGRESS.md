@@ -261,6 +261,15 @@ next to it and uses the same measurement-first style.
       local-minima counts and the `multi_modal` score across NumPy orderings.
       `test_auto_optimizer_metrics` passes all checks, as do the selection,
       pipeline, stage, class-transfer, storage and consistency checks.
+- [x] Fixed AUTO meta CI result parsing: `.auto_meta.py` now treats Ax's
+      `trial_status=COMPLETED` as authoritative when reading best values,
+      instead of re-filtering on a CSV `exit_code` that can arrive as `0`,
+      `0.0`, blank, or missing after merging job info. Measurements also
+      accept `exit_code=0.0` alongside `0`/empty. This addresses
+      `test_auto_optimizer_meta_ci` failing with
+      `the recorded best value is not the expected value`.
+      `test_auto_optimizer_meta_stats` passes; the real two-OmniOpt CI test
+      still needs an Ax-capable runtime.
 - [ ] Host validation: browser rendering, copied meta-job command, real
       `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and large
       HPC learning runs.

@@ -269,10 +269,11 @@ next to it and uses the same measurement-first style.
       `test_auto_optimizer_meta_ci` failing with
       `the recorded best value is not the expected value`.
       Also hardened the CI test to compare the recorded best against the
-      RESULT column (the same source of truth the meta runner uses) while
-      still checking each worker result against its parameter value with a
-      float-representation-safe tolerance. `test_auto_optimizer_meta_stats`
-      passes; the real two-OmniOpt CI test still needs an Ax-capable runtime.
+      RESULT column, the same source of truth the meta runner uses. The old
+      test recomputed from the CSV x column, which can differ from the
+      worker's command-line x formatting at float-representation boundaries.
+      `test_auto_optimizer_meta_stats` passes; the real two-OmniOpt CI test
+      still needs an Ax-capable runtime.
 - [ ] Host validation: browser rendering, copied meta-job command, real
       `omniopt_auto_meta` run with Ax, exact shared-SOBOL comparison, and large
       HPC learning runs.

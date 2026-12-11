@@ -784,6 +784,7 @@ def _bootstrap_pip_with_system_pip(venv_dir: Path) -> bool:
         try:
             result = subprocess.run(
                 cmd, capture_output=True, text=True, timeout=600,
+                env=_pip_env(),
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             _install_debug(
@@ -825,7 +826,7 @@ def _bootstrap_pip_with_get_pip(venv_dir: Path) -> bool:
         with urllib.request.urlopen(request, timeout=60) as response:
             with open(path, "wb") as out:
                 shutil.copyfileobj(response, out)
-        env = os.environ.copy()
+        env = _pip_env()
         env.setdefault("PIP_DISABLE_PIP_VERSION_CHECK", "1")
         env.setdefault("PIP_NO_WARN_SCRIPT_LOCATION", "1")
         result = subprocess.run(

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+  <rect width="720" height="420" rx="18" fill="#0f172a"/>
+  <rect x="1" y="1" width="718" height="418" rx="17" fill="none" stroke="#334155"/>
+  <text x="64" y="52" font-family="sans-serif" font-size="26" font-weight="700" fill="#f8fafc">Step landscape</text>
+  <text x="64" y="80" font-family="sans-serif" font-size="14" fill="#94a3b8">Synthetic landscape preview · 4 parameters</text>
+  <line x1="64" y1="322" x2="656" y2="322" stroke="#475569" stroke-width="1"/>
+  <rect x="47.7" y="278.3" width="32.6" height="43.7" rx="3" fill="#2563eb" opacity="0.25"/><rect x="113.5" y="272.3" width="32.6" height="49.7" rx="3" fill="#2563eb" opacity="0.25"/><rect x="179.3" y="314.5" width="32.6" height="7.5" rx="3" fill="#2563eb" opacity="0.25"/><rect x="245.1" y="289.6" width="32.6" height="32.4" rx="3" fill="#2563eb" opacity="0.25"/><rect x="310.8" y="311.2" width="32.6" height="10.8" rx="3" fill="#2563eb" opacity="0.25"/><rect x="376.6" y="305.9" width="32.6" height="16.1" rx="3" fill="#2563eb" opacity="0.25"/><rect x="442.4" y="314.6" width="32.6" height="7.4" rx="3" fill="#2563eb" opacity="0.25"/><rect x="508.2" y="300.6" width="32.6" height="21.4" rx="3" fill="#2563eb" opacity="0.25"/><rect x="573.9" y="297.3" width="32.6" height="24.7" rx="3" fill="#2563eb" opacity="0.25"/><rect x="639.7" y="301.8" width="32.6" height="20.2" rx="3" fill="#2563eb" opacity="0.25"/>
+  <polyline points="64.0,197.3 129.8,180.0 195.6,300.6 261.3,229.4 327.1,291.2 392.9,275.9 458.7,301.0 524.4,260.8 590.2,251.3 656.0,264.4" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="656.0" cy="264.4" r="5" fill="#38bdf8"/>
+  <text x="64" y="276" font-family="sans-serif" font-size="13" font-weight="600" fill="#e2e8f0">Key parameters</text>
+  <text x="64" y="300" font-family="monospace" font-size="12" fill="#cbd5e1">x</text><text x="64" y="318" font-family="monospace" font-size="12" fill="#cbd5e1">y</text><text x="64" y="336" font-family="monospace" font-size="12" fill="#cbd5e1">step_size</text><text x="64" y="354" font-family="monospace" font-size="12" fill="#cbd5e1">offset</text>
+</svg>

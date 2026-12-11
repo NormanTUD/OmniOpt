@@ -27,8 +27,13 @@
 			if (isset($catalog_group["formula_symbols"]) && is_array($catalog_group["formula_symbols"]) && count($catalog_group["formula_symbols"])) {
 				$case_to_enrich["formula_symbols"] = $catalog_group["formula_symbols"];
 			}
-			if (isset($catalog_group["title"]) && ($case_id === "simulation_3d" || !isset($case_to_enrich["description"]) || trim((string)$case_to_enrich["description"]) === "")) {
+			if (isset($catalog_group["description"]) && trim((string)$catalog_group["description"]) !== "") {
+				$case_to_enrich["description"] = $catalog_group["description"];
+			} elseif (isset($catalog_group["title"]) && ($case_id === "simulation_3d" || !isset($case_to_enrich["description"]) || trim((string)$case_to_enrich["description"]) === "")) {
 				$case_to_enrich["description"] = $catalog_group["title"];
+			}
+			if (isset($catalog_group["test_protocol"]) && is_array($catalog_group["test_protocol"]) && count($catalog_group["test_protocol"])) {
+				$case_to_enrich["test_protocol"] = $catalog_group["test_protocol"];
 			}
 			$parameter_count = null;
 			if (isset($catalog_group["parameters"]) && is_array($catalog_group["parameters"])) {
@@ -1618,6 +1623,32 @@
 	.ao_l_result_table { margin: 0; min-width: max-content; }
 	.ao_l_result_table th, .ao_l_result_table td { padding: 5px 7px; font-size: 10px; white-space: nowrap; }
 	.ao_l_result_table tr.is-best td { background: #dcfce7; color: #14532d; font-weight: 700; }
+	.ao_l_method_grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 14px 0 20px; }
+	.ao_l_method_card { padding: 14px 16px; border: 1px solid #e2e8f0; border-radius: 14px; background: #ffffff; }
+	.ao_l_method_card h3 { margin: 0 0 8px; color: #0f172a; font-size: 14px; }
+	.ao_l_method_card .ao_l_math { font-size: 13px; overflow-x: auto; color: #0f172a; }
+	.ao_l_protocol_list { display: grid; gap: 10px; margin: 16px 0 0; }
+	.ao_l_protocol { border: 1px solid #e2e8f0; border-radius: 14px; background: #ffffff; overflow: hidden; }
+	.ao_l_protocol > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; background: #f8fafc; cursor: pointer; }
+	.ao_l_protocol > summary:hover { background: #f1f5f9; }
+	.ao_l_protocol[open] > summary { border-bottom: 1px solid #e2e8f0; }
+	.ao_l_protocol_title { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+	.ao_l_protocol_title code { color: #0f172a; font-size: 11px; font-weight: 700; }
+	.ao_l_protocol_title strong { color: #0f172a; font-size: 13px; }
+	.ao_l_protocol_facts { color: #64748b; font-size: 11px; white-space: nowrap; }
+	.ao_l_protocol_body { padding: 14px; }
+	.ao_l_protocol_desc { margin: 0 0 12px; color: #334155; font-size: 13px; line-height: 1.55; }
+	.ao_l_protocol_steps { margin: 0 0 14px; padding-left: 22px; color: #334155; font-size: 12px; line-height: 1.55; }
+	.ao_l_protocol_steps li { margin: 5px 0; }
+	.ao_l_protocol_steps strong { color: #0f172a; }
+	.ao_l_protocol_subhead { margin: 14px 0 6px; color: #475569; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+	.ao_l_protocol_meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 12px; }
+	.ao_l_protocol_command { display: block; margin-top: 6px; padding: 9px 10px; border-radius: 9px; background: #f8fafc; border: 1px solid #e2e8f0; color: #0f172a; font-size: 10px; line-height: 1.45; word-break: break-all; white-space: pre-wrap; }
+	.ao_l_protocol_outputs { margin: 0; padding-left: 20px; color: #334155; font-size: 12px; line-height: 1.5; }
+	.ao_l_protocol_outputs code { font-size: 11px; }
+	.ao_l_protocol_param_wrap { overflow: auto; max-width: 100%; }
+	.ao_l_protocol .ao_l_table { margin-top: 8px; }
+	.ao_l_protocol .ao_l_table th, .ao_l_protocol .ao_l_table td { padding: 6px 7px; font-size: 11px; }
 	@media (max-width: 900px) {
 		.ao_l_anatomy_pair { grid-template-columns: 1fr; }
 	}
@@ -1688,6 +1719,7 @@
 		<div class="ao_l_tabs" role="tablist" aria-label="Learning page grouping">
 			<button type="button" class="ao_l_tab_button is-active" data-learning-tab="overview" role="tab" aria-selected="true">Overview</button>
 			<button type="button" class="ao_l_tab_button" data-learning-tab="classes" role="tab" aria-selected="false">Problem classes</button>
+			<button type="button" class="ao_l_tab_button" data-learning-tab="protocols" role="tab" aria-selected="false">Test protocols</button>
 			<button type="button" class="ao_l_tab_button" data-learning-tab="algos" role="tab" aria-selected="false">Algorithms</button>
 			<button type="button" class="ao_l_tab_button" data-learning-tab="comparison" role="tab" aria-selected="false">Model comparison</button>
 			<button type="button" class="ao_l_tab_button" data-learning-tab="experiments" role="tab" aria-selected="false">Single experiments</button>
@@ -2080,6 +2112,164 @@
 			</div>
 		<?php endif; ?>
 
+		</section>
+
+		<section class="ao_l_tab_panel" data-tab-panel="protocols">
+		<h2>Test protocols</h2>
+		<p class="ao_l_note">This tab documents every catalog case: what is optimized, which data and model are used, how the measurement is scored, and how a local run is executed. The summaries are generated from <code>.tools/meta_optimizer_catalog.json</code>; the formulas are written only to make the objective checkable, not to replace the evaluator.</p>
+
+		<h3>Common scoring method</h3>
+		<p class="ao_l_note">The same scoring pipeline is applied to every case and every optimizer. It uses only measured values, never the model name or the case label.</p>
+		<div class="ao_l_method_grid">
+			<div class="ao_l_method_card">
+				<h3>1. Running best and AUC</h3>
+				<div class="ao_l_math"><?php echo ao_l_escape('\\[b_{i,m,s,t}=\\min_{1\\le \\tau \\le t} y_{i,m,s,\\tau}\\quad\\text{(minimize)}\\qquad b_{i,m,s,t}=\\max_{1\\le \\tau \\le t} y_{i,m,s,\\tau}\\quad\\text{(maximize)}\\]'); ?></div>
+				<div class="ao_l_math"><?php echo ao_l_escape('\\[a_{i,m,s}=\\frac{1}{T}\\sum_{t=1}^{T} b_{i,m,s,t}\\qquad f_{i,m,s}=b_{i,m,s,T}\\]'); ?></div>
+			</div>
+			<div class="ao_l_method_card">
+				<h3>2. Average over seeds</h3>
+				<div class="ao_l_math"><?php echo ao_l_escape('\\[v_{i,m,q}=\\frac{1}{S}\\sum_{s=1}^{S} a_{i,m,s}\\quad\\text{(best-so-far mode)}\\qquad v_{i,m,q}=\\frac{1}{S}\\sum_{s=1}^{S} f_{i,m,s}\\quad\\text{(final mode)}\\]'); ?></div>
+			</div>
+			<div class="ao_l_method_card">
+				<h3>3. Normalize per result</h3>
+				<div class="ao_l_math"><?php echo ao_l_escape('\\[z_{i,m,q}=\\operatorname{clip}\\!\\left(\\frac{\\max_{m\\prime} v_{i,m\\prime,q}-v_{i,m,q}}{\\max_{m\\prime} v_{i,m\\prime,q}-\\min_{m\\prime} v_{i,m\\prime,q}},0,1\\right)\\quad\\text{(minimize)}\\]'); ?></div>
+				<div class="ao_l_math"><?php echo ao_l_escape('\\[z_{i,m,q}=\\operatorname{clip}\\!\\left(\\frac{v_{i,m,q}-\\min_{m\\prime} v_{i,m\\prime,q}}{\\max_{m\\prime} v_{i,m\\prime,q}-\\min_{m\\prime} v_{i,m\\prime,q}},0,1\\right)\\quad\\text{(maximize)}\\]'); ?></div>
+				<div class="ao_l_math"><?php echo ao_l_escape('\\[\\max_{m\\prime} v_{i,m\\prime,q}=\\min_{m\\prime} v_{i,m\\prime,q}\\;\\Longrightarrow\\;z_{i,m,q}=0.5\\quad\\text{(all measured models tied)}\\]'); ?></div>
+			</div>
+			<div class="ao_l_method_card">
+				<h3>4. Case and group score</h3>
+				<div class="ao_l_math"><?php echo ao_l_escape('\\[c_{i,m}=\\frac{1}{Q_i}\\sum_{q=1}^{Q_i} z_{i,m,q}\\qquad \\mathrm{score}(g,m)=\\frac{1}{N_g}\\sum_{i\\in g} c_{i,m}\\qquad \\hat{m}(g)=\\arg\\max_m \\mathrm{score}(g,m)\\]'); ?></div>
+				<div class="ao_l_math"><?php echo ao_l_escape('\\[\\mathrm{score}_{\\mathrm{both}}(g,m)=\\frac{1}{2}\\left(\\mathrm{score}_{\\mathrm{best\\ so\\ far}}(g,m)+\\mathrm{score}_{\\mathrm{final}}(g,m)\\right)\\]'); ?></div>
+			</div>
+		</div>
+
+		<h3>Notation</h3>
+		<ul class="ao_l_score_defs">
+			<li><strong>J</strong> = objective printed by a case formula. It is minimized unless the matching result name says <code>=max</code>.</li>
+			<li><strong>y<sub>i,m,s,t</sub></strong> = measured objective value for case <code>i</code>, model <code>m</code>, seed <code>s</code> and trial <code>t</code>. <strong>T</strong> = trials per seed, <strong>S</strong> = seeds, <strong>q</strong> = one result/objective of the case, <strong>Q<sub>i</sub></strong> = number of results of case i.</li>
+			<li><strong>b</strong> = running best so far, <strong>a</strong> = area under the best-so-far curve divided by T (AUC), <strong>f</strong> = final running best, <strong>v</strong> = mean over seeds, <strong>z</strong> = normalized value, <strong>c</strong> = case score, <strong>g</strong> = problem class, <strong>N<sub>g</sub></strong> = measured cases in class g.</li>
+			<li><strong>Functions:</strong> <code>min</code>, <code>max</code>, <code>|x|</code> = absolute value, <code>sqrt(x)</code> = square root, <code>exp(x)=e<sup>x</sup></code>, <code>ln(x)</code> = natural logarithm, <code>log2</code>, <code>log10</code>, <code>sin</code>, <code>cos</code>, <code>floor(x)</code> = largest integer not above x, <code>clip(x,l,u)=min(max(x,l),u)</code>, <code>R<sup>n</sup></code> = n-dimensional real vector, <code>N(mu,sigma<sup>2</sup>)</code> = normal distribution.</li>
+			<li><strong>Direction:</strong> every <code>result_names</code> entry is interpreted as written. <code>loss=min</code> is better when smaller; <code>reward=max</code> is better when larger. A dash in a score means “not measured”, not zero.</li>
+		</ul>
+
+		<h3>Per-case protocols</h3>
+		<p class="ao_l_note">Each entry lists the exact parameter bounds, the data/model construction, the evaluator objective and the output names used by the scoring pipeline. Symbols that occur only in one objective are defined directly under that objective.</p>
+		<?php
+			$protocol_catalog_groups = isset($catalog["problem_groups"]) && is_array($catalog["problem_groups"]) ? $catalog["problem_groups"] : array();
+			ksort($protocol_catalog_groups);
+		?>
+		<?php if (!count($protocol_catalog_groups)): ?>
+			<p class="ao_l_muted">The catalog is not available on this host.</p>
+		<?php else: ?>
+			<div class="ao_l_protocol_list">
+			<?php foreach ($protocol_catalog_groups as $protocol_id => $protocol_group): ?>
+				<?php
+					if (!is_array($protocol_group)) {
+						continue;
+					}
+					$protocol_id = (string)$protocol_id;
+					$protocol_title = isset($protocol_group["title"]) ? (string)$protocol_group["title"] : $protocol_id;
+					$protocol_description = isset($protocol_group["description"]) ? (string)$protocol_group["description"] : "";
+					$protocol_steps = isset($protocol_group["test_protocol"]) && is_array($protocol_group["test_protocol"]) ? $protocol_group["test_protocol"] : array();
+					$protocol_formula = isset($protocol_group["formula"]) ? trim((string)$protocol_group["formula"]) : "";
+					$protocol_symbols = isset($protocol_group["formula_symbols"]) && is_array($protocol_group["formula_symbols"]) ? $protocol_group["formula_symbols"] : array();
+					$protocol_parameters = isset($protocol_group["parameters"]) && is_array($protocol_group["parameters"]) ? $protocol_group["parameters"] : array();
+					$protocol_defaults = isset($protocol_group["parameter_defaults"]) && is_array($protocol_group["parameter_defaults"]) ? $protocol_group["parameter_defaults"] : array();
+					$protocol_results = isset($protocol_group["result_names"]) && is_array($protocol_group["result_names"]) ? $protocol_group["result_names"] : array();
+					$protocol_command = isset($protocol_group["run_program"]) ? (string)$protocol_group["run_program"] : "";
+					$protocol_facts = array(count($protocol_parameters) . " parameters");
+					if (count($protocol_results)) {
+						$protocol_facts[] = implode(", ", array_map("strval", $protocol_results));
+					}
+				?>
+				<details class="ao_l_protocol">
+					<summary>
+						<span class="ao_l_protocol_title"><code><?php echo ao_l_escape($protocol_id); ?></code><strong><?php echo ao_l_escape($protocol_title); ?></strong></span>
+						<span class="ao_l_protocol_facts"><?php echo ao_l_escape(implode(" · ", $protocol_facts)); ?></span>
+					</summary>
+					<div class="ao_l_protocol_body">
+						<?php if ($protocol_description !== ""): ?>
+							<p class="ao_l_protocol_desc"><?php echo ao_l_escape($protocol_description); ?></p>
+						<?php endif; ?>
+						<?php if (count($protocol_steps)): ?>
+							<h4 class="ao_l_protocol_subhead">How the measurement is made</h4>
+							<ol class="ao_l_protocol_steps">
+								<?php foreach ($protocol_steps as $protocol_step): ?>
+									<li><?php echo nl2br(ao_l_escape((string)$protocol_step)); ?></li>
+								<?php endforeach; ?>
+							</ol>
+						<?php endif; ?>
+						<?php if ($protocol_formula !== ""): ?>
+							<h4 class="ao_l_protocol_subhead">Evaluator objective</h4>
+							<?php if (count($protocol_symbols)): ?>
+								<div class="ao_l_formula_symbols">
+									<?php foreach ($protocol_symbols as $protocol_symbol): ?>
+										<?php
+											if (!is_array($protocol_symbol)) {
+												continue;
+											}
+											$symbol_text = isset($protocol_symbol["symbol"]) ? (string)$protocol_symbol["symbol"] : "";
+											$symbol_name = isset($protocol_symbol["name"]) ? (string)$protocol_symbol["name"] : "";
+										?>
+										<span><strong><?php echo ao_l_escape($symbol_text); ?></strong> = <?php echo ao_l_escape($symbol_name); ?></span>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
+							<div class="ao_l_formula"><div class="ao_l_math"><?php echo ao_l_escape("\\[" . $protocol_formula . "\\]"); ?></div></div>
+						<?php endif; ?>
+						<div class="ao_l_protocol_meta">
+							<div>
+								<h4 class="ao_l_protocol_subhead">Parameters and bounds</h4>
+								<?php if (count($protocol_parameters)): ?>
+									<div class="ao_l_protocol_param_wrap">
+										<table class="ao_l_table">
+											<thead><tr><th>Parameter</th><th>Kind</th><th>Range or choices</th><th>Default</th></tr></thead>
+											<tbody>
+											<?php foreach ($protocol_parameters as $protocol_parameter): ?>
+												<?php
+													if (!is_array($protocol_parameter) || !count($protocol_parameter)) {
+														continue;
+													}
+													$parameter_name = isset($protocol_parameter[0]) ? (string)$protocol_parameter[0] : "";
+													$parameter_kind = isset($protocol_parameter[1]) ? strtolower((string)$protocol_parameter[1]) : "unknown";
+													$parameter_default = array_key_exists($parameter_name, $protocol_defaults) ? (string)$protocol_defaults[$parameter_name] : "—";
+													if ($parameter_kind === "range" && count($protocol_parameter) >= 5) {
+														$parameter_bounds = (string)$protocol_parameter[2] . " – " . (string)$protocol_parameter[3] . " (" . (string)$protocol_parameter[4] . ")";
+														if (isset($protocol_parameter[5]) && strtolower((string)$protocol_parameter[5]) === "true") {
+															$parameter_bounds .= ", log scale";
+														}
+													} else {
+														$parameter_bounds = implode(", ", array_map("strval", array_slice($protocol_parameter, 2)));
+													}
+												?>
+												<tr>
+													<td><code><?php echo ao_l_escape($parameter_name); ?></code></td>
+													<td><?php echo ao_l_escape($parameter_kind); ?></td>
+													<td><?php echo ao_l_escape($parameter_bounds); ?></td>
+													<td><code><?php echo ao_l_escape($parameter_default); ?></code></td>
+												</tr>
+											<?php endforeach; ?>
+											</tbody>
+										</table>
+									</div>
+								<?php else: ?>
+									<p class="ao_l_muted">No tuned parameters.</p>
+								<?php endif; ?>
+							</div>
+							<div>
+								<h4 class="ao_l_protocol_subhead">Outputs and execution</h4>
+								<ul class="ao_l_protocol_outputs">
+									<li><strong>Result names:</strong> <?php echo count($protocol_results) ? ao_l_escape(implode(", ", array_map("strval", $protocol_results))) : "—"; ?></li>
+									<li><strong>Score direction:</strong> <?php echo ao_l_escape(count($protocol_results) ? "parsed from each result name (=min or =max)" : "no result name declared"); ?></li>
+									<li><strong>Run program:</strong><code class="ao_l_protocol_command"><?php echo ao_l_escape($protocol_command); ?></code></li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</details>
+			<?php endforeach; ?>
+			</div>
+		<?php endif; ?>
 		</section>
 
 		<section class="ao_l_tab_panel" data-tab-panel="overview">

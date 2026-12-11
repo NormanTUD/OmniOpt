@@ -90,6 +90,21 @@ AO_DEFAULT_GROUPS = [
     "high_dimensional_simulation",
     "near_zero_heavy",
     "plateau_or_stagnation",
+    "time_series_forecasting",
+    "image_segmentation",
+    "generative_modeling",
+    "recommender_systems",
+    "anomaly_detection",
+    "causal_inference",
+    "constrained_optimization",
+    "scheduling_combinatorial",
+    "molecular_materials",
+    "bioinformatics",
+    "climate_energy",
+    "federated_learning",
+    "feature_selection",
+    "multi_fidelity",
+    "uncertainty_quantification",
 ]
 
 AO_STAGE_BUCKETS = (
@@ -1197,12 +1212,13 @@ def _ao_name_hints(parameter_names: Sequence[str]) -> Dict[str, float]:
         "learning", "lr", "warmup", "dropout", "weight_decay", "seq_", "sequence", "context",
         "vocab_", "vocabulary", "token", "temperature", "top_p", "lora", "rope", "attention",
         "embedding", "transformer", "head", "layer", "batch", "accum_", "accumulation",
-        "finetune", "adapter", "window", "passage",
+        "finetune", "adapter", "window", "passage", "pretrain", "checkpointing", "total_tokens",
     )
     serving_words = (
         "serving", "serve", "latency", "throughput", "concurrency", "request", "timeout",
         "kv_cache", "cache_dtype", "max_num_seqs", "max_model_len", "max_batch_tokens",
         "batch_token", "tensor_parallel", "pipeline_parallel", "gpu_memory", "memory_fraction",
+        "quantization", "quant", "calibration", "int8", "int4", "fp8", "gptq", "memory_utilization",
     )
     retrieval_words = (
         "retrieval", "retrieve", "embedding", "vector", "chunk", "passage", "top_k",
@@ -1210,15 +1226,17 @@ def _ao_name_hints(parameter_names: Sequence[str]) -> Dict[str, float]:
     )
     pipeline_words = (
         "pipeline", "worker", "prefetch", "shuffle", "cache", "compression", "compress",
-        "codec", "partition", "shard", "dataloader", "batch",
+        "codec", "partition", "shard", "dataloader", "batch", "stream", "producer",
+        "consumer", "queue", "flush", "backpressure", "candidate", "rerank",
     )
     rl_words = (
         "gamma", "gae", "advantage", "clip", "entropy", "rollout", "reward", "episode",
-        "discount", "policy", "ppo", "sac", "td3", "lambda_advantage",
+        "discount", "policy", "ppo", "sac", "td3", "lambda_advantage", "offline",
+        "target_update", "dataset_size", "conservative", "behavior",
     )
     speech_words = (
         "audio", "speech", "acoustic", "mel", "filterbank", "spectrogram", "sample_rate",
-        "asr", "wer", "ctc", "wav", "vocoder",
+        "asr", "wer", "ctc", "wav", "vocoder", "tts", "text_to_speech",
     )
     graph_words = (
         "graph", "node", "edge", "neighbor", "adjacency", "message_passing", "gnn",
@@ -1236,6 +1254,73 @@ def _ao_name_hints(parameter_names: Sequence[str]) -> Dict[str, float]:
         "temperature", "density",
     )
     coordinate_words = ("x", "y", "z", "u", "v", "w", "alpha", "beta", "gamma")
+    domain_words = {
+        "time_series_forecasting": (
+            "forecast", "horizon", "seasonal", "season", "window", "lag",
+            "autoregressive", "arima", "timeseries", "time_series",
+        ),
+        "image_segmentation": (
+            "segmentation", "segment", "mask", "dice", "iou", "unet", "decoder",
+            "encoder_depth", "patch", "upsample",
+        ),
+        "generative_modeling": (
+            "generative", "generation", "diffusion", "latent", "vae", "gan",
+            "fid", "guidance", "denoise", "autoencoder", "vocoder", "mel",
+            "synthesis", "synthesize",
+        ),
+        "recommender_systems": (
+            "recommend", "user", "item", "rating", "collaborative", "factor",
+            "negative_samples", "ctr", "click", "impression", "embedding",
+        ),
+        "anomaly_detection": (
+            "anomaly", "outlier", "contamination", "novelty", "isolation",
+            "reconstruction", "n_estimators",
+        ),
+        "causal_inference": (
+            "causal", "treatment", "propensity", "confounder", "instrument",
+            "ate", "uplift", "counterfactual",
+        ),
+        "constrained_optimization": (
+            "constraint", "penalty", "feasible", "tolerance", "lagrangian",
+            "inequality", "equality",
+        ),
+        "scheduling_combinatorial": (
+            "schedule", "scheduling", "makespan", "job", "machine", "priority",
+            "time_slice", "retry", "retries",
+        ),
+        "molecular_materials": (
+            "molecule", "molecular", "atom", "bond", "electronegativity",
+            "material", "crystal", "annealing", "pressure", "concentration",
+        ),
+        "bioinformatics": (
+            "gene", "protein", "genome", "kmer", "dna", "rna", "variant",
+            "sequence_length", "bioinformatics",
+        ),
+        "climate_energy": (
+            "climate", "weather", "carbon", "emission", "radiation", "albedo",
+            "emissivity", "energy", "solar", "wind",
+        ),
+        "federated_learning": (
+            "federated", "client", "aggregation", "privacy", "secure",
+            "local_epochs", "rounds", "client_fraction",
+        ),
+        "feature_selection": (
+            "feature", "selection", "lasso", "mutual_information", "importance",
+            "feature_threshold",
+        ),
+        "multi_fidelity": (
+            "fidelity", "multi_fidelity", "budget", "continuation", "hyperband",
+            "rung", "successive_halving",
+        ),
+        "uncertainty_quantification": (
+            "uncertainty", "calibration", "confidence", "quantile", "interval",
+            "posterior", "variance", "noise_scale", "samples",
+        ),
+    }
+    domain_scores = {
+        group: _ao_clamp(_ao_safe_div(float(sum(1 for word in words if word in text)), 3.0))
+        for group, words in domain_words.items()
+    }
     llm_score = _ao_safe_div(float(sum(1 for word in llm_words if word in text)), 6.0)
     nn_score = _ao_safe_div(float(sum(1 for word in nn_words if word in text)), 5.0)
     sim_score = _ao_safe_div(float(sum(1 for word in sim_words if word in text)), 5.0)
@@ -1260,6 +1345,7 @@ def _ao_name_hints(parameter_names: Sequence[str]) -> Dict[str, float]:
         "neural_network": _ao_clamp(max(nn_score, llm_score * 0.6, rl_score * 0.5)),
         "simulation": _ao_clamp(max(sim_score, coordinate_score * 0.8)),
         "coordinates": _ao_clamp(coordinate_score),
+        **domain_scores,
     }
 
 
@@ -1432,6 +1518,26 @@ def _ao_score_domains(
         evidence.append("Parameter names look like neural-network training settings.")
     if simulation >= 0.5:
         evidence.append("Parameter names look like a numerical simulation.")
+    domain_labels = {
+        "time_series_forecasting": "time-series forecasting settings.",
+        "image_segmentation": "image-segmentation settings.",
+        "generative_modeling": "generative-model training settings.",
+        "recommender_systems": "recommender-system settings.",
+        "anomaly_detection": "anomaly-detection settings.",
+        "causal_inference": "causal-inference settings.",
+        "constrained_optimization": "constrained-optimization settings.",
+        "scheduling_combinatorial": "scheduling or combinatorial planning settings.",
+        "molecular_materials": "molecular or materials-design settings.",
+        "bioinformatics": "bioinformatics sequence-model settings.",
+        "climate_energy": "climate or energy simulation settings.",
+        "federated_learning": "federated-learning settings.",
+        "feature_selection": "feature-selection settings.",
+        "multi_fidelity": "multi-fidelity optimization settings.",
+        "uncertainty_quantification": "uncertainty-quantification settings.",
+    }
+    for group, label in domain_labels.items():
+        if float(hints.get(group, 0.0)) >= 0.5:
+            evidence.append(f"Parameter names look like {label}")
     return {
         "llm_hyperparameters": _ao_clamp(hints.get("llm", 0.0)),
         "llm_serving": _ao_clamp(hints.get("llm_serving", 0.0)),
@@ -1443,6 +1549,7 @@ def _ao_score_domains(
         "neural_network_training": _ao_clamp(hints.get("neural_network", 0.0)),
         "simulation_3d": _ao_clamp(simulation * (0.6 + 0.4 * coordinates)),
         "high_dimensional_simulation": _ao_clamp(simulation * high * expensive),
+        **{group: _ao_clamp(hints.get(group, 0.0)) for group in domain_labels},
     }, evidence
 
 

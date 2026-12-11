@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+  <rect width="720" height="420" rx="18" fill="#0f172a"/>
+  <rect x="1" y="1" width="718" height="418" rx="17" fill="none" stroke="#334155"/>
+  <text x="64" y="52" font-family="sans-serif" font-size="26" font-weight="700" fill="#f8fafc">Tabular regression</text>
+  <text x="64" y="80" font-family="sans-serif" font-size="14" fill="#94a3b8">Synthetic landscape preview · 3 parameters</text>
+  <line x1="64" y1="322" x2="656" y2="322" stroke="#475569" stroke-width="1"/>
+  <rect x="45.9" y="282.0" width="36.2" height="40.0" rx="3" fill="#2563eb" opacity="0.25"/><rect x="119.9" y="306.3" width="36.2" height="15.7" rx="3" fill="#2563eb" opacity="0.25"/><rect x="193.9" y="280.9" width="36.2" height="41.1" rx="3" fill="#2563eb" opacity="0.25"/><rect x="267.9" y="316.3" width="36.2" height="5.7" rx="3" fill="#2563eb" opacity="0.25"/><rect x="341.9" y="292.5" width="36.2" height="29.5" rx="3" fill="#2563eb" opacity="0.25"/><rect x="415.9" y="314.0" width="36.2" height="8.0" rx="3" fill="#2563eb" opacity="0.25"/><rect x="489.9" y="298.1" width="36.2" height="23.9" rx="3" fill="#2563eb" opacity="0.25"/><rect x="563.9" y="303.2" width="36.2" height="18.8" rx="3" fill="#2563eb" opacity="0.25"/><rect x="637.9" y="303.6" width="36.2" height="18.4" rx="3" fill="#2563eb" opacity="0.25"/>
+  <polyline points="64.0,207.7 138.0,277.2 212.0,204.5 286.0,305.6 360.0,237.6 434.0,299.0 508.0,253.8 582.0,268.4 656.0,269.4" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="656.0" cy="269.4" r="5" fill="#38bdf8"/>
+  <text x="64" y="276" font-family="sans-serif" font-size="13" font-weight="600" fill="#e2e8f0">Key parameters</text>
+  <text x="64" y="300" font-family="monospace" font-size="12" fill="#cbd5e1">learning_rate</text><text x="64" y="318" font-family="monospace" font-size="12" fill="#cbd5e1">epochs</text><text x="64" y="336" font-family="monospace" font-size="12" fill="#cbd5e1">regularization</text>
+</svg>

@@ -28,6 +28,18 @@ Done and tested locally:
   data pipelines, reinforcement learning, speech and graph learning, plus a
   held-out class-transfer test that renames parameters and checks every
   learning stage.
+- The problem catalog now covers 61 families and 37 AUTO groups. Every class
+  has text, dataset and model-summary examples plus at least one visual
+  example; 15 new groups cover time series, segmentation, generative models,
+  recommender systems, anomaly detection, causal inference, constraints,
+  scheduling, molecular design, bioinformatics, climate/energy, federated
+  learning, feature selection, multi-fidelity and uncertainty
+  quantification.
+- The learning lab has a **Test protocols** tab. It defines the shared
+  best-so-far, AUC, normalization and group-score formulas once, then documents
+  every catalog case with its exact parameter bounds, choices and defaults,
+  data and model construction, evaluator objective, symbol definitions, result names and run
+  command.
 
 In progress right now:
 

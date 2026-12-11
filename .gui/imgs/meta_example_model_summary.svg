@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+  <rect width="720" height="420" rx="18" fill="#0f172a"/>
+  <rect x="1" y="1" width="718" height="418" rx="17" fill="none" stroke="#334155"/>
+  <text x="64" y="52" font-family="sans-serif" font-size="26" font-weight="700" fill="#f8fafc">Model compression tradeoff</text>
+  <text x="64" y="80" font-family="sans-serif" font-size="14" fill="#94a3b8">Synthetic landscape preview · 4 parameters</text>
+  <line x1="64" y1="322" x2="656" y2="322" stroke="#475569" stroke-width="1"/>
+  <rect x="47.7" y="302.1" width="32.6" height="19.9" rx="3" fill="#2563eb" opacity="0.25"/><rect x="113.5" y="290.1" width="32.6" height="31.9" rx="3" fill="#2563eb" opacity="0.25"/><rect x="179.3" y="299.7" width="32.6" height="22.3" rx="3" fill="#2563eb" opacity="0.25"/><rect x="245.1" y="276.1" width="32.6" height="45.9" rx="3" fill="#2563eb" opacity="0.25"/><rect x="310.8" y="305.2" width="32.6" height="16.8" rx="3" fill="#2563eb" opacity="0.25"/><rect x="376.6" y="310.4" width="32.6" height="11.6" rx="3" fill="#2563eb" opacity="0.25"/><rect x="442.4" y="316.8" width="32.6" height="5.2" rx="3" fill="#2563eb" opacity="0.25"/><rect x="508.2" y="281.9" width="32.6" height="40.1" rx="3" fill="#2563eb" opacity="0.25"/><rect x="573.9" y="311.5" width="32.6" height="10.5" rx="3" fill="#2563eb" opacity="0.25"/><rect x="639.7" y="312.4" width="32.6" height="9.6" rx="3" fill="#2563eb" opacity="0.25"/>
+  <polyline points="64.0,265.1 129.8,231.0 195.6,258.4 261.3,190.8 327.1,274.0 392.9,288.8 458.7,307.2 524.4,207.3 590.2,291.9 656.0,294.5" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="656.0" cy="294.5" r="5" fill="#38bdf8"/>
+  <text x="64" y="276" font-family="sans-serif" font-size="13" font-weight="600" fill="#e2e8f0">Key parameters</text>
+  <text x="64" y="300" font-family="monospace" font-size="12" fill="#cbd5e1">precision</text><text x="64" y="318" font-family="monospace" font-size="12" fill="#cbd5e1">pruning</text><text x="64" y="336" font-family="monospace" font-size="12" fill="#cbd5e1">distillation</text><text x="64" y="354" font-family="monospace" font-size="12" fill="#cbd5e1">layers</text>
+</svg>

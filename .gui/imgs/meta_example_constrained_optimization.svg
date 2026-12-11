@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+  <rect width="720" height="420" rx="18" fill="#0f172a"/>
+  <rect x="1" y="1" width="718" height="418" rx="17" fill="none" stroke="#334155"/>
+  <text x="64" y="52" font-family="sans-serif" font-size="26" font-weight="700" fill="#f8fafc">Constrained optimization</text>
+  <text x="64" y="80" font-family="sans-serif" font-size="14" fill="#94a3b8">Synthetic landscape preview · 5 parameters</text>
+  <line x1="64" y1="322" x2="656" y2="322" stroke="#475569" stroke-width="1"/>
+  <rect x="49.2" y="304.4" width="29.6" height="17.6" rx="3" fill="#2563eb" opacity="0.25"/><rect x="108.4" y="312.5" width="29.6" height="9.5" rx="3" fill="#2563eb" opacity="0.25"/><rect x="167.6" y="296.1" width="29.6" height="25.9" rx="3" fill="#2563eb" opacity="0.25"/><rect x="226.8" y="314.8" width="29.6" height="7.2" rx="3" fill="#2563eb" opacity="0.25"/><rect x="286.0" y="284.9" width="29.6" height="37.1" rx="3" fill="#2563eb" opacity="0.25"/><rect x="345.2" y="284.8" width="29.6" height="37.2" rx="3" fill="#2563eb" opacity="0.25"/><rect x="404.4" y="306.6" width="29.6" height="15.4" rx="3" fill="#2563eb" opacity="0.25"/><rect x="463.6" y="313.8" width="29.6" height="8.2" rx="3" fill="#2563eb" opacity="0.25"/><rect x="522.8" y="297.0" width="29.6" height="25.0" rx="3" fill="#2563eb" opacity="0.25"/><rect x="582.0" y="279.5" width="29.6" height="42.5" rx="3" fill="#2563eb" opacity="0.25"/><rect x="641.2" y="308.5" width="29.6" height="13.5" rx="3" fill="#2563eb" opacity="0.25"/>
+  <polyline points="64.0,271.7 123.2,294.9 182.4,247.9 241.6,301.5 300.8,216.0 360.0,215.7 419.2,277.9 478.4,298.5 537.6,250.5 596.8,200.7 656.0,283.3" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="656.0" cy="283.3" r="5" fill="#38bdf8"/>
+  <text x="64" y="276" font-family="sans-serif" font-size="13" font-weight="600" fill="#e2e8f0">Key parameters</text>
+  <text x="64" y="300" font-family="monospace" font-size="12" fill="#cbd5e1">x</text><text x="64" y="318" font-family="monospace" font-size="12" fill="#cbd5e1">y</text><text x="64" y="336" font-family="monospace" font-size="12" fill="#cbd5e1">z</text><text x="64" y="354" font-family="monospace" font-size="12" fill="#cbd5e1">penalty_weight</text><text x="64" y="372" font-family="monospace" font-size="12" fill="#cbd5e1">tolerance</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+  <rect width="720" height="420" rx="18" fill="#0f172a"/>
+  <rect x="1" y="1" width="718" height="418" rx="17" fill="none" stroke="#334155"/>
+  <text x="64" y="52" font-family="sans-serif" font-size="26" font-weight="700" fill="#f8fafc">Three objective tradeoff</text>
+  <text x="64" y="80" font-family="sans-serif" font-size="14" fill="#94a3b8">Synthetic landscape preview · 3 parameters</text>
+  <line x1="64" y1="322" x2="656" y2="322" stroke="#475569" stroke-width="1"/>
+  <rect x="45.9" y="315.2" width="36.2" height="6.8" rx="3" fill="#2563eb" opacity="0.25"/><rect x="119.9" y="290.6" width="36.2" height="31.4" rx="3" fill="#2563eb" opacity="0.25"/><rect x="193.9" y="301.9" width="36.2" height="20.1" rx="3" fill="#2563eb" opacity="0.25"/><rect x="267.9" y="298.5" width="36.2" height="23.5" rx="3" fill="#2563eb" opacity="0.25"/><rect x="341.9" y="294.9" width="36.2" height="27.1" rx="3" fill="#2563eb" opacity="0.25"/><rect x="415.9" y="311.7" width="36.2" height="10.3" rx="3" fill="#2563eb" opacity="0.25"/><rect x="489.9" y="294.6" width="36.2" height="27.4" rx="3" fill="#2563eb" opacity="0.25"/><rect x="563.9" y="273.2" width="36.2" height="48.8" rx="3" fill="#2563eb" opacity="0.25"/><rect x="637.9" y="305.6" width="36.2" height="16.4" rx="3" fill="#2563eb" opacity="0.25"/>
+  <polyline points="64.0,302.5 138.0,232.4 212.0,264.6 286.0,254.9 360.0,244.6 434.0,292.5 508.0,243.7 582.0,182.7 656.0,275.1" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="656.0" cy="275.1" r="5" fill="#38bdf8"/>
+  <text x="64" y="276" font-family="sans-serif" font-size="13" font-weight="600" fill="#e2e8f0">Key parameters</text>
+  <text x="64" y="300" font-family="monospace" font-size="12" fill="#cbd5e1">x</text><text x="64" y="318" font-family="monospace" font-size="12" fill="#cbd5e1">y</text><text x="64" y="336" font-family="monospace" font-size="12" fill="#cbd5e1">z</text>
+</svg>

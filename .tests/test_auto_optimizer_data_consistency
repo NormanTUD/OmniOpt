@@ -246,7 +246,7 @@ def test_learning_and_meta_overlap_has_no_orphan_models() -> None:
 
 def test_gui_sources_match_the_data_view() -> None:
     page = (REPO_ROOT / ".gui" / "auto_optimizer_learning.php").read_text(encoding="utf-8")
-    for tab in ("overview", "classes", "algos", "comparison", "experiments"):
+    for tab in ("overview", "classes", "protocols", "algos", "comparison", "experiments"):
         _check(f'data-tab-panel="{tab}"' in page, f"learning page is missing the {tab} tab")
     _check("Model strengths ·" not in page, "the old per-class radar heading is still present")
     _check("ao_l_strength_matrix_payload" in page, "the combined strength matrix helper is missing")

@@ -4627,6 +4627,50 @@
       "meta_run_name": "all_classes_auto_training",
       "output_dir": "/home/norman/repos/OmniOpt/runs/meta_optimizer/all_classes/auto_training_runs",
       "version": 1
+    },
+    {
+      "baseline_setting": "",
+      "best_by_case": {},
+      "counts": {
+        "cases": 1,
+        "individual_runs": 20,
+        "seeds": 20,
+        "settings": 1,
+        "successful_runs": 20
+      },
+      "generated_at": "2026-12-11T21:54:14Z",
+      "groups": [
+        {
+          "case_id": "auto_hpc_metrics",
+          "results": {
+            "SCORE": {
+              "baseline_mean": null,
+              "best": -312385.275,
+              "ci95": 13806.76438145792,
+              "count": 20,
+              "improvement": null,
+              "improvement_ci95": null,
+              "max": -200475.772668,
+              "mean": -271403.0376102,
+              "median": -273151.67500000005,
+              "min": -312385.275,
+              "mode": "min",
+              "paired_count": 0,
+              "relative_improvement_pct": null,
+              "std": 31502.9221492477,
+              "stderr": 7044.267541560163
+            }
+          },
+          "setting_id": "AUTO",
+          "success_count": 20,
+          "success_rate": 1.0,
+          "total": 20
+        }
+      ],
+      "meta_run_id": "hpc_metrics_auto_hpc_metrics",
+      "meta_run_name": "HPC self tuning auto_hpc_metrics",
+      "output_dir": "/home/service/omniopt/runs/hpc_metrics",
+      "version": 1
     }
   ],
   "version": 1

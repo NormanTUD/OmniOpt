@@ -357,16 +357,40 @@ def _write_script(path: Path, text: str) -> None:
 
 
 def _create_venv(root: Path) -> bool:
-    result = subprocess.run(
-        [sys.executable, "-m", "venv", str(root)],
-        capture_output=True,
-        text=True,
-        timeout=180,
-    )
-    if result.returncode != 0:
-        red_text(f"Could not create test virtualenv: {result.stderr.strip()}")
-        return False
-    return True
+    last = None
+    for extra in (["--without-pip"], []):
+        shutil.rmtree(root, ignore_errors=True)
+        result = subprocess.run(
+            [sys.executable, "-m", "venv", *extra, str(root)],
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        if result.returncode == 0:
+            return True
+        last = result
+    detail = (last.stderr or last.stdout or "").strip() if last is not None else ""
+    red_text(f"Could not create test virtualenv: {detail}")
+    return False
+
+
+def _add_required_program_stubs(root: Path, env: dict) -> None:
+    """Provide harmless stand-ins for non-Python tools that the CI image may
+    not have.  The real omniopt startup checks only require them to exist;
+    this test exercises module/venv handling, not those tools."""
+    stub_dir = root / "stub-bin"
+    stub_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("uuidgen", "gcc", "curl", "wget", "tput", "findmnt", "whiptail"):
+        if shutil.which(name) is not None:
+            continue
+        path = stub_dir / name
+        if name == "uuidgen":
+            body = "#!/bin/sh\necho 00000000-0000-0000-0000-000000000000\n"
+        else:
+            body = "#!/bin/sh\nexit 0\n"
+        path.write_text(body, encoding="utf-8")
+        path.chmod(0o755)
+    env["PATH"] = str(stub_dir) + os.pathsep + env.get("PATH", "")
 
 
 def _run_real_omniopt(
@@ -404,6 +428,7 @@ def _run_real_omniopt(
         omniopt_cmd.append(f"--venv={venv}")
     env = os.environ.copy()
     env["LOAD_MODULES"] = "0"
+    _add_required_program_stubs(Path(run_dir).parent, env)
     cmd = omniopt_cmd
     if fake_ml_log is not None:
         env["OO_FAKE_ML_LOG"] = str(fake_ml_log)

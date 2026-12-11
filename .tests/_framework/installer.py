@@ -1342,7 +1342,7 @@ def _quiet(_path):
             if _p.returncode in (-9, 137):
                 sys.stdout.write(
                     f"[omniopt] pip install {_name} was killed "
-                    "(likely out of memory); retrying once without cache\n"
+                    "(likely out of memory); retrying once without cache" + "\n"
                 )
                 sys.stdout.flush()
                 _p = subprocess.run(
@@ -1360,7 +1360,7 @@ def _quiet(_path):
             if _p.returncode in (-9, 137):
                 sys.stdout.write(
                     "  hint: pip was killed (likely OOM). Free memory, "
-                    "add swap, or install CPU-only torch first.\n"
+                    "add swap, or install CPU-only torch first." + "\n"
                 )
             for _l in _tail(_p.stderr or ""):
                 sys.stdout.write("  " + _l + "\n")
@@ -1518,10 +1518,10 @@ try:
                     if _p.returncode == 0:
                         break
                     if _p.returncode in (-9, 137) and _attempt == 0:
-                        captured.append(
+                        captured += [
                             "pip was killed (likely out of memory); "
                             "retrying once without cache"
-                        )
+                        ]
                         _attempt = 1
                         continue
                     _rc = _p.returncode or 1
@@ -1546,7 +1546,7 @@ sys.stdout.write(f"pip install {_label} failed (exit {_rc}, {_el:.1f}s)\n")
 if _rc in (-9, 137):
     sys.stdout.write(
         "  hint: pip was killed (likely OOM). Free memory, add swap, "
-        "or install CPU-only torch first.\n"
+        "or install CPU-only torch first." + "\n"
     )
 for _l in _tail("\n".join(captured)):
     sys.stdout.write("  " + _l + "\n")

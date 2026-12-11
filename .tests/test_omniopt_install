@@ -121,6 +121,15 @@ def test_omniopt_has_debian_pip_fallbacks() -> bool:
     )
 
 
+def test_install_skips_required_program_check() -> bool:
+    source = (REPO_ROOT / "omniopt").read_text(encoding="utf-8")
+    return _check(
+        'if "--install" in _sys.argv:' in source
+        and "def _omniopt_check_required_programs()" in source,
+        "--install must bootstrap Python deps even on minimal hosts",
+    )
+
+
 def test_main_reinstalls_when_yaml_is_missing() -> bool:
     main_source = (REPO_ROOT / ".tests" / "main").read_text(encoding="utf-8")
     installer_source = (REPO_ROOT / ".tests" / "_framework" / "installer.py").read_text(
@@ -162,6 +171,7 @@ TESTS = [
     test_dockerfile_copies_auto_meta_before_install,
     test_installer_falls_back_to_get_pip,
     test_omniopt_has_debian_pip_fallbacks,
+    test_install_skips_required_program_check,
     test_main_reinstalls_when_yaml_is_missing,
     test_pip_install_is_oom_safe,
 ]

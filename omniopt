@@ -2432,6 +2432,11 @@ sys.exit(0)
 
 
 def _omniopt_check_required_programs() -> None:
+    # `--install` only bootstraps Python packages; it must work even on a
+    # minimal host where optional runtime tools such as uuidgen/gcc are not
+    # installed yet.
+    if "--install" in _sys.argv:
+        return
     required = {
         "stdbuf": "coreutils",
         "base64": "coreutils",

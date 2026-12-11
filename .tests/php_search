@@ -31,8 +31,8 @@ def main(argv=None) -> int:  # pylint: disable=unused-argument
         return 0
 
     if not shutil.which("php"):
-        yellow_text("Cannot run php_search-test when PHP is not installed!")
-        return 255
+        yellow_text("Cannot run php_search-test when PHP is not installed! Skipping.")
+        return 0
 
     errors: list[str] = []
 

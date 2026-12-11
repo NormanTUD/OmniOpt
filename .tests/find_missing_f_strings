@@ -69,6 +69,13 @@ def find_suspicious_strings(tree, filename, source_lines):
     class StringChecker(ast.NodeVisitor):
         def visit_Constant(self, node):
             if isinstance(node.value, str):
+                # LaTeX formulas legitimately contain ``{name}`` groups
+                # (e.g. ``\text{regularization}``); they are not Python
+                # format placeholders and must not be treated as forgotten
+                # f-string markers.
+                if "\\begin{" in node.value or "\\end{" in node.value:
+                    self.generic_visit(node)
+                    return
                 matches = string_pattern.findall(node.value)
                 # Filtere nur Namen, die vor dieser Zeile definiert sind
                 defined_before = {name for name, lineno in defined_names_with_lines if lineno < getattr(node, "lineno", 0)}

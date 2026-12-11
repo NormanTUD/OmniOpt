@@ -13783,9 +13783,11 @@ def handle_generation_failure(
     requested: int,
     recursion: bool
 ) -> Tuple[Dict[int, Any], bool]:
-    global AUTO_OPTIMIZER_FALLBACK_USED
+    global AUTO_OPTIMIZER_FALLBACK_USED, AUTO_OPTIMIZER_CURRENT_MODEL
     external_failure = _find_external_generator_failure(e)
-    if external_failure is not None:
+    if external_failure is not None and not (
+        auto_optimizer_is_selected() and not recursion and not AUTO_OPTIMIZER_FALLBACK_USED
+    ):
         _fatal_error(str(external_failure), 248)
 
     if isinstance(e, np.linalg.LinAlgError):
@@ -13821,7 +13823,11 @@ def handle_generation_failure(
             "Check the chosen model requirements or use --debug for details."
         )
         try:
-            auto_optimizer_rebuild_generation_strategy("BOTORCH_MODULAR", max(1, max_eval - count_done_jobs() + get_nr_of_imported_jobs()))
+            if auto_optimizer_rebuild_generation_strategy(
+                "BOTORCH_MODULAR",
+                max(1, max_eval - count_done_jobs() + get_nr_of_imported_jobs()),
+            ):
+                AUTO_OPTIMIZER_CURRENT_MODEL = "BOTORCH_MODULAR"
             return fetch_next_trials(requested, True)
         except Exception as fallback_error:
             print_red(
@@ -14538,13 +14544,16 @@ def create_node(
     if model_name == "TPE":
         if len(arg_result_names) != 1:
             _fatal_error(f"Has {len(arg_result_names)} results. TPE currently only supports single-objective-optimization.", 108)
-        return ExternalProgramGenerationNode(external_generator=f"python3 {script_dir}/.tpe.py", name="EXTERNAL_GENERATOR")
+        return ExternalProgramGenerationNode(
+            external_generator=f"{sys.executable} {script_dir}/.tpe.py",
+            name="EXTERNAL_GENERATOR",
+        )
 
     if model_name.startswith("OPTUNA_"):
         return _build_optuna_node(model_name)
 
     external_generators = {
-        "PSEUDORANDOM": f"python3 {script_dir}/.random_generator.py",
+        "PSEUDORANDOM": f"{sys.executable} {script_dir}/.random_generator.py",
         "EXTERNAL_GENERATOR": args.external_generator
     }
 

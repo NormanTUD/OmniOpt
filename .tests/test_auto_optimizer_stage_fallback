@@ -24,6 +24,23 @@ def _check(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+def test_auto_external_generator_fallbacks() -> None:
+    source = (REPO_ROOT / "omniopt").read_text(encoding="utf-8")
+    _check(
+        'f"{sys.executable} {script_dir}/.tpe.py"' in source,
+        "TPE must run with the active venv Python so hyperopt is importable",
+    )
+    _check(
+        'f"{sys.executable} {script_dir}/.random_generator.py"' in source,
+        "PSEUDORANDOM must run with the active venv Python",
+    )
+    _check(
+        "auto_optimizer_is_selected() and not recursion and not AUTO_OPTIMIZER_FALLBACK_USED"
+        in source,
+        "AUTO must fall back instead of exiting when an external generator fails",
+    )
+
+
 def main() -> int:
     auto = _load_module()
     model_info = {"auto_select": True, "multi_objective": True, "cost": "medium", "high_dim": 0.5}
@@ -90,6 +107,7 @@ def main() -> int:
     kept, reasons = auto.auto_pick_recommendation(tied, "BOTORCH_MODULAR", hysteresis_defaults)
     _check(kept["model"] == "BOTORCH_MODULAR", "hysteresis did not keep a current model inside the margin")
     _check(bool(reasons), "hysteresis produced no explanation")
+    test_auto_external_generator_fallbacks()
     print("[auto-stage-fallback] all checks passed")
     return 0
 

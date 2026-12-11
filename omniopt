@@ -1468,19 +1468,18 @@ def _omniopt_ensure_pip(venv_python: str) -> bool:
             f"_omniopt_ensure_pip: ensurepip raised {_exc!r}"
         )
     if _omniopt_pip_works(venv_python):
-        _omniopt_pip_upgrade(venv_python)
+        # A freshly bootstrapped pip is new enough; avoid an extra network
+        # round-trip here (the original ensurepip path did not upgrade).
         return True
     _omniopt_install_debug(
         "_omniopt_ensure_pip: ensurepip unavailable; trying system pip"
     )
     if _omniopt_bootstrap_pip_with_system_pip(venv_python):
-        _omniopt_pip_upgrade(venv_python)
         return True
     _omniopt_install_debug(
         "_omniopt_ensure_pip: system pip unavailable; trying get-pip.py"
     )
     if _omniopt_bootstrap_pip_with_get_pip(venv_python):
-        _omniopt_pip_upgrade(venv_python)
         return True
     _omniopt_install_debug(
         "_omniopt_ensure_pip: all pip bootstrap strategies failed"
@@ -1538,6 +1537,10 @@ def _omniopt_install_rich_phase(venv_python: str) -> bool:
         "[omniopt] If this is an HPC login node, load a working Python first, e.g.:\n"
         f"[omniopt]   ml {' '.join(_omniopt_hpc_modules()) or '(see .shellscript_functions / README)'}\n"
         "[omniopt] or the newest available Python module, then re-run omniopt.\n"
+        "[omniopt] On Debian/Ubuntu with 'No module named pip', install the\n"
+        "[omniopt] matching venv package:  sudo apt-get install python3-venv\n"
+        "[omniopt] (or python3.X-venv). The automatic get-pip.py fallback needs\n"
+        "[omniopt] network access to bootstrap.pypa.io.\n"
         "[omniopt] A crash with 'exit -4' (SIGILL) usually means the active Python\n"
         "[omniopt] was built for a different CPU/ISA than this node.\n"
     )

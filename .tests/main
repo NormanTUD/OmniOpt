@@ -30,39 +30,47 @@ if str(THIS_DIR) not in sys.path:
 # container before any pip install has run).
 import _framework.installer as _framework_installer
 _bootstrap_venv = _framework_installer._resolve_venv_dir()
-if _bootstrap_venv.exists():
-    _framework_installer.add_venv_to_path(_bootstrap_venv)
-else:
-    # Fall back to creating the venv and installing requirements so the
-    # imports below succeed.
-    _framework_installer._create_venv(_bootstrap_venv)
-    _framework_installer.add_venv_to_path(_bootstrap_venv)
-    req_main = Path(__file__).resolve().parent.parent / "requirements.txt"
-    req_test = Path(__file__).resolve().parent.parent / "test_requirements.txt"
-    # Install through the Rich per-package progress bar (NOT raw ``_pip``),
-    # so pip's own Collecting / `━━━` output is never shown while things are
-    # healthy -- same nicer install UI as everywhere else.  ``_install_requirements_rich``
-    # pre-installs Rich itself (guardrail A) so it works even on a fresh venv.
-    if req_main.exists():
-        if not _framework_installer._install_requirements_rich(
-            _bootstrap_venv, req_main, "requirements"
-        ):
-            print("❌ Failed to install main requirements.", file=sys.stderr)
-            sys.exit(20)
-    if req_test.exists():
-        if not _framework_installer._install_requirements_rich(
-            _bootstrap_venv, req_test, "test requirements"
-        ):
-            print("❌ Failed to install test requirements.", file=sys.stderr)
-            sys.exit(20)
-    # Seed hashes so subsequent calls don't reinstall.
-    import hashlib as _hashlib
-    (_bootstrap_venv / "hash_main").write_text(
-        _hashlib.md5(req_main.read_bytes()).hexdigest()
-    )
-    (_bootstrap_venv / "hash_test").write_text(
-        _hashlib.md5(req_test.read_bytes()).hexdigest()
-    )
+# Validate an existing venv too: a previous failed bootstrap may have left a
+# partial environment without pip, which must be repaired before importing
+# third-party modules below.
+if not _framework_installer._create_venv(_bootstrap_venv):
+    print("❌ Failed to create the test virtual environment.", file=sys.stderr)
+    sys.exit(20)
+_framework_installer.add_venv_to_path(_bootstrap_venv)
+
+req_main = Path(__file__).resolve().parent.parent / "requirements.txt"
+req_test = Path(__file__).resolve().parent.parent / "test_requirements.txt"
+import hashlib as _hashlib
+_hash_main = _hashlib.md5(req_main.read_bytes()).hexdigest() if req_main.exists() else ""
+_hash_test = _hashlib.md5(req_test.read_bytes()).hexdigest() if req_test.exists() else ""
+_hash_file_main = _bootstrap_venv / "hash_main"
+_hash_file_test = _bootstrap_venv / "hash_test"
+_need_main = req_main.exists() and (
+    not _hash_file_main.exists()
+    or _hash_file_main.read_text(encoding="utf-8").strip() != _hash_main
+)
+_need_test = req_test.exists() and (
+    not _hash_file_test.exists()
+    or _hash_file_test.read_text(encoding="utf-8").strip() != _hash_test
+)
+# Install through the Rich per-package progress bar (NOT raw ``_pip``),
+# so pip's own Collecting / `━━━` output is never shown while things are
+# healthy -- same nicer install UI as everywhere else.  ``_install_requirements_rich``
+# pre-installs Rich itself (guardrail A) so it works even on a fresh venv.
+if _need_main:
+    if not _framework_installer._install_requirements_rich(
+        _bootstrap_venv, req_main, "requirements"
+    ):
+        print("❌ Failed to install main requirements.", file=sys.stderr)
+        sys.exit(20)
+    _hash_file_main.write_text(_hash_main, encoding="utf-8")
+if _need_test:
+    if not _framework_installer._install_requirements_rich(
+        _bootstrap_venv, req_test, "test requirements"
+    ):
+        print("❌ Failed to install test requirements.", file=sys.stderr)
+        sys.exit(20)
+    _hash_file_test.write_text(_hash_test, encoding="utf-8")
 
 from _framework import helpers
 from _framework.installer import ensure_dependencies

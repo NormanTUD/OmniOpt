@@ -1296,6 +1296,16 @@ def _omniopt_transient_spinner(label: str, target) -> None:
     return result["ret"]
 
 
+_OMNIOPT_PIP_INSTALL_SAFETY = ["--no-compile", "--prefer-binary"]
+
+
+def _omniopt_pip_env() -> dict:
+    _env = _os.environ.copy()
+    _env.setdefault("PIP_MAX_WORKERS", "1")
+    _env.setdefault("PIP_NO_INPUT", "1")
+    return _env
+
+
 def _omniopt_pip_run(venv_python: str, extra: list, timeout: int = 1200) -> tuple:
     """Run a pip ``install`` with the venv python.
 
@@ -1304,11 +1314,12 @@ def _omniopt_pip_run(venv_python: str, extra: list, timeout: int = 1200) -> tupl
     mid-install.  Returns ``(returncode, stderr)``; never raises.
     """
     _cmd = [venv_python, "-m", "pip", "install",
-            "--default-timeout=300", "--disable-pip-version-check"] + extra
+            "--default-timeout=300", "--disable-pip-version-check",
+            *_OMNIOPT_PIP_INSTALL_SAFETY] + extra
     try:
         _p = _subprocess.run(
             _cmd, capture_output=True, text=True, timeout=timeout,
-            start_new_session=True,
+            start_new_session=True, env=_omniopt_pip_env(),
         )
         return _p.returncode, (_p.stderr or "").strip()
     except _subprocess.TimeoutExpired:
@@ -1337,8 +1348,10 @@ def _omniopt_pip_upgrade(venv_python: str) -> None:
     _subprocess.run(
         [venv_python, "-m", "pip", "install", "--upgrade",
          "--disable-pip-version-check", "--default-timeout=300",
-         "--quiet", "pip", "setuptools", "wheel"],
+         "--quiet", *_OMNIOPT_PIP_INSTALL_SAFETY,
+         "pip", "setuptools", "wheel"],
         capture_output=True, timeout=600, start_new_session=True,
+        env=_omniopt_pip_env(),
     )
 
 
@@ -1531,6 +1544,11 @@ def _omniopt_install_rich_phase(venv_python: str) -> bool:
                 _time.sleep(3)
 
     _sys.stderr.write(f"[omniopt] pip install rich failed (exit {_rc}).\n")
+    if _rc in (-9, 137):
+        _sys.stderr.write(
+            "[omniopt] pip was killed (likely out of memory). Free memory, "
+            "add swap, or install CPU-only torch before the full requirements.\n"
+        )
     if _last_stderr:
         _sys.stderr.write("[omniopt] pip stderr:\n" + _last_stderr + "\n")
     _sys.stderr.write(
@@ -1654,7 +1672,7 @@ except ImportError:
     subprocess.check_call([
         sys.executable, "-m", "pip", "install",
         "--default-timeout=300", "--disable-pip-version-check", "-q",
-        "-r", sys.argv[1],
+        "--no-compile", "--prefer-binary", "-r", sys.argv[1],
     ])
     sys.exit(0)
 
@@ -1782,6 +1800,7 @@ def _pip_supports_progress_bar_off():
 
 
 _OMNIOPT_PROGRESS_BAR_OFF = ["--progress-bar", "off"] if _pip_supports_progress_bar_off() else []
+_OMNIOPT_PIP_INSTALL_SAFETY = ["--no-compile", "--prefer-binary"]
 
 
 def _normalize_name(name):
@@ -1933,6 +1952,15 @@ requirements_file = sys.argv[2]
 _TTY = bool(sys.stdout.isatty())
 
 
+def _pip_install_cmd(_spec, extra=()):
+    return [
+        sys.executable, "-u", "-m", "pip", "install",
+        "--default-timeout=300", "--disable-pip-version-check",
+        *_OMNIOPT_PROGRESS_BAR_OFF, *_OMNIOPT_PIP_INSTALL_SAFETY,
+        *extra, _spec,
+    ]
+
+
 def _quiet_install(requirements_file):
     # Non-interactive install (HPC log / sbatch --follow tail): still
     # ABSOLUTELY VITAL -- install packages ONE AT A TIME so the user
@@ -1972,11 +2000,19 @@ def _quiet_install(requirements_file):
         sys.stdout.flush()
         try:
             _p = subprocess.run(
-                [sys.executable, "-u", "-m", "pip", "install",
-                 "--default-timeout=300", "--disable-pip-version-check",
-                 "--quiet", *_OMNIOPT_PROGRESS_BAR_OFF, _spec],
+                _pip_install_cmd(_spec, ["--quiet"]),
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
             )
+            if _p.returncode in (-9, 137):
+                sys.stdout.write(
+                    f"[omniopt] pip install {_name} was killed "
+                    "(likely out of memory); retrying once without cache\n"
+                )
+                sys.stdout.flush()
+                _p = subprocess.run(
+                    _pip_install_cmd(_spec, ["--quiet", "--no-cache-dir"]),
+                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                )
         except Exception as _e:
             captured.append(str(_e))
             sys.stdout.write(f"[omniopt] pip install {_name} failed: {_e}\n")
@@ -1987,6 +2023,11 @@ def _quiet_install(requirements_file):
             sys.stdout.write(
                 f"[omniopt] pip install {_name} failed (exit {_p.returncode})\n"
             )
+            if _p.returncode in (-9, 137):
+                sys.stdout.write(
+                    "  hint: pip was killed (likely OOM). Free memory, "
+                    "add swap, or install CPU-only torch first.\n"
+                )
             for _l in (captured[-1] or "(no output captured)").splitlines()[-6:]:
                 sys.stdout.write("  " + re.sub(r"\x1b\[[0-9;]*m", "", _l) + "\n")
             sys.stdout.flush()
@@ -2072,6 +2113,11 @@ ERROR_PATTERNS = [
      "disk",
      "the disk is full.  Free up space on the volume that holds the "
      "venv and try again."),
+    (re.compile(r"\bKilled\b|SIGKILL|out of memory|MemoryError|"
+                r"exit (code )?-9\b|exit (code )?137\b", re.I),
+     "memory",
+     "pip was killed (likely by the OOM killer).  Free memory, add swap, "
+     "or install CPU-only torch before the full requirements."),
     (re.compile(r"Could not fetch URL|connection (timed out|reset|refused)|"
                 r"NewConnectionError|ProxyError|NameResolutionError|"
                 r"Temporary failure in name resolution", re.I),
@@ -2226,30 +2272,43 @@ try:
                         f"[dim]({_i}/{_total}) -- {_remaining} remaining[/dim]".ljust(80)
                     ),
                 )
-                try:
-                    _p = subprocess.Popen(
-                        [sys.executable, "-u", "-m", "pip", "install",
-                         "--default-timeout=300", "--disable-pip-version-check",
-                         *_OMNIOPT_PROGRESS_BAR_OFF, _spec],
-                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                        text=True, bufsize=0,
-                    )
-                except Exception as e:
-                    captured_lines.append(str(e))
-                    _returncode = 1
-                    break
-                for _l in _p.stdout:
-                    if _interrupted["v"]:
+                _attempt = 0
+                while True:
+                    try:
+                        _p = subprocess.Popen(
+                            _pip_install_cmd(
+                                _spec,
+                                [] if _attempt == 0 else ["--no-cache-dir"],
+                            ),
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, bufsize=0,
+                        )
+                    except Exception as e:
+                        captured_lines.append(str(e))
+                        _returncode = 1
                         break
-                    _l = _l.rstrip()
-                    if _l:
-                        captured_lines.append(_l)
-                _p.wait()
-                if _interrupted["v"]:
-                    _returncode = 130
-                    break
-                if _p.returncode != 0:
+                    for _l in _p.stdout:
+                        if _interrupted["v"]:
+                            break
+                        _l = _l.rstrip()
+                        if _l:
+                            captured_lines.append(_l)
+                    _p.wait()
+                    if _interrupted["v"]:
+                        _returncode = 130
+                        break
+                    if _p.returncode == 0:
+                        break
+                    if _p.returncode in (-9, 137) and _attempt == 0:
+                        captured_lines.append(
+                            "pip was killed (likely out of memory); "
+                            "retrying once without cache"
+                        )
+                        _attempt = 1
+                        continue
                     _returncode = _p.returncode or 1
+                    break
+                if _returncode != 0:
                     break
                 progress.update(task, completed=_i, total=_total)
         finally:
@@ -2274,6 +2333,11 @@ elif _returncode != 0:
     console.print(_pad("[bold red]✗ pip install failed[/bold red]"))
     console.print(_pad(f"[red]exit code:[/red] [bold]{_returncode}[/bold]"
                         f"   [red]after:[/red] [bold]{elapsed:.1f}s[/bold]"))
+    if _returncode in (-9, 137):
+        console.print(_pad(
+            "[yellow]pip was killed (likely out of memory). Free memory, "
+            "add swap, or install CPU-only torch first.[/yellow]"
+        ))
     console.print(_pad(""))
 
     # Detect the failure category
@@ -2349,7 +2413,7 @@ sys.exit(0)
     try:
         result = _subprocess.run(
             [venv_python, "-c", child_code, label, requirements_file],
-            check=False,
+            check=False, env=_omniopt_pip_env(),
         )
         if result.returncode != 0:
             _sys.stdout.write("\n")

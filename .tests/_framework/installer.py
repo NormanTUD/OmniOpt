@@ -740,6 +740,21 @@ def _venv_pip_works(venv_dir: Path) -> bool:
     return result.returncode == 0
 
 
+def _venv_can_import(venv_dir: Path, module: str) -> bool:
+    """Return True iff the venv python can import *module*."""
+    py = venv_dir / "bin" / "python"
+    if not py.exists():
+        return False
+    try:
+        result = subprocess.run(
+            [str(py), "-c", f"import {module}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
 def _bootstrap_pip_with_system_pip(venv_dir: Path) -> bool:
     """Install pip into *venv_dir* using a pip from the parent environment.
 
@@ -940,6 +955,14 @@ def _pip_supports_progress_bar_off() -> bool:
 _PROGRESS_BAR_OFF: list = (
     ["--progress-bar", "off"] if _pip_supports_progress_bar_off() else []
 )
+_PIP_INSTALL_SAFETY: list = ["--no-compile", "--prefer-binary"]
+
+
+def _pip_env() -> dict:
+    env = os.environ.copy()
+    env.setdefault("PIP_MAX_WORKERS", "1")
+    env.setdefault("PIP_NO_INPUT", "1")
+    return env
 
 
 def _venv_pip_supports_progress_bar_off(venv_dir: Path) -> bool:
@@ -1015,17 +1038,17 @@ def _pip(venv_dir: Path, *args: str, quiet: bool = True) -> int:
     #                    (supported by pip >= 24.2; older pip rejects it
     #                    with "no such option" -- we swallow that by
     #                    probing the VENV pip, not the parent's pip).
-    cmd = [str(pip), "--disable-pip-version-check", "-q"]
-    cmd.extend(
-        _with_progress_bar_off(
-            args, supported=_venv_pip_supports_progress_bar_off(venv_dir)
-        )
+    _processed = _with_progress_bar_off(
+        args, supported=_venv_pip_supports_progress_bar_off(venv_dir)
     )
+    if _processed and _processed[0] == "install":
+        _processed = [_processed[0], *_PIP_INSTALL_SAFETY, *_processed[1:]]
+    cmd = [str(pip), "--disable-pip-version-check", "-q", *_processed]
     _install_debug(f"_pip: running pip command in venv {venv_dir}")
     _install_debug(f"  full cmd: {' '.join(cmd)}")
     _pip._cancelled = False  # type: ignore[attr-defined]
     try:
-        _rc = subprocess.run(cmd).returncode
+        _rc = subprocess.run(cmd, env=_pip_env()).returncode
         _install_debug(f"_pip: returned exit code {_rc}")
         return _rc
     except KeyboardInterrupt:
@@ -1141,6 +1164,7 @@ def _pip_supports_progress_bar_off():
 # remaining" in English.  Raw pip output is shown ONLY on failure.  Do not
 # collapse this back into a single `pip install -r requirements.txt`.
 _PROGRESS_BAR_OFF = ["--progress-bar", "off"] if _pip_supports_progress_bar_off() else []
+_PIP_INSTALL_SAFETY = ["--no-compile", "--prefer-binary"]
 
 
 def _normalize_name(name):
@@ -1275,6 +1299,14 @@ def _missing_specs(specs):
     return missing
 
 
+def _pip_install_cmd(_spec, extra=()):
+    return [
+        sys.executable, "-u", "-m", "pip", "install",
+        "--default-timeout=300", "--disable-pip-version-check",
+        *_PROGRESS_BAR_OFF, *_PIP_INSTALL_SAFETY, *extra, _spec,
+    ]
+
+
 def _quiet(_path):
     # Guardrail D: non-interactive fallback (HPC log / sbatch --follow
     # tail).  ABSOLUTELY VITAL -- install packages ONE AT A TIME so the
@@ -1303,11 +1335,19 @@ def _quiet(_path):
         sys.stdout.flush()
         try:
             _p = subprocess.run(
-                [sys.executable, "-u", "-m", "pip", "install",
-                 "--default-timeout=300", "--disable-pip-version-check",
-                 "--quiet", *_PROGRESS_BAR_OFF, _spec],
+                _pip_install_cmd(_spec, ["--quiet"]),
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
             )
+            if _p.returncode in (-9, 137):
+                sys.stdout.write(
+                    f"[omniopt] pip install {_name} was killed "
+                    "(likely out of memory); retrying once without cache\n"
+                )
+                sys.stdout.flush()
+                _p = subprocess.run(
+                    _pip_install_cmd(_spec, ["--quiet", "--no-cache-dir"]),
+                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                )
         except Exception as _e:
             sys.stdout.write(f"[omniopt] pip install {_name} failed: {_e}\n")
             sys.stdout.flush()
@@ -1316,6 +1356,11 @@ def _quiet(_path):
             sys.stdout.write(
                 f"[omniopt] pip install {_name} failed (exit {_p.returncode})\n"
             )
+            if _p.returncode in (-9, 137):
+                sys.stdout.write(
+                    "  hint: pip was killed (likely OOM). Free memory, "
+                    "add swap, or install CPU-only torch first.\n"
+                )
             for _l in _tail(_p.stderr or ""):
                 sys.stdout.write("  " + _l + "\n")
             sys.stdout.flush()
@@ -1444,30 +1489,43 @@ try:
                         f"[dim]({_i}/{_total}) -- {_remaining} remaining[/dim]".ljust(80)
                     ),
                 )
-                try:
-                    _p = subprocess.Popen(
-                        [sys.executable, "-u", "-m", "pip", "install",
-                         "--default-timeout=300", "--disable-pip-version-check",
-                         *_PROGRESS_BAR_OFF, _spec],
-                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                        text=True, bufsize=0,
-                    )
-                except Exception as e:
-                    captured.append(str(e))
-                    _rc = 1
-                    break
-                for _l in _p.stdout:
-                    if _interrupted["v"]:
+                _attempt = 0
+                while True:
+                    try:
+                        _p = subprocess.Popen(
+                            _pip_install_cmd(
+                                _spec,
+                                [] if _attempt == 0 else ["--no-cache-dir"],
+                            ),
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, bufsize=0,
+                        )
+                    except Exception as e:
+                        captured.append(str(e))
+                        _rc = 1
                         break
-                    _l = _l.rstrip()
-                    if _l:
-                        captured.append(_l)
-                _p.wait()
-                if _interrupted["v"]:
-                    _rc = 130
-                    break
-                if _p.returncode != 0:
+                    for _l in _p.stdout:
+                        if _interrupted["v"]:
+                            break
+                        _l = _l.rstrip()
+                        if _l:
+                            captured.append(_l)
+                    _p.wait()
+                    if _interrupted["v"]:
+                        _rc = 130
+                        break
+                    if _p.returncode == 0:
+                        break
+                    if _p.returncode in (-9, 137) and _attempt == 0:
+                        captured.append(
+                            "pip was killed (likely out of memory); "
+                            "retrying once without cache"
+                        )
+                        _attempt = 1
+                        continue
                     _rc = _p.returncode or 1
+                    break
+                if _rc != 0:
                     break
                 progress.update(task, completed=_i, total=_total)
         finally:
@@ -1484,13 +1542,21 @@ if _rc == 0:
 
 # Guardrail E: only on failure do we show pip's raw output (tail, de-ANSI'd).
 sys.stdout.write(f"pip install {_label} failed (exit {_rc}, {_el:.1f}s)\n")
+if _rc in (-9, 137):
+    sys.stdout.write(
+        "  hint: pip was killed (likely OOM). Free memory, add swap, "
+        "or install CPU-only torch first.\n"
+    )
 for _l in _tail("\n".join(captured)):
     sys.stdout.write("  " + _l + "\n")
 sys.stdout.flush()
 sys.exit(1 if _rc != 130 else 130)
 '''
     try:
-        r = subprocess.run([str(py), "-u", "-c", child, label, str(req_file)])
+        r = subprocess.run(
+            [str(py), "-u", "-c", child, label, str(req_file)],
+            env=_pip_env(),
+        )
     except KeyboardInterrupt:
         _install_debug(
             "_install_requirements_rich: KeyboardInterrupt -> returning False"
@@ -1511,14 +1577,18 @@ def _try_quiet_pip(venv_dir: Path, *args: str) -> int:
     pip = _ensure_pip_in_venv(venv_dir)
     if pip is None:
         return 20
+    _processed = _with_progress_bar_off(
+        args,
+        supported=_venv_pip_supports_progress_bar_off(venv_dir),
+    )
+    if _processed and _processed[0] == "install":
+        _processed = [_processed[0], *_PIP_INSTALL_SAFETY, *_processed[1:]]
+    cmd = [str(pip), "--disable-pip-version-check", *_processed]
     try:
         return subprocess.run(
-            [str(pip), "--disable-pip-version-check",
-             *_with_progress_bar_off(
-                 args,
-                 supported=_venv_pip_supports_progress_bar_off(venv_dir),
-             )],
+            cmd,
             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            env=_pip_env(),
         ).returncode
     except KeyboardInterrupt:
         return 130
@@ -1849,13 +1919,15 @@ def ensure_dependencies(*, include_tests: bool = True,
     )
     no_main_hash = not hash_file_main.exists() and req_main.exists()
     no_test_hash = want_test and not hash_file_test.exists() and req_test.exists()
+    yaml_ok = not req_main.exists() or _venv_can_import(venv_dir, "yaml")
 
     _install_debug(
         f"ensure_dependencies: hashes main={hash_main[:8]} test={hash_test[:8]} "
         f"need_main={need_main} need_test={need_test} "
-        f"no_main_hash={no_main_hash} no_test_hash={no_test_hash}"
+        f"no_main_hash={no_main_hash} no_test_hash={no_test_hash} "
+        f"yaml={yaml_ok}"
     )
-    if need_main or need_test or no_main_hash or no_test_hash:
+    if need_main or need_test or no_main_hash or no_test_hash or not yaml_ok:
         print("Installing dependencies (this may take a while)...")
         # Lock so concurrent smoke-test workers don't both try to pip-install
         # into the same venv at the same time (which corrupts the site-packages

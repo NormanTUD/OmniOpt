@@ -49,6 +49,16 @@ _need_main = req_main.exists() and (
     not _hash_file_main.exists()
     or _hash_file_main.read_text(encoding="utf-8").strip() != _hash_main
 )
+# A hash file only says "requirements.txt did not change".  It does not prove
+# that the venv actually contains the packages (e.g. an interrupted install
+# may have written the hash, or a partially populated venv may be reused).
+# Probe a package that .tests/main imports immediately below and reinstall if
+# it is missing.
+if req_main.exists() and not _framework_installer._venv_can_import(
+    _bootstrap_venv, "yaml"
+):
+    _need_main = True
+    _need_test = req_test.exists()
 _need_test = req_test.exists() and (
     not _hash_file_test.exists()
     or _hash_file_test.read_text(encoding="utf-8").strip() != _hash_test

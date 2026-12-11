@@ -121,12 +121,49 @@ def test_omniopt_has_debian_pip_fallbacks() -> bool:
     )
 
 
+def test_main_reinstalls_when_yaml_is_missing() -> bool:
+    main_source = (REPO_ROOT / ".tests" / "main").read_text(encoding="utf-8")
+    installer_source = (REPO_ROOT / ".tests" / "_framework" / "installer.py").read_text(
+        encoding="utf-8"
+    )
+    return _check(
+        "_venv_can_import(" in main_source
+        and '"yaml"' in main_source
+        and '_venv_can_import(venv_dir, "yaml")' in installer_source
+        and "or not yaml_ok" in installer_source,
+        "a matching requirements hash must not skip installing a missing yaml",
+    )
+
+
+def test_pip_install_is_oom_safe() -> bool:
+    installer_source = (REPO_ROOT / ".tests" / "_framework" / "installer.py").read_text(
+        encoding="utf-8"
+    )
+    omniopt_source = (REPO_ROOT / "omniopt").read_text(encoding="utf-8")
+    return _check(
+        all(
+            token in source
+            for source in (installer_source, omniopt_source)
+            for token in (
+                "--no-compile",
+                "--prefer-binary",
+                "PIP_MAX_WORKERS",
+                "_rc in (-9, 137)",
+            )
+        )
+        and "_returncode in (-9, 137)" in omniopt_source,
+        "pip installs must be memory-friendly and detect SIGKILL/OOM exits",
+    )
+
+
 TESTS = [
     test_omniopt_install_exits_zero,
     test_dockerfile_copies_auto_optimizer_before_install,
     test_dockerfile_copies_auto_meta_before_install,
     test_installer_falls_back_to_get_pip,
     test_omniopt_has_debian_pip_fallbacks,
+    test_main_reinstalls_when_yaml_is_missing,
+    test_pip_install_is_oom_safe,
 ]
 
 

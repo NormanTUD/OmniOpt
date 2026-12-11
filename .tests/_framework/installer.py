@@ -722,24 +722,165 @@ def _hash_file(path: Path) -> str:
     return hashlib.md5(path.read_bytes()).hexdigest()
 
 
+_GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
+
+
+def _venv_pip_works(venv_dir: Path) -> bool:
+    """Return True iff the venv python can import and run pip."""
+    py = venv_dir / "bin" / "python"
+    if not py.exists():
+        return False
+    try:
+        result = subprocess.run(
+            [str(py), "-m", "pip", "--version"],
+            capture_output=True, text=True, timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def _bootstrap_pip_with_system_pip(venv_dir: Path) -> bool:
+    """Install pip into *venv_dir* using a pip from the parent environment.
+
+    Debian/Ubuntu split ``ensurepip`` into the ``python3-venv`` package, so a
+    perfectly usable system pip may exist even when ``python -m ensurepip``
+    does not.  pip >= 22.3 can target another interpreter with ``--python``.
+    """
+    py = venv_dir / "bin" / "python"
+    candidates = [(sys.executable, "-m pip")]
+    for name in ("pip3", "pip"):
+        exe = shutil.which(name)
+        if exe:
+            candidates.append((exe, name))
+    seen: set = set()
+    for exe, label in candidates:
+        if not exe or exe in seen:
+            continue
+        seen.add(exe)
+        if exe == sys.executable:
+            cmd = [sys.executable, "-m", "pip"]
+        else:
+            cmd = [exe]
+        cmd += [
+            "--python", str(py), "install",
+            "--disable-pip-version-check", "--upgrade", "pip",
+        ]
+        try:
+            result = subprocess.run(
+                cmd, capture_output=True, text=True, timeout=600,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            _install_debug(
+                f"_bootstrap_pip_with_system_pip: {label} raised {exc!r}"
+            )
+            continue
+        _install_debug(
+            f"_bootstrap_pip_with_system_pip: {label} -> exit={result.returncode}"
+        )
+        if result.returncode == 0 and _venv_pip_works(venv_dir):
+            return True
+        if result.stderr:
+            _install_debug(
+                "_bootstrap_pip_with_system_pip: stderr tail: "
+                + result.stderr.strip()[-500:]
+            )
+    return False
+
+
+def _bootstrap_pip_with_get_pip(venv_dir: Path) -> bool:
+    """Download the official get-pip.py and run it with the venv python."""
+    py = venv_dir / "bin" / "python"
+    url = (
+        os.environ.get("OMNIOPT_GET_PIP_URL", "").strip()
+        or _GET_PIP_URL
+    )
+    try:
+        import tempfile
+        import urllib.request
+    except ImportError:  # pragma: no cover - stdlib always available
+        return False
+    fd, path = tempfile.mkstemp(prefix="omniopt-get-pip-", suffix=".py")
+    os.close(fd)
+    try:
+        _install_debug(f"_bootstrap_pip_with_get_pip: downloading {url}")
+        request = urllib.request.Request(
+            url, headers={"User-Agent": "omniopt-pip-bootstrap/1.0"},
+        )
+        with urllib.request.urlopen(request, timeout=60) as response:
+            with open(path, "wb") as out:
+                shutil.copyfileobj(response, out)
+        env = os.environ.copy()
+        env.setdefault("PIP_DISABLE_PIP_VERSION_CHECK", "1")
+        env.setdefault("PIP_NO_WARN_SCRIPT_LOCATION", "1")
+        result = subprocess.run(
+            [str(py), path], capture_output=True, text=True,
+            timeout=600, env=env,
+        )
+        _install_debug(
+            f"_bootstrap_pip_with_get_pip: get-pip.py -> exit={result.returncode}"
+        )
+        if result.returncode == 0 and _venv_pip_works(venv_dir):
+            return True
+        if result.stderr:
+            _install_debug(
+                "_bootstrap_pip_with_get_pip: stderr tail: "
+                + result.stderr.strip()[-500:]
+            )
+    except Exception as exc:  # noqa: BLE001 - network/SSL/OS all possible
+        _install_debug(
+            f"_bootstrap_pip_with_get_pip: failed: {exc!r}"
+        )
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    return False
+
+
 def _ensure_pip_in_venv(venv_dir: Path) -> Path | None:
     """Make sure the venv has a working ``pip``.  Some python distributions
     (and old/broken venvs) create a venv without pip.  Returns the pip path
-    or None if we could not obtain one."""
+    or None if we could not obtain one.
+
+    Bootstrap order:
+      1. ``python -m ensurepip`` (normal CPython/venv path)
+      2. a parent/system ``pip --python <venv>`` (Debian often has pip even
+         when ``ensurepip`` is missing)
+      3. the official get-pip.py fetched over HTTPS
+    """
     pip = venv_dir / "bin" / "pip"
     if pip.exists():
         return pip
     py = venv_dir / "bin" / "python"
     if not py.exists():
         return None
+    _install_debug(f"_ensure_pip_in_venv: bootstrapping pip in {venv_dir}")
     try:
-        subprocess.run(
+        result = subprocess.run(
             [str(py), "-m", "ensurepip", "--upgrade"],
-            check=False,
+            capture_output=True, text=True, timeout=300,
         )
-    except OSError:
-        return None
-    return pip if pip.exists() else None
+        _install_debug(
+            f"_ensure_pip_in_venv: ensurepip -> exit={result.returncode}"
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        _install_debug(f"_ensure_pip_in_venv: ensurepip raised {exc!r}")
+    if pip.exists():
+        return pip
+    _install_debug(
+        "_ensure_pip_in_venv: ensurepip unavailable; trying system pip"
+    )
+    if _bootstrap_pip_with_system_pip(venv_dir):
+        return pip
+    _install_debug(
+        "_ensure_pip_in_venv: system pip unavailable; trying get-pip.py"
+    )
+    if _bootstrap_pip_with_get_pip(venv_dir):
+        return pip
+    _install_debug("_ensure_pip_in_venv: all pip bootstrap strategies failed")
+    return None
 
 
 _PIP_VERSION_CACHE: list = []
@@ -1511,16 +1652,23 @@ def _create_venv_from(venv_dir: Path, base_python: str | None = None) -> bool:
     # python), NOT from sys.executable of the launching (possibly stale)
     # process.
     _install_debug(
-        f"_create_venv_from: running '{base} -m venv {_vdir}' (timeout=180s)"
+        f"_create_venv_from: running '{base} -m venv --without-pip {_vdir}' "
+        "(timeout=180s)"
     )
     try:
+        # Always create without pip, then bootstrap pip ourselves.  Debian and
+        # Ubuntu split ensurepip into the python3-venv package; without that
+        # package `python -m venv` fails after creating a partial environment.
+        # `--without-pip` keeps venv creation successful and lets
+        # _ensure_pip_in_venv try ensurepip/system-pip/get-pip.
         _vr = subprocess.run(
-            [base, "-m", "venv", _vdir],
+            [base, "-m", "venv", "--without-pip", _vdir],
             check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=180,
         )
         _install_debug(
-            f"_create_venv_from: 'python -m venv' returned exit={_vr.returncode}"
+            f"_create_venv_from: 'python -m venv --without-pip' returned "
+            f"exit={_vr.returncode}"
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         _install_debug(f"_create_venv_from: 'python -m venv' raised {exc!r}")
@@ -1542,6 +1690,13 @@ def _create_venv_from(venv_dir: Path, base_python: str | None = None) -> bool:
         print(
             f"❌ Could not obtain pip in {venv_dir}; "
             f"delete {venv_dir} and re-run.",
+            file=sys.stderr,
+        )
+        print(
+            "   Install the venv bootstrap package first, e.g. "
+            "`sudo apt-get install python3-venv` (or the matching "
+            "`python3.X-venv`), or allow access to "
+            f"{_GET_PIP_URL} so get-pip.py can be downloaded.",
             file=sys.stderr,
         )
         return False

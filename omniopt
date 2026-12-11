@@ -1069,7 +1069,12 @@ def _omniopt_create_venv(venv_dir: str, base_python: str | None = None, *, copie
             # fall through and clobber it, then build fresh below.
         _shutil.rmtree(venv_dir, ignore_errors=True)
     _os.makedirs(_os.path.dirname(venv_dir), exist_ok=True)
-    _cmd = [base_python, "-m", "venv", venv_dir]
+    # Create without pip first and bootstrap pip ourselves below.  Debian
+    # and Ubuntu ship ensurepip in the separate python3-venv package; without
+    # it plain `python -m venv` fails after creating a partial environment.
+    # `--without-pip` makes venv creation succeed on such systems, then
+    # _omniopt_ensure_pip can try ensurepip/system-pip/get-pip.py.
+    _cmd = [base_python, "-m", "venv", "--without-pip", venv_dir]
     if copies:
         _cmd.insert(3, "--copies")
     _omniopt_install_debug(
@@ -1312,10 +1317,11 @@ def _omniopt_pip_run(venv_python: str, extra: list, timeout: int = 1200) -> tupl
         return -1, str(_e)
 
 
-def _omniopt_ensure_pip(venv_python: str) -> bool:
-    """Make sure ``pip`` (and build deps) exist and are recent enough in
-    the venv.  A stale/frozen pip is a common SIGILL / weird-exit source.
-    Returns True if pip at least reports a version (best-effort)."""
+_OMNIOPT_GET_PIP_URL = "https://bootstrap.pypa.io/get-pip.py"
+
+
+def _omniopt_pip_works(venv_python: str) -> bool:
+    """Return True iff the venv python can import and run pip."""
     try:
         _r = _subprocess.run(
             [venv_python, "-m", "pip", "--version"],
@@ -1323,24 +1329,163 @@ def _omniopt_ensure_pip(venv_python: str) -> bool:
         )
     except (OSError, _subprocess.TimeoutExpired):
         return False
-    if _r.returncode == 0:
-        # Best-effort upgrade pip/setuptools/wheel (ignore failures).
-        _subprocess.run(
-            [venv_python, "-m", "pip", "install", "--upgrade",
-             "--disable-pip-version-check", "--default-timeout=300",
-             "--quiet", "pip", "setuptools", "wheel"],
-            capture_output=True, timeout=600, start_new_session=True,
+    return _r.returncode == 0
+
+
+def _omniopt_pip_upgrade(venv_python: str) -> None:
+    """Best-effort upgrade pip/setuptools/wheel (ignore failures)."""
+    _subprocess.run(
+        [venv_python, "-m", "pip", "install", "--upgrade",
+         "--disable-pip-version-check", "--default-timeout=300",
+         "--quiet", "pip", "setuptools", "wheel"],
+        capture_output=True, timeout=600, start_new_session=True,
+    )
+
+
+def _omniopt_bootstrap_pip_with_system_pip(venv_python: str) -> bool:
+    """Install pip into the venv using a parent/system pip.
+
+    Debian/Ubuntu split ``ensurepip`` into the ``python3-venv`` package, so a
+    working system pip can exist even when ``python -m ensurepip`` does not.
+    pip >= 22.3 supports ``--python <interpreter>``.
+    """
+    _candidates = [(_sys.executable, "-m pip")]
+    for _name in ("pip3", "pip"):
+        _exe = _shutil.which(_name)
+        if _exe:
+            _candidates.append((_exe, _name))
+    _seen = set()
+    for _exe, _label in _candidates:
+        if not _exe or _exe in _seen:
+            continue
+        _seen.add(_exe)
+        _cmd = [_sys.executable, "-m", "pip"] if _exe == _sys.executable else [_exe]
+        _cmd += [
+            "--python", venv_python, "install",
+            "--disable-pip-version-check", "--upgrade", "pip",
+        ]
+        try:
+            _r = _subprocess.run(
+                _cmd, capture_output=True, text=True, timeout=600,
+            )
+        except (OSError, _subprocess.TimeoutExpired) as _exc:
+            _omniopt_install_debug(
+                f"_omniopt_bootstrap_pip_with_system_pip: {_label} raised "
+                f"{_exc!r}"
+            )
+            continue
+        _omniopt_install_debug(
+            f"_omniopt_bootstrap_pip_with_system_pip: {_label} -> "
+            f"exit={_r.returncode}"
         )
+        if _r.returncode == 0 and _omniopt_pip_works(venv_python):
+            return True
+        if _r.stderr:
+            _omniopt_install_debug(
+                "_omniopt_bootstrap_pip_with_system_pip: stderr tail: "
+                + _r.stderr.strip()[-500:]
+            )
+    return False
+
+
+def _omniopt_bootstrap_pip_with_get_pip(venv_python: str) -> bool:
+    """Download the official get-pip.py and run it with the venv python."""
+    _url = (
+        _os.environ.get("OMNIOPT_GET_PIP_URL", "").strip()
+        or _OMNIOPT_GET_PIP_URL
+    )
+    try:
+        import urllib.request as _urllib_request
+    except ImportError:  # pragma: no cover - stdlib always available
+        return False
+    _fd, _path = _tempfile.mkstemp(prefix="omniopt-get-pip-", suffix=".py")
+    _os.close(_fd)
+    try:
+        _omniopt_install_debug(
+            f"_omniopt_bootstrap_pip_with_get_pip: downloading {_url}"
+        )
+        _req = _urllib_request.Request(
+            _url, headers={"User-Agent": "omniopt-pip-bootstrap/1.0"},
+        )
+        with _urllib_request.urlopen(_req, timeout=60) as _resp:
+            with open(_path, "wb") as _out:
+                _shutil.copyfileobj(_resp, _out)
+        _env = _os.environ.copy()
+        _env.setdefault("PIP_DISABLE_PIP_VERSION_CHECK", "1")
+        _env.setdefault("PIP_NO_WARN_SCRIPT_LOCATION", "1")
+        _r = _subprocess.run(
+            [venv_python, _path], capture_output=True, text=True,
+            timeout=600, env=_env,
+        )
+        _omniopt_install_debug(
+            f"_omniopt_bootstrap_pip_with_get_pip: get-pip.py -> "
+            f"exit={_r.returncode}"
+        )
+        if _r.returncode == 0 and _omniopt_pip_works(venv_python):
+            return True
+        if _r.stderr:
+            _omniopt_install_debug(
+                "_omniopt_bootstrap_pip_with_get_pip: stderr tail: "
+                + _r.stderr.strip()[-500:]
+            )
+    except Exception as _exc:  # noqa: BLE001 - network/SSL/OS all possible
+        _omniopt_install_debug(
+            f"_omniopt_bootstrap_pip_with_get_pip: failed: {_exc!r}"
+        )
+    finally:
+        try:
+            _os.unlink(_path)
+        except OSError:
+            pass
+    return False
+
+
+def _omniopt_ensure_pip(venv_python: str) -> bool:
+    """Make sure ``pip`` (and build deps) exist and are recent enough in
+    the venv.  A stale/frozen pip is a common SIGILL / weird-exit source.
+    Returns True if pip at least reports a version (best-effort).
+
+    Bootstrap order: ensurepip -> parent/system pip --python -> get-pip.py.
+    This keeps fresh Debian/Ubuntu systems working where ``ensurepip`` lives
+    in the separate ``python3-venv`` package.
+    """
+    if _omniopt_pip_works(venv_python):
+        _omniopt_pip_upgrade(venv_python)
         return True
-    # Try to bootstrap pip via ensurepip if the venv lacks a working one.
+    _omniopt_install_debug(
+        f"_omniopt_ensure_pip: pip missing in {venv_python}; trying ensurepip"
+    )
     try:
         _e = _subprocess.run(
             [venv_python, "-m", "ensurepip", "--upgrade"],
             capture_output=True, text=True, timeout=300,
         )
-        return _e.returncode == 0
-    except (OSError, _subprocess.TimeoutExpired):
-        return False
+        _omniopt_install_debug(
+            f"_omniopt_ensure_pip: ensurepip -> exit={_e.returncode}"
+        )
+    except (OSError, _subprocess.TimeoutExpired) as _exc:
+        _omniopt_install_debug(
+            f"_omniopt_ensure_pip: ensurepip raised {_exc!r}"
+        )
+    if _omniopt_pip_works(venv_python):
+        _omniopt_pip_upgrade(venv_python)
+        return True
+    _omniopt_install_debug(
+        "_omniopt_ensure_pip: ensurepip unavailable; trying system pip"
+    )
+    if _omniopt_bootstrap_pip_with_system_pip(venv_python):
+        _omniopt_pip_upgrade(venv_python)
+        return True
+    _omniopt_install_debug(
+        "_omniopt_ensure_pip: system pip unavailable; trying get-pip.py"
+    )
+    if _omniopt_bootstrap_pip_with_get_pip(venv_python):
+        _omniopt_pip_upgrade(venv_python)
+        return True
+    _omniopt_install_debug(
+        "_omniopt_ensure_pip: all pip bootstrap strategies failed"
+    )
+    return False
 
 
 def _omniopt_install_rich_phase(venv_python: str) -> bool:

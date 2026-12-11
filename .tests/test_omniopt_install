@@ -11,12 +11,16 @@ container's Python dependencies.  It must:
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 THIS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = THIS_DIR.parent
+if str(THIS_DIR) not in sys.path:
+    sys.path.insert(0, str(THIS_DIR))
 
 
 def test_omniopt_install_exits_zero() -> bool:
@@ -53,10 +57,76 @@ def test_dockerfile_copies_auto_meta_before_install() -> bool:
     )
 
 
+def test_installer_falls_back_to_get_pip() -> bool:
+    """A venv without ensurepip/system-pip must still get pip via get-pip.py."""
+    if os.name == "nt":
+        return True  # shell-script fake venv is POSIX-only
+    from _framework import installer
+
+    with tempfile.TemporaryDirectory(prefix="omniopt-pip-fallback-") as tmp:
+        root = Path(tmp)
+        bin_dir = root / "venv" / "bin"
+        bin_dir.mkdir(parents=True)
+        py = bin_dir / "python"
+        fake_py = f"""#!{sys.executable}
+import os
+import sys
+
+here = os.path.dirname(os.path.abspath(__file__))
+args = sys.argv[1:]
+if args[:2] == ["-m", "ensurepip"]:
+    sys.exit(1)
+if args[:2] == ["-m", "pip"] and args[2:] == ["--version"]:
+    if os.path.exists(os.path.join(here, "pip")):
+        print("pip 99.0")
+        sys.exit(0)
+    sys.exit(1)
+if args and args[0].endswith(".py"):
+    with open(os.path.join(here, "pip"), "w", encoding="utf-8") as out:
+        out.write("#!/bin/sh\\nexit 0\\n")
+    sys.exit(0)
+sys.exit(1)
+"""
+        py.write_text(fake_py, encoding="utf-8")
+        py.chmod(0o755)
+        bootstrap = root / "get-pip.py"
+        bootstrap.write_text("# fake get-pip\n", encoding="utf-8")
+
+        original_system = installer._bootstrap_pip_with_system_pip
+        original_url = os.environ.get("OMNIOPT_GET_PIP_URL")
+        installer._bootstrap_pip_with_system_pip = lambda _venv: False
+        os.environ["OMNIOPT_GET_PIP_URL"] = bootstrap.as_uri()
+        try:
+            pip = installer._ensure_pip_in_venv(root / "venv")
+        finally:
+            installer._bootstrap_pip_with_system_pip = original_system
+            if original_url is None:
+                os.environ.pop("OMNIOPT_GET_PIP_URL", None)
+            else:
+                os.environ["OMNIOPT_GET_PIP_URL"] = original_url
+        return _check(
+            pip is not None and pip.exists(),
+            "get-pip.py fallback did not produce a venv pip",
+        )
+
+
+def test_omniopt_has_debian_pip_fallbacks() -> bool:
+    source = (REPO_ROOT / "omniopt").read_text(encoding="utf-8")
+    return _check(
+        '"--without-pip"' in source
+        and "OMNIOPT_GET_PIP_URL" in source
+        and "bootstrap.pypa.io/get-pip.py" in source
+        and "python3-venv" in source,
+        "omniopt must create venvs --without-pip and fall back to system pip/get-pip.py",
+    )
+
+
 TESTS = [
     test_omniopt_install_exits_zero,
     test_dockerfile_copies_auto_optimizer_before_install,
     test_dockerfile_copies_auto_meta_before_install,
+    test_installer_falls_back_to_get_pip,
+    test_omniopt_has_debian_pip_fallbacks,
 ]
 
 

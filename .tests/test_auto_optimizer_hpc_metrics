@@ -171,33 +171,47 @@ def _should_self_submit(args: argparse.Namespace, mode: str) -> bool:
     return shutil.which("sbatch") is not None
 
 
+def _sbatch_options(args: argparse.Namespace, resolved: Dict[str, Any]) -> List[str]:
+    """Slurm resource options for the wrapper job.
+
+    They are passed both as CLI arguments and as ``#SBATCH`` directives:
+    some clusters run Lua cli_filter plugins that validate the *command line*
+    before the script directives are parsed (e.g. they insist on seeing
+    ``-N``/``--nodes`` in argv), while others only honour directives.
+    """
+    options = [
+        f"--job-name=hpc_metrics_{args.experiment_name}",
+        "--nodes=1",
+        f"--time={_sbatch_time_value(args.sbatch_time)}",
+    ]
+    partition = str(resolved.get("partition") or "")
+    if partition:
+        options.append(f"--partition={partition}")
+    gpus = _positive_int(resolved.get("gpus"))
+    if gpus > 0:
+        options.append(f"--gres=gpu:{gpus}")
+    mem_gb = str(resolved.get("mem_gb") or "")
+    if mem_gb:
+        options.append(f"--mem={mem_gb}GB")
+    cpus = str(resolved.get("cpus_per_task") or "")
+    if cpus:
+        options.append(f"--cpus-per-task={cpus}")
+    account = str(args.sbatch_account or _env_value("SLURM_ACCOUNT", ""))
+    if account:
+        options.append(f"--account={account}")
+    output_dir = os.path.abspath(args.output_dir)
+    options.append(f"--output={output_dir}/slurm-%j.out")
+    options.append(f"--error={output_dir}/slurm-%j.err")
+    return options
+
+
 def _sbatch_wrapper_script(args: argparse.Namespace, resolved: Dict[str, Any]) -> str:
     """Build the batch script that re-runs this wrapper on a compute node."""
     directives = [
         "#!/bin/bash",
         "set -euo pipefail",
-        f"#SBATCH --job-name=hpc_metrics_{args.experiment_name}",
-        "#SBATCH --nodes=1",
-        f"#SBATCH --time={_sbatch_time_value(args.sbatch_time)}",
+        *(f"#SBATCH {option}" for option in _sbatch_options(args, resolved)),
     ]
-    partition = str(resolved.get("partition") or "")
-    if partition:
-        directives.append(f"#SBATCH --partition={partition}")
-    gpus = _positive_int(resolved.get("gpus"))
-    if gpus > 0:
-        directives.append(f"#SBATCH --gres=gpu:{gpus}")
-    mem_gb = str(resolved.get("mem_gb") or "")
-    if mem_gb:
-        directives.append(f"#SBATCH --mem={mem_gb}GB")
-    cpus = str(resolved.get("cpus_per_task") or "")
-    if cpus:
-        directives.append(f"#SBATCH --cpus-per-task={cpus}")
-    account = str(args.sbatch_account or _env_value("SLURM_ACCOUNT", ""))
-    if account:
-        directives.append(f"#SBATCH --account={account}")
-    output_dir = os.path.abspath(args.output_dir)
-    directives.append(f"#SBATCH --output={output_dir}/slurm-%j.out")
-    directives.append(f"#SBATCH --error={output_dir}/slurm-%j.err")
     command = " ".join(
         shlex.quote(part)
         for part in [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]]
@@ -225,7 +239,11 @@ def _submit_self_as_sbatch(args: argparse.Namespace, resolved: Dict[str, Any]) -
     try:
         handle.write(script_text)
         handle.flush()
-        result = subprocess.run(["sbatch", handle.name], capture_output=True, text=True)
+        result = subprocess.run(
+            ["sbatch", *_sbatch_options(args, resolved), handle.name],
+            capture_output=True,
+            text=True,
+        )
     finally:
         handle.close()
     if result.returncode != 0:
@@ -567,6 +585,8 @@ def _self_check() -> int:
                "the wrapper job does not forward the GPU request")
         _check("OMNIOPT_HPC_METRICS_SUBMITTED=1" in wrapper,
                "the wrapper job does not mark itself as submitted")
+        _check("--nodes=1" in _sbatch_options(args, wrapper_resolved),
+               "the sbatch command line does not request the node count")
 
         old_job_id = os.environ.get("SLURM_JOB_ID")
         os.environ["SLURM_JOB_ID"] = "123"

@@ -7,7 +7,11 @@ needed for a dynamic switch. Every trial calls
 and prints a scalar SCORE. The outer run minimizes that SCORE, so the parameters
 that drive OmniOpt are optimized by OmniOpt again.
 
-If ``sbatch`` exists the wrapper uses Slurm automatically. Every default can be
+If ``sbatch`` exists the wrapper uses Slurm automatically. When the resolved
+mode is ``slurm`` (explicitly or via ``auto``) and the script is still on the
+login node, it submits *itself* as a Slurm batch job (default wall-clock limit
+64 hours) so the whole outer run happens on a compute node. Inside that job
+(``SLURM_JOB_ID`` set) no second submission happens. Every default can be
 overridden with the Argparse flags below.
 """
 
@@ -19,6 +23,7 @@ import csv
 import json
 import math
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -133,6 +138,111 @@ def _resolve_mode(args: argparse.Namespace) -> Tuple[str, Dict[str, Any]]:
             }
         )
     return mode, defaults
+
+
+def _sbatch_time_value(value: str) -> str:
+    """Return a Slurm ``--time`` value. A bare integer is minutes (the same
+    convention as OmniOpt's ``--time``), everything else is passed through."""
+    text = str(value).strip()
+    if re.fullmatch(r"\d+", text):
+        minutes = int(text)
+        return f"{minutes // 60:02d}:{minutes % 60:02d}:00"
+    return text
+
+
+def _positive_int(value: Any) -> int:
+    try:
+        return max(0, int(str(value)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _should_self_submit(args: argparse.Namespace, mode: str) -> bool:
+    """Submit the wrapper itself when Slurm is available and we are not
+    already running inside a Slurm allocation."""
+    if mode != "slurm":
+        return False
+    if args.self_check or args.dry_run or args.no_sbatch_submit:
+        return False
+    if os.environ.get("SLURM_JOB_ID"):
+        return False
+    if os.environ.get("OMNIOPT_HPC_METRICS_SUBMITTED"):
+        return False
+    return shutil.which("sbatch") is not None
+
+
+def _sbatch_wrapper_script(args: argparse.Namespace, resolved: Dict[str, Any]) -> str:
+    """Build the batch script that re-runs this wrapper on a compute node."""
+    directives = [
+        "#!/bin/bash",
+        "set -euo pipefail",
+        f"#SBATCH --job-name=hpc_metrics_{args.experiment_name}",
+        "#SBATCH --nodes=1",
+        f"#SBATCH --time={_sbatch_time_value(args.sbatch_time)}",
+    ]
+    partition = str(resolved.get("partition") or "")
+    if partition:
+        directives.append(f"#SBATCH --partition={partition}")
+    gpus = _positive_int(resolved.get("gpus"))
+    if gpus > 0:
+        directives.append(f"#SBATCH --gres=gpu:{gpus}")
+    mem_gb = str(resolved.get("mem_gb") or "")
+    if mem_gb:
+        directives.append(f"#SBATCH --mem={mem_gb}GB")
+    cpus = str(resolved.get("cpus_per_task") or "")
+    if cpus:
+        directives.append(f"#SBATCH --cpus-per-task={cpus}")
+    account = str(args.sbatch_account or _env_value("SLURM_ACCOUNT", ""))
+    if account:
+        directives.append(f"#SBATCH --account={account}")
+    output_dir = os.path.abspath(args.output_dir)
+    directives.append(f"#SBATCH --output={output_dir}/slurm-%j.out")
+    directives.append(f"#SBATCH --error={output_dir}/slurm-%j.err")
+    command = " ".join(
+        shlex.quote(part)
+        for part in [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]]
+    )
+    return (
+        "\n".join(directives)
+        + "\n\n"
+        + f"cd {shlex.quote(str(REPO_ROOT))}\n"
+        + "export OMNIOPT_HPC_METRICS_SUBMITTED=1\n"
+        + f"exec {command}\n"
+    )
+
+
+def _submit_self_as_sbatch(args: argparse.Namespace, resolved: Dict[str, Any]) -> int:
+    output_dir = os.path.abspath(args.output_dir)
+    os.makedirs(output_dir, exist_ok=True)
+    script_text = _sbatch_wrapper_script(args, resolved)
+    print(
+        f"[hpc-metrics] submitting wrapper to Slurm "
+        f"(time limit {_sbatch_time_value(args.sbatch_time)}) ..."
+    )
+    handle = tempfile.NamedTemporaryFile(
+        "w", suffix=".sh", prefix="hpc_metrics_slurm_", delete=True, encoding="utf-8"
+    )
+    try:
+        handle.write(script_text)
+        handle.flush()
+        result = subprocess.run(["sbatch", handle.name], capture_output=True, text=True)
+    finally:
+        handle.close()
+    if result.returncode != 0:
+        message = (result.stderr or "") + (result.stdout or "")
+        if message:
+            sys.stderr.write(message if message.endswith("\n") else message + "\n")
+        print(f"[hpc-metrics] sbatch failed with exit code {result.returncode}")
+        return result.returncode
+    job_id = (result.stdout.strip().split() or [""])[-1]
+    print(
+        f"[hpc-metrics] submitted Slurm job {job_id} "
+        f"(time limit {_sbatch_time_value(args.sbatch_time)})"
+    )
+    if job_id:
+        print(f"[hpc-metrics] slurm log: {output_dir}/slurm-{job_id}.out")
+        print(f"[hpc-metrics] follow with: squeue -j {job_id}; tail -f {output_dir}/slurm-{job_id}.out")
+    return 0
 
 
 def _worker_command(args: argparse.Namespace, resolved: Dict[str, Any]) -> str:
@@ -436,15 +546,46 @@ def _self_check() -> int:
     old_partition = os.environ.get("OMNIOPT_HPC_PARTITION")
     os.environ["OMNIOPT_HPC_PARTITION"] = "portable_partition"
     try:
+        # The environment override still wins when no explicit flag is given.
         args.run_mode = "slurm"
+        args.partition = None
+        args.gpus = None
         _mode, env_resolved = _resolve_mode(args)
-        _check(env_resolved["partition"] == "portable_partition", "the HPC partition environment override was ignored")
+        _check(env_resolved["partition"] == "portable_partition",
+               "the HPC partition environment override was ignored")
+
+        # The auto-submitted wrapper must carry the requested resources.
+        args.partition = "alpha"
+        args.gpus = "1"
+        _mode, wrapper_resolved = _resolve_mode(args)
+        wrapper = _sbatch_wrapper_script(args, wrapper_resolved)
+        _check("#SBATCH --time=64:00:00" in wrapper,
+               "the wrapper job does not request the default 64 hour limit")
+        _check("#SBATCH --partition=alpha" in wrapper,
+               "the wrapper job does not forward the partition")
+        _check("#SBATCH --gres=gpu:1" in wrapper,
+               "the wrapper job does not forward the GPU request")
+        _check("OMNIOPT_HPC_METRICS_SUBMITTED=1" in wrapper,
+               "the wrapper job does not mark itself as submitted")
+
+        old_job_id = os.environ.get("SLURM_JOB_ID")
+        os.environ["SLURM_JOB_ID"] = "123"
+        try:
+            _check(not _should_self_submit(args, "slurm"),
+                   "the wrapper must not resubmit itself inside a Slurm job")
+        finally:
+            if old_job_id is None:
+                os.environ.pop("SLURM_JOB_ID", None)
+            else:
+                os.environ["SLURM_JOB_ID"] = old_job_id
     finally:
         if old_partition is None:
             os.environ.pop("OMNIOPT_HPC_PARTITION", None)
         else:
             os.environ["OMNIOPT_HPC_PARTITION"] = old_partition
         args.run_mode = "local"
+        args.partition = None
+        args.gpus = None
     with tempfile.TemporaryDirectory() as tmp_root:
         args.output_dir = os.path.join(tmp_root, "out")
         args.tools_dir = os.path.join(tmp_root, "tools")
@@ -535,6 +676,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--partition", default=None)
     parser.add_argument("--gpus", default=None)
+    parser.add_argument(
+        "--sbatch-time",
+        dest="sbatch_time",
+        default="64:00:00",
+        help="Wall-clock limit for the automatically submitted Slurm wrapper job (default: 64:00:00).",
+    )
+    parser.add_argument(
+        "--sbatch-account",
+        dest="sbatch_account",
+        default=None,
+        help="Slurm account for the wrapper job. Defaults to $SLURM_ACCOUNT.",
+    )
+    parser.add_argument(
+        "--no-sbatch-submit",
+        dest="no_sbatch_submit",
+        action="store_true",
+        help="Do not submit this wrapper itself as a Slurm job; run it in the current shell.",
+    )
     parser.add_argument("--mem-gb", dest="mem_gb", default=None)
     parser.add_argument("--time", default=None)
     parser.add_argument("--worker-timeout", dest="worker_timeout", default=None)
@@ -575,6 +734,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("[hpc-metrics] Load the Slurm module, use --run-mode local, or let --run-mode auto decide.")
         return 2
     mode, resolved = _resolve_mode(args)
+    if _should_self_submit(args, mode):
+        return _submit_self_as_sbatch(args, resolved)
     command = _outer_command(args, resolved)
     print(f"[hpc-metrics] mode: {mode}, parallel workers: {resolved['num_parallel_jobs']}")
     print("[hpc-metrics] outer command:")

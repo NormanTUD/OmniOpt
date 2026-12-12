@@ -1857,6 +1857,7 @@ def _eval_rastrigin(params: Dict[str, Any], size: str, seed: int) -> Dict[str, f
 
 
 def _eval_ackley(params: Dict[str, Any], size: str, seed: int) -> Dict[str, float]:
+    del size
     values = [float(params[f"x{index}"]) for index in range(6)]
     noise_scale = max(0.0, float(params["noise_scale"]))
     first = -20.0 * math.exp(-0.2 * math.sqrt(sum(value ** 2 for value in values) / len(values)))

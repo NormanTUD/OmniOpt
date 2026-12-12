@@ -857,8 +857,9 @@ def _bootstrap_pip_with_get_pip(venv_dir: Path) -> bool:
 
 def _ensure_pip_in_venv(venv_dir: Path) -> Path | None:
     """Make sure the venv has a working ``pip``.  Some python distributions
-    (and old/broken venvs) create a venv without pip.  Returns the pip path
-    or None if we could not obtain one.
+    (and old/broken venvs) create a venv without pip.  Returns the venv's
+    python path (used as ``<python> -m pip``) or None if we could not obtain
+    a working pip.
 
     Bootstrap order:
       1. ``python -m ensurepip`` (normal CPython/venv path)
@@ -866,12 +867,15 @@ def _ensure_pip_in_venv(venv_dir: Path) -> Path | None:
          when ``ensurepip`` is missing)
       3. the official get-pip.py fetched over HTTPS
     """
-    pip = venv_dir / "bin" / "pip"
-    if pip.exists():
-        return pip
     py = venv_dir / "bin" / "python"
     if not py.exists():
         return None
+    # Check ``python -m pip`` instead of the ``bin/pip`` console script:
+    # ensurepip on some Pythons only creates ``pip3``/``pipX.Y`` (and a venv
+    # bootstrapped via system pip may have no ``bin/pip`` either), yet pip is
+    # perfectly usable through ``python -m pip``.
+    if _venv_pip_works(venv_dir):
+        return py
     _install_debug(f"_ensure_pip_in_venv: bootstrapping pip in {venv_dir}")
     try:
         result = subprocess.run(
@@ -883,18 +887,18 @@ def _ensure_pip_in_venv(venv_dir: Path) -> Path | None:
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         _install_debug(f"_ensure_pip_in_venv: ensurepip raised {exc!r}")
-    if pip.exists():
-        return pip
+    if _venv_pip_works(venv_dir):
+        return py
     _install_debug(
         "_ensure_pip_in_venv: ensurepip unavailable; trying system pip"
     )
     if _bootstrap_pip_with_system_pip(venv_dir):
-        return pip
+        return py
     _install_debug(
         "_ensure_pip_in_venv: system pip unavailable; trying get-pip.py"
     )
     if _bootstrap_pip_with_get_pip(venv_dir):
-        return pip
+        return py
     _install_debug("_ensure_pip_in_venv: all pip bootstrap strategies failed")
     return None
 
@@ -1018,8 +1022,8 @@ def _with_progress_bar_off(args, *, supported: bool):
 
 
 def _pip(venv_dir: Path, *args: str, quiet: bool = True) -> int:
-    pip = _ensure_pip_in_venv(venv_dir)
-    if pip is None:
+    venv_py = _ensure_pip_in_venv(venv_dir)
+    if venv_py is None:
         print(
             f"❌ No working pip in {venv_dir} -- the venv is unusable. "
             "Delete it and re-run.",
@@ -1044,7 +1048,7 @@ def _pip(venv_dir: Path, *args: str, quiet: bool = True) -> int:
     )
     if _processed and _processed[0] == "install":
         _processed = [_processed[0], *_PIP_INSTALL_SAFETY, *_processed[1:]]
-    cmd = [str(pip), "--disable-pip-version-check", "-q", *_processed]
+    cmd = [str(venv_py), "-m", "pip", "--disable-pip-version-check", "-q", *_processed]
     _install_debug(f"_pip: running pip command in venv {venv_dir}")
     _install_debug(f"  full cmd: {' '.join(cmd)}")
     _pip._cancelled = False  # type: ignore[attr-defined]
@@ -1575,8 +1579,8 @@ sys.exit(1 if _rc != 130 else 130)
 def _try_quiet_pip(venv_dir: Path, *args: str) -> int:
     """Run a pip command quietly (bars off, stderr piped) without ever
     printing raw pip output on success; returns the exit code."""
-    pip = _ensure_pip_in_venv(venv_dir)
-    if pip is None:
+    venv_py = _ensure_pip_in_venv(venv_dir)
+    if venv_py is None:
         return 20
     _processed = _with_progress_bar_off(
         args,
@@ -1584,7 +1588,7 @@ def _try_quiet_pip(venv_dir: Path, *args: str) -> int:
     )
     if _processed and _processed[0] == "install":
         _processed = [_processed[0], *_PIP_INSTALL_SAFETY, *_processed[1:]]
-    cmd = [str(pip), "--disable-pip-version-check", *_processed]
+    cmd = [str(venv_py), "-m", "pip", "--disable-pip-version-check", *_processed]
     try:
         return subprocess.run(
             cmd,
@@ -1697,7 +1701,11 @@ def _create_venv_from(venv_dir: Path, base_python: str | None = None) -> bool:
             # stale/broken venv (e.g. an old "Python_3.9.25" with no pip) must be
             # rebuilt on the correct base python, or every later pip call crashes.
             _py_ok = py.exists() and _probe_python(str(py))
-            _pip_ok = (venv_dir / "bin" / "pip").exists()
+            # Check `python -m pip`, not the `bin/pip` console script: some
+            # Pythons' ensurepip only creates `pip3`/`pipX.Y` (or the venv was
+            # bootstrapped via system pip), so `bin/pip` may legitimately be
+            # absent even though pip is fully usable.
+            _pip_ok = _py_ok and _venv_pip_works(venv_dir)
             _install_debug(
                 f"_create_venv_from: existing venv checks -> "
                 f"python={_py_ok}, pip={_pip_ok}"

@@ -162,6 +162,12 @@ e2e_seed_run($shares . '/e2e_user/e2e_exp/0', 'e2e-uuid-0001');
 e2e_seed_run($shares . '/e2e_user/e2e_xss/0', 'e2e-uuid-xss', ['malicious' => true]);
 e2e_seed_run($shares . '/e2e_user/e2e_protected/0', 'e2e-uuid-protected', ['password' => 'e2e-secret']);
 e2e_seed_run($shares . '/e2e_user/e2e_protected2/0', 'e2e-uuid-protected2', ['password' => 'e2e-secret-2']);
+foreach (['e2e_badpw_empty' => '', 'e2e_badpw_long' => str_repeat('a', 300), 'e2e_badpw_garbage' => "not-a-valid-hash\n"] as $bad_pw_exp => $bad_pw_value) {
+	e2e_seed_run($shares . '/e2e_user/' . $bad_pw_exp . '/0', 'e2e-uuid-' . $bad_pw_exp);
+	e2e_put($shares . '/e2e_user/' . $bad_pw_exp . '/0/password.sha256', $bad_pw_value);
+}
+e2e_seed_run($shares . '/e2e_user/e2e_bcrypt/0', 'e2e-uuid-bcrypt');
+e2e_put($shares . '/e2e_user/e2e_bcrypt/0/password.sha256', password_hash(hash('sha256', 'e2e-bcrypt-secret'), PASSWORD_DEFAULT) . "\n");
 e2e_put($shares . '/e2e_user/e2e_xss/0/omitted_logs.json', json_encode([
 	'omitted' => [[
 		'folder' => '<img src=x onerror="window.__omitMetaXss=1">',

@@ -99,6 +99,15 @@
 		<?php js("main.js"); ?>
 		<?php js("search.js"); ?>
 		<?php js("initialization.js"); ?>
+		<?php
+			$__e2e_mode = getenv("OMNOPT_E2E_MODE");
+			if (!$__e2e_mode && isset($_SERVER["OMNOPT_E2E_MODE"])) {
+				$__e2e_mode = $_SERVER["OMNOPT_E2E_MODE"];
+			}
+			if ($__e2e_mode === "1" && file_exists(__DIR__ . "/e2e_test_mode.js")) {
+				js("e2e_test_mode.js");
+			}
+		?>
 
 <?php
 		if (isset($_SERVER["SCRIPT_FILENAME"]) && strpos($_SERVER['SCRIPT_FILENAME'], 'share.php') !== false) {

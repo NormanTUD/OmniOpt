@@ -84,6 +84,12 @@ function delete_search () {
 	$("#search").val("").trigger("change").blur();
 }
 
+function escape_search_html(value) {
+	return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, function (ch) {
+		return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch];
+	});
+}
+
 function mark_search_result_yellow(content, search) {
 	try {
 		var escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -168,8 +174,10 @@ async function displaySearchResults(searchTerm, results) {
 								var itemLine = `<li>${result.content}</li>`;
 								itemLines.push(itemLine);
 							} else {
-								var markedContent = mark_search_result_yellow(result.content, searchTerm);
-								var itemLine = `<li><a href="${result.link}">${markedContent}</a></li>`;
+								var safeContent = escape_search_html(result.content);
+								var safeSearch = escape_search_html(searchTerm);
+								var markedContent = mark_search_result_yellow(safeContent, safeSearch);
+								var itemLine = `<li><a href="${escape_search_html(result.link)}">${markedContent}</a></li>`;
 								itemLines.push(itemLine);
 							}
 						} catch (err) {
@@ -181,7 +189,7 @@ async function displaySearchResults(searchTerm, results) {
 					if (itemLines.length > 0) {
 						var headlineHtml = "";
 						if (headline !== "_no_headline_") {
-							headlineHtml = `<div class="search_headline">${replace_backticks_with_tt(headline)}</div>\n`;
+							headlineHtml = `<div class="search_headline">${replace_backticks_with_tt(escape_search_html(headline))}</div>\n`;
 						}
 
 						var listHtml = `<ul>\n${itemLines.join("\n")}\n</ul>`;

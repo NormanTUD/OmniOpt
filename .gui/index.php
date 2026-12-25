@@ -1,15 +1,9 @@
 <?php
 	function get_all_get_parameters_as_query_string() {
-		$query_string = '';
-		if (!isset($_GET)) {
-			return;
+		if (!isset($_GET) || !is_array($_GET)) {
+			return '';
 		}
-		$parameters = array();
-		foreach ($_GET as $key => $value) {
-			$parameters[] = urlencode($key) . '=' . urlencode($value);
-		}
-		$query_string = implode('&', $parameters);
-		return $query_string;
+		return http_build_query($_GET);
 	}
 
 	if (array_key_exists('partition', $_GET)) {

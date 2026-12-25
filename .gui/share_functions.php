@@ -286,7 +286,7 @@
 
 	function validate_param($param_name, $pattern, $error_message) {
 		$value = get_get($param_name);
-		if (!preg_match($pattern, $value)) {
+		if (!is_string($value) || !preg_match($pattern, $value)) {
 			throw new Exception($error_message);
 		}
 		return $value;
@@ -311,6 +311,7 @@
 
 	function respond_with_json($data) {
 		header('Content-Type: application/json');
+		header('X-Content-Type-Options: nosniff');
 
 		$hash = hash("md5", json_encode($data));
 
@@ -331,11 +332,46 @@
 	}
 
 	function get_get($name, $default = null) {
-		if(isset($_GET[$name])) {
-			return $_GET[$name];
+		if(isset($_GET[$name]) && is_scalar($_GET[$name])) {
+			return (string)$_GET[$name];
 		}
 
 		return $default;
+	}
+
+	/**
+	 * Validate a relative file path used inside a share run folder.
+	 * Rejects traversal, absolute paths, NUL bytes and unexpected characters.
+	 */
+	function share_validate_relative_path($path) {
+		if (!is_string($path) || $path === "" || strpos($path, "\0") !== false) {
+			return null;
+		}
+		if (strpos($path, "\\") !== false || strpos($path, "/") === 0) {
+			return null;
+		}
+		if (!preg_match('#^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$#', $path)) {
+			return null;
+		}
+		foreach (explode("/", $path) as $part) {
+			if ($part === "" || $part === "." || $part === "..") {
+				return null;
+			}
+		}
+		return $path;
+	}
+
+	function share_path_is_within($path, $directory) {
+		$dir_real = realpath($directory);
+		$path_real = realpath($path);
+		if ($dir_real === false || $path_real === false) {
+			return false;
+		}
+		if ($path_real === $dir_real) {
+			return true;
+		}
+		$prefix = rtrim($dir_real, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+		return strpos($path_real, $prefix) === 0;
 	}
 
 	function ansi_to_html($string) {
@@ -1019,12 +1055,13 @@
 			$svg_icon = get_icon_html("flame.svg");
 
 			$svg = file_get_contents($filename);
+			$safe_svg_url = htmlspecialchars("get_svg?file=" . $filename, ENT_QUOTES, 'UTF-8');
 			if (preg_match('/<svg[^>]*\bwidth="(\d+)"[^>]*\bheight="(\d+)"/', $svg, $matches)) {
 				$width = intval($matches[1]) + 5;
 				$height = intval($matches[2]) + 5;
-				$html = "<iframe width='{$width}' height='{$height}' src='get_svg?file=$filename'>Your browser does not support iframes</iframe>";
+				$html = "<iframe sandbox width='{$width}' height='{$height}' src='$safe_svg_url'>Your browser does not support iframes</iframe>";
 			} else {
-				$html = "<iframe width='100%' height='100%' src='get_svg?file=$filename'>Your browser does not support iframes</iframe>";
+				$html = "<iframe sandbox width='100%' height='100%' src='$safe_svg_url'>Your browser does not support iframes</iframe>";
 			}
 
 
@@ -3013,6 +3050,12 @@
 	}
 
 	function create_new_folder($user_id, $experiment_name) {
+		if (!is_string($user_id) || !is_string($experiment_name)
+			|| !is_valid_user_or_experiment_name($user_id)
+			|| !is_valid_user_or_experiment_name($experiment_name)) {
+			return null;
+		}
+
 		$i = 0;
 		$sharesPath = $GLOBALS["sharesPath"];
 		$basePath = "$sharesPath/$user_id/$experiment_name";
@@ -3022,7 +3065,7 @@
 
 			if (!file_exists($newFolder)) {
 				try {
-					if (@mkdir($newFolder, 0777, true)) {
+					if (@mkdir($newFolder, 0755, true)) {
 						return $newFolder;
 					}
 					throw new Exception(error_get_last()['message'] ?? 'Unknown error');
@@ -3112,9 +3155,25 @@
 	}
 
 	function get_user_folder($_uuid_folder, $user_id, $experiment_name, $run_nr="") {
+		if (!is_string($user_id) || !is_string($experiment_name)
+			|| !is_valid_user_or_experiment_name($user_id)
+			|| !is_valid_user_or_experiment_name($experiment_name)) {
+			return null;
+		}
+
+		if ($run_nr !== "" && $run_nr !== null) {
+			if (!is_string($run_nr) && !is_int($run_nr)) {
+				return null;
+			}
+			$run_nr = (string)$run_nr;
+			if (!preg_match('/^\d+$/', $run_nr)) {
+				return null;
+			}
+		}
+
 		$probe_dir = $GLOBALS["sharesPath"]."/$user_id/$experiment_name/$run_nr";
 
-		if($run_nr != "" && $run_nr >= 0 && is_dir($probe_dir)) {
+		if($run_nr != "" && is_dir($probe_dir) && share_path_is_within($probe_dir, $GLOBALS["sharesPath"]."/$user_id/$experiment_name")) {
 			return $probe_dir;
 		}
 
@@ -3149,6 +3208,12 @@
 
 	function move_files($offered_files, $added_files, $userFolder, $msgUpdate, $msg, $project_md5 = null) {
 		$empty_files = [];
+		$folder_real = realpath($userFolder);
+
+		if ($folder_real === false || !is_dir($folder_real)) {
+			echo "Error sharing the job. Target folder is invalid.\n";
+			exit(1);
+		}
 
 		foreach ($offered_files as $offered_file) {
 			$file = $offered_file["file"];
@@ -3156,32 +3221,41 @@
 
 			if ($file) {
 				if(file_exists($file)) {
-					$content = file_get_contents($file);
-					$content_encoding = 'UTF-8';
+					if (filesize($file)) {
+						$safe_filename = share_validate_relative_path($filename);
+						if ($safe_filename === null) {
+							echo "Error sharing the job. Invalid file name.\n";
+							exit(1);
+						}
+						$filename = $safe_filename;
 
-					if (mb_check_encoding($content, 'UTF-8')) {
+						if(preg_match("/\.svg$/i", $filename)) {
+							$filename = "profile_svg";
+						}
+
+						$lower_name = strtolower(basename($filename));
+						$ext = strtolower(pathinfo($lower_name, PATHINFO_EXTENSION));
+						if ($lower_name === ".htaccess" || in_array($ext, ["php", "phtml", "phar", "php3", "php4", "php5", "php7", "php8", "pht", "cgi"], true)) {
+							echo "Error sharing the job. This file type is not allowed.\n";
+							exit(1);
+						}
+
+						$dest = "$folder_real/$filename";
+						$dest_dir = dirname($dest);
+						if(!is_dir($dest_dir)) {
+							@mkdir($dest_dir, 0755, true);
+						}
+						if (!share_path_is_within($dest_dir, $folder_real) || is_link($dest)) {
+							echo "Error sharing the job. Invalid destination path.\n";
+							exit(1);
+						}
+
 						$content_encoding = 'UTF-8';
-					} elseif (mb_check_encoding($content, 'ASCII')) {
-						$content_encoding = 'ASCII';
-					} else {
-						$content_encoding = mb_detect_encoding($content);
-					}
+						if (!mb_check_encoding(file_get_contents($file, false, null, 0, 2 * 1024 * 1024), 'UTF-8')) {
+							$content_encoding = mb_detect_encoding(file_get_contents($file, false, null, 0, 2 * 1024 * 1024));
+						}
 
-					if ($content_encoding == "ASCII" || $content_encoding == "UTF-8" || is_valid_zip_file($file)) {
-						if (filesize($file)) {
-							if(preg_match("/\.svg$/", $filename)) {
-								$filename = "profile_svg";
-							}
-
-							// Archive paths may be nested (e.g. single_runs/<jobid>/<file>).
-							// Ensure the destination directory exists before moving, since
-							// move_uploaded_file()/rename() will not create it.
-							$dest = "$userFolder/$filename";
-							$dest_dir = dirname($dest);
-							if(!is_dir($dest_dir)) {
-								@mkdir($dest_dir, 0777, true);
-							}
-
+						if ($content_encoding == "ASCII" || $content_encoding == "UTF-8" || is_valid_zip_file($file)) {
 							try {
 								$moved = move_uploaded_file($file, $dest);
 								if (!$moved) {
@@ -3202,10 +3276,10 @@
 								error_log("\nAn exception occured trying to move $file to $dest: $e\n");
 							}
 						} else {
-							$empty_files[] = $filename;
+							dier("$filename: \$content was not ASCII, UTF8-file or zip");
 						}
 					} else {
-						dier("$filename: \$content was not ASCII, UTF8-file or zip, but $content_encoding");
+						$empty_files[] = $filename;
 					}
 				}
 			}
@@ -3216,9 +3290,9 @@
 				@file_put_contents("$userFolder/hash.md5", $project_md5);
 			}
 			if (isset($_GET["update"])) {
-				eval('echo "$msgUpdate";');
+				echo $msgUpdate;
 			} else {
-				eval('echo "$msg";');
+				echo $msg;
 			}
 			exit(0);
 		} else {
@@ -3268,8 +3342,8 @@
 		$password_hash_file = "$userFolder/password.sha256";
 		$get_password = "";
 
-		if(isset($_GET["password"]) && $_GET["password"]) {
-			$get_password = hash("sha256", $_GET["password"]);
+		if(isset($_GET["password"]) && is_scalar($_GET["password"]) && (string)$_GET["password"] !== "") {
+			$get_password = hash("sha256", (string)$_GET["password"]);
 		}
 
 		if ($found_hash_file && is_null($update_uuid)) {
@@ -3288,7 +3362,7 @@
 			}
 
 			if($get_password) {
-				file_put_contents($password_hash_file, $get_password);
+				file_put_contents($password_hash_file, $get_password, LOCK_EX);
 			}
 
 			move_files(
@@ -3635,17 +3709,13 @@
 	}
 
 	function add_param_to_current_url(string $key, string $value): string {
-		$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
-		$host   = $_SERVER['HTTP_HOST'];
-		$uri    = $_SERVER['REQUEST_URI'];
-
-		$parts = parse_url($scheme.'://'.$host.$uri);
+		$uri = $_SERVER['REQUEST_URI'] ?? '';
+		$parts = parse_url($uri);
+		$path = $parts['path'] ?? '';
 		parse_str($parts['query'] ?? '', $query);
 		$query[$key] = $value;
 
-		return $parts['scheme'].'://'.$parts['host']
-			. ($parts['path'] ?? '')
-			. '?'.http_build_query($query);
+		return $path . '?' . http_build_query($query);
 	}
 
 	function get_export_tab ($tabs, $warnings, $run_dir) {
@@ -3670,13 +3740,14 @@
 
 		$run_dir = preg_replace('/^'.preg_replace("/\//", "\\/", $GLOBALS["sharesPath"]).'*/', "", $run_dir);
 
-		$special_col_names = "var special_col_names = ".json_encode($GLOBALS["SPECIAL_COL_NAMES"]);
+		$json_flags = JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+		$special_col_names = "var special_col_names = ".json_encode($GLOBALS["SPECIAL_COL_NAMES"], $json_flags);
 
 		$json_data_str = "";
 		if(count($GLOBALS["json_data"])) {
 			foreach ($GLOBALS["json_data"] as $json_name => $json_data) {
 				if(!preg_match("/gpu/", $json_name)) {
-					$json_data_str .= "var $json_name = " . implode("\n", array_map(fn($i, $l) => $i === 0 ? $l : "$l", array_keys(explode("\n", json_encode($json_data, JSON_PRETTY_PRINT))), explode("\n", json_encode($json_data, JSON_PRETTY_PRINT)))) . ";\n";
+					$json_data_str .= "var $json_name = " . implode("\n", array_map(fn($i, $l) => $i === 0 ? $l : "$l", array_keys(explode("\n", json_encode($json_data, JSON_PRETTY_PRINT | $json_flags))), explode("\n", json_encode($json_data, JSON_PRETTY_PRINT | $json_flags)))) . ";\n";
 				}
 			}
 		}
@@ -3816,11 +3887,15 @@ $onclick_string
 					return $m[0];
 				}
 
+				$base_real = realpath($base_dir);
 				$file_path = $base_dir . '/' . ltrim($src, '/');
-				if (!file_exists($file_path)) {
-					error_log("⚠️ Missing image file: $file_path");
+				$file_real = realpath($file_path);
+				if ($base_real === false || $file_real === false || !is_file($file_real)
+					|| strpos($file_real, rtrim($base_real, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0) {
+					error_log("⚠️ Missing or unsafe image file: $file_path");
 					return $m[0];
 				}
+				$file_path = $file_real;
 
 				$mime = mime_content_type($file_path);
 				if (!$mime) $mime = 'application/octet-stream';
@@ -3991,8 +4066,9 @@ $onclick_string
 		if(is_file($ui_url_txt)) {
 			$firstLine = fgets(fopen($ui_url_txt, 'r'));
 
-			if (filter_var($firstLine, FILTER_VALIDATE_URL) && (strpos($firstLine, 'http://') === 0 || strpos($firstLine, 'https://') === 0)) {
-				$overview_html .= "<button onclick=\"window.open('".htmlspecialchars($firstLine)."', '_blank')\"><img class='emoji_nav' src='emojis/memo.svg'>GUI page with all the settings of this job</button><br>";
+			if (is_string($firstLine) && filter_var($firstLine, FILTER_VALIDATE_URL) && (strpos($firstLine, 'http://') === 0 || strpos($firstLine, 'https://') === 0)) {
+				$safe_url = htmlspecialchars($firstLine, ENT_QUOTES, 'UTF-8');
+				$overview_html .= "<a href=\"$safe_url\" target=\"_blank\" rel=\"noopener noreferrer\"><button type=\"button\"><img class='emoji_nav' src='emojis/memo.svg'>GUI page with all the settings of this job</button></a><br>";
 			}
 		} else {
 			$warnings[] = "$ui_url_txt not found";

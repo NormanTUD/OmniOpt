@@ -115,10 +115,21 @@
 		ob_start();
 	}
 
+	function share_password_matches($password_hash_file, $candidate) {
+		if (!is_string($candidate)) {
+			return false;
+		}
+		$stored = @file_get_contents($password_hash_file);
+		if (!is_string($stored)) {
+			return false;
+		}
+		return hash_equals(trim($stored), hash("sha256", $candidate));
+	}
+
 	if(!count($errors) && $user_id && $experiment_name && $run_nr != -1 && $run_nr !== null && is_dir($run_dir)) {
 		$password_hash_file = "$run_dir/password.sha256";
 
-		if(!file_exists($password_hash_file) || isset($_POST["password"]) && hash("sha256", $_POST["password"]) == file_get_contents($password_hash_file)) {
+		if(!file_exists($password_hash_file) || isset($_POST["password"]) && share_password_matches($password_hash_file, $_POST["password"])) {
 			[$result_names, $result_min_max, $warnings] = get_result_names_and_min_max($run_dir, $warnings);
 
 			if(count($result_names) && count($result_min_max)) {
@@ -542,96 +553,16 @@
 			require "_header_base.php";
 
 
-			if(isset($_POST["password"]) && hash("sha256", $_POST["password"]) != file_get_contents($password_hash_file)) {
+			if(isset($_POST["password"]) && !share_password_matches($password_hash_file, $_POST["password"])) {
 				echo "<p class='caveat alarm'>The password you entered was wrong.</p>";
 			}
 ?>
-			<form method="post" action="<?= htmlspecialchars($_SERVER['PHP_SELF'] . (isset($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '')) ?>" autocomplete="off" onsubmit="return submitFakePassword()" id="passwordForm">
+			<form method="post" action="<?= htmlspecialchars($_SERVER['PHP_SELF'] . (isset($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '')) ?>" autocomplete="off" id="passwordForm">
 				<p>This share requires you to enter a password:</p>
-				<input type="text" id="fakePassword" placeholder="Enter password" required autofocus autocomplete="off" oninput="syncFakePassword()" />
-				<input type="hidden" name="password" id="password">
-				<br>
-					<label>
-					<input type="checkbox" id="savePasswordCheckbox" onchange="toggleSavePassword()" />
-					Save password
-				</label>
+				<input type="password" id="password" name="password" placeholder="Enter password" required autofocus autocomplete="off" />
 				<br><br>
 				<button type="submit">Submit</button>
 			</form>
-
-			<script>
-				var realPassword = '';
-				var form = document.getElementById('passwordForm');
-				var storageKey = 'savedPassword_' + encodeURIComponent(form.action);
-
-				function syncFakePassword() {
-					var fake = document.getElementById('fakePassword');
-					var displayed = fake.value;
-
-					if (displayed.length < realPassword.length) {
-						realPassword = realPassword.substring(0, displayed.length);
-					} else {
-						var added = displayed.length - realPassword.length;
-						if (added > 0) {
-							var lastChar = displayed.charAt(displayed.length - 1);
-							realPassword += lastChar;
-						}
-					}
-
-					fake.value = '*'.repeat(realPassword.length);
-
-					var checkbox = document.getElementById('savePasswordCheckbox');
-					if (checkbox && checkbox.checked) {
-						try {
-							localStorage.setItem(storageKey, realPassword);
-						} catch (e) {
-							console.error('Failed to save password to localStorage:', e);
-						}
-					}
-				}
-
-				function submitFakePassword() {
-					document.getElementById('password').value = realPassword;
-					return true;
-				}
-
-				function toggleSavePassword() {
-					var checkbox = document.getElementById('savePasswordCheckbox');
-					if (!checkbox.checked) {
-						try {
-							localStorage.removeItem(storageKey);
-						} catch (e) {
-							console.error('Failed to remove password from localStorage:', e);
-						}
-					} else {
-						try {
-							localStorage.setItem(storageKey, realPassword);
-						} catch (e) {
-							console.error('Failed to save password to localStorage:', e);
-						}
-					}
-				}
-
-				// Beim Laden gespeichertes Passwort URL-spezifisch laden
-				window.addEventListener('DOMContentLoaded', function () {
-					try {
-						var saved = localStorage.getItem(storageKey);
-						if (saved) {
-							realPassword = saved;
-							var fake = document.getElementById('fakePassword');
-							if (fake) {
-								fake.value = '*'.repeat(realPassword.length);
-							}
-							var checkbox = document.getElementById('savePasswordCheckbox');
-							if (checkbox) {
-								checkbox.checked = true;
-							}
-						}
-					} catch (e) {
-						console.error('Failed to read password from localStorage:', e);
-					}
-				});
-			</script>
 <?php
 			include("footer.php");
 
@@ -653,8 +584,12 @@
 		var share_live_results_version = <?php print json_encode(get_share_live_results_version($run_dir)); ?>;
 <?php
 		if(count($GLOBALS["json_data"])) {
+			$json_script_flags = JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 			foreach ($GLOBALS["json_data"] as $json_name => $json_data) {
-				print "\tvar $json_name = ".json_encode($json_data, JSON_UNESCAPED_SLASHES).";\n";
+				if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string)$json_name)) {
+					continue;
+				}
+				print "\tvar $json_name = ".json_encode($json_data, $json_script_flags).";\n";
 			}
 		}
 ?>
@@ -673,7 +608,7 @@
 			$warnings = array_map(fn($w) => str_starts_with($w, 'shares//') ? substr($w, 8) : $w, $warnings);
 
 			foreach ($warnings as $warning) {
-				echo 'console.debug("' . addslashes($warning) . '");';
+				echo 'console.debug(' . json_encode((string)$warning, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ');';
 				echo "\n";
 			}
 		}
@@ -788,13 +723,13 @@
 		$slurm_id = getJobIdFromFile($outfile);
 
 		if($slurm_id != "") {
-			echo "<b>Slurm-ID</b>: $slurm_id<br>";
+			echo "<b>Slurm-ID</b>: " . htmlspecialchars($slurm_id, ENT_QUOTES, 'UTF-8') . "<br>";
 		}
 
 		$run_program = getRunProgramFromFile($outfile);
 
 		if($run_program != "") {
-			echo "<b>Run-Program</b>: <tt>$run_program</tt><br>";
+			echo "<b>Run-Program</b>: <tt>" . htmlspecialchars($run_program, ENT_QUOTES, 'UTF-8') . "</tt><br>";
 		}
 ?>
 

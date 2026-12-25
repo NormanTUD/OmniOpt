@@ -151,9 +151,13 @@
 	}
 
 	function validate_regex($regex) {
+		if (!is_string($regex) || $regex === "") log_error_and_exit("Empty regex pattern");
+		if (strlen($regex) > 200) log_error_and_exit("Regex pattern is too long");
+		ini_set('pcre.backtrack_limit', '200000');
+		ini_set('pcre.recursion_limit', '10000');
 		if (substr($regex, 0, 1) !== '/') $regex = '/' . $regex;
 		if (substr($regex, -1) !== '/') $regex .= '/i';
-		if (@preg_match($regex, '') === false) log_error_and_exit("Invalid regex pattern: $regex");
+		if (@preg_match($regex, '') === false) log_error_and_exit("Invalid regex pattern");
 		return $regex;
 	}
 
@@ -219,7 +223,7 @@
 
 	function fetch_search_pattern() {
 		$regex_raw = $_GET['regex'] ?? getenv("regex");
-		if (!$regex_raw) log_error_and_exit("No 'regex' parameter given for search");
+		if (!is_string($regex_raw) || $regex_raw === "") log_error_and_exit("No 'regex' parameter given for search");
 		return validate_regex($regex_raw);
 	}
 

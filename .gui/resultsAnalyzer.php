@@ -430,7 +430,7 @@ imagedestroy($im);
 $base64 = base64_encode($imgData);
 
 // Bild als <img>
-$html .= "<p><b>Parameter influence overview for <code>$result</code></b><br>";
+$html .= "<p><b>Parameter influence overview for <code>" . htmlspecialchars((string)$result, ENT_QUOTES, 'UTF-8') . "</code></b><br>";
 $html .= "<img src='data:image/png;base64,$base64' width='$width' height='50' style='image-rendering: pixelated;'></p>";
 
 

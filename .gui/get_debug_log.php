@@ -15,13 +15,20 @@
 			ensure_share_bundle_extracted($run_folder);
 		}
 
-		$path = "$run_folder/log";;
+		$path = "$run_folder/log";
+
+		if(is_link($path)) {
+			respond_with_error("Invalid log file");
+		}
+		if(file_exists($path) && !share_path_is_within($path, $run_folder)) {
+			respond_with_error("Invalid log file");
+		}
 
 		if(file_exists($path)) {
 			$out_file = get_debug_log_html_table($path);
 			respond_with_json($out_file);
 		} else {
-			respond_with_error("Invalid path $path found");
+			respond_with_error("Log file not found");
 		}
 	} catch (Exception $e) {
 		respond_with_error($e->getMessage());
@@ -59,13 +66,21 @@
 			$time = isset($jsonData['time']) ? $jsonData['time'] : 'Not available';
 			$msg = isset($jsonData['msg']) ? $jsonData['msg'] : 'Not available';
 
+			$timeText = is_scalar($time) ? (string)$time : json_encode($time);
+			$msgText = is_scalar($msg) ? (string)$msg : json_encode($msg);
+
 			$functionStack = '';
-			if (isset($jsonData['function_stack'])) {
+			if (isset($jsonData['function_stack']) && is_array($jsonData['function_stack'])) {
 				foreach ($jsonData['function_stack'] as $functionData) {
+					if (!is_array($functionData)) {
+						continue;
+					}
 					$function = isset($functionData['function']) ? $functionData['function'] : 'Unknown';
-					if($function != "_get_debug_json") {
+					$functionText = is_scalar($function) ? (string)$function : json_encode($function);
+					if($functionText != "_get_debug_json") {
 						$lineNumber = isset($functionData['line_number']) ? $functionData['line_number'] : 'Unknown';
-						$line = "<tt>$function</tt> (Line $lineNumber)<br>";
+						$lineNumberText = is_scalar($lineNumber) ? (string)$lineNumber : json_encode($lineNumber);
+						$line = "<tt>" . htmlspecialchars($functionText, ENT_QUOTES, 'UTF-8') . "</tt> (Line " . htmlspecialchars($lineNumberText, ENT_QUOTES, 'UTF-8') . ")<br>";
 
 						$line = str_replace(" ", "&nbsp;", $line);
 
@@ -75,9 +90,9 @@
 			}
 
 			$output .= "<tr>\n";
-			$output .= "<td>".preg_replace("/\s+/", "&nbsp;", $time)."</td>\n";
+			$output .= "<td>".str_replace(" ", "&nbsp;", htmlspecialchars($timeText, ENT_QUOTES, 'UTF-8'))."</td>\n";
 			$output .= "<td>$functionStack</td>\n";
-			$output .= "<td><pre class='invert_in_dark_mode debug_log_pre'>".htmlentities($msg)."</pre></td>\n";
+			$output .= "<td><pre class='invert_in_dark_mode debug_log_pre'>".htmlspecialchars($msgText, ENT_QUOTES, 'UTF-8')."</pre></td>\n";
 			$output .= "</tr>\n";
 		}
 

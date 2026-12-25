@@ -193,9 +193,10 @@
 		// upload without a UUID (or with an unknown UUID) is a new job and
 		// must get a new folder.  Otherwise a new local run could be mixed
 		// into an unrelated old share.
-		$_GET["password"] = $manifest["password"] ?? "";
+		$_GET["password"] = is_string($manifest["password"] ?? null) ? $manifest["password"] : "";
 
-		if (!isset($_FILES["bundle"]) || !file_exists($_FILES["bundle"]["tmp_name"])) {
+		$bundle_tmp = $_FILES["bundle"]["tmp_name"] ?? null;
+		if (!is_string($bundle_tmp) || $bundle_tmp === "" || !file_exists($bundle_tmp)) {
 			print("Error: manifest present but bundle.zip missing\n");
 			exit(1);
 		}
@@ -203,33 +204,76 @@
 			print("Error: manifest has no files (nothing to share)\n");
 			exit(1);
 		}
-		$bundle_path = $_FILES["bundle"]["tmp_name"];
+		if (count($manifest["files"]) > 10000) {
+			print("Error: manifest has too many files\n");
+			exit(1);
+		}
+		$bundle_path = $bundle_tmp;
 		$zip = new ZipArchive();
 		if ($zip->open($bundle_path) !== true) {
 			print("Error: bundle is not a valid zip file\n");
 			exit(1);
 		}
+		if ($zip->numFiles > 20000) {
+			$zip->close();
+			print("Error: bundle has too many entries\n");
+			exit(1);
+		}
+
 		$tmp_extract = sys_get_temp_dir() . "/oo_share_extract_" . bin2hex(random_bytes(8));
-		mkdir($tmp_extract);
-		$zip->extractTo($tmp_extract);
-		$zip->close();
+		if (!@mkdir($tmp_extract, 0700, true)) {
+			$zip->close();
+			print("Error: could not create extraction directory\n");
+			exit(1);
+		}
+		$GLOBALS["oo_share_tmp_extract"] = $tmp_extract;
+		register_shutdown_function(function () {
+			$dir = isset($GLOBALS["oo_share_tmp_extract"]) ? $GLOBALS["oo_share_tmp_extract"] : null;
+			if (!is_string($dir) || $dir === "" || !is_dir($dir)) {
+				return;
+			}
+			try {
+				$iterator = new RecursiveIteratorIterator(
+					new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+					RecursiveIteratorIterator::CHILD_FIRST
+				);
+				foreach ($iterator as $f) {
+					$f->isDir() ? @rmdir($f->getRealPath()) : @unlink($f->getRealPath());
+				}
+				@rmdir($dir);
+			} catch (Throwable $e) {
+			}
+		});
 
 		$valid_names = [];
+		$seen_names = [];
+		$seen_archive_paths = [];
 		foreach ($manifest["files"] as $entry) {
+			if (!is_array($entry)) {
+				print("Error: invalid file entry\n");
+				exit(1);
+			}
 			$archive_path = $entry["archive_path"] ?? "";
 			$size = $entry["size"] ?? -1;
 			$sha256 = $entry["sha256"] ?? "";
 			$name = $entry["name"] ?? "";
 
-			// Reject path traversal / absolute / empty.
-			if (!is_string($archive_path) || $archive_path === ""
-					|| strpos($archive_path, "..") !== false
-					|| strpos($archive_path, "/") === 0
-					|| strpos($archive_path, "\\") !== false
-					|| strpos($archive_path, "\0") !== false) {
-				print("Error: unsafe archive_path $archive_path\n");
+			$safe_archive_path = share_validate_relative_path($archive_path);
+			if ($safe_archive_path === null || $safe_archive_path !== $archive_path) {
+				print("Error: unsafe archive_path\n");
 				exit(1);
 			}
+			$safe_name = share_validate_relative_path($name);
+			if ($safe_name === null || $safe_name !== $name) {
+				print("Error: unsafe file name\n");
+				exit(1);
+			}
+			if (isset($seen_names[$safe_name]) || isset($seen_archive_paths[$safe_archive_path])) {
+				print("Error: duplicate file entry\n");
+				exit(1);
+			}
+			$seen_names[$safe_name] = true;
+			$seen_archive_paths[$safe_archive_path] = true;
 			if (!is_int($size) || $size < 0 || $size > $OO_MAX_FILE_SIZE) {
 				print("Error: bad size $size for $archive_path\n");
 				exit(1);
@@ -239,32 +283,68 @@
 				exit(1);
 			}
 
-			$extracted = $tmp_extract . "/" . $archive_path;
-			if (!file_exists($extracted)) {
+			$stream = $zip->getStream($archive_path);
+			if (!$stream) {
 				print("Error: archive_path $archive_path not in bundle\n");
 				exit(1);
 			}
-			$real_size = filesize($extracted);
-			if ($real_size !== $size) {
-				print("Error: size mismatch for $archive_path (manifest=$size, actual=$real_size)\n");
+			$extracted = $tmp_extract . "/" . $safe_archive_path;
+			$parent = dirname($extracted);
+			if (!is_dir($parent) && !@mkdir($parent, 0700, true)) {
+				fclose($stream);
+				print("Error: could not create extraction subdirectory\n");
 				exit(1);
 			}
-			$real_sha = hash_file("sha256", $extracted);
-			if ($real_sha !== $sha256) {
+			$out = @fopen($extracted, "wb");
+			if (!$out) {
+				fclose($stream);
+				print("Error: could not write extracted file\n");
+				exit(1);
+			}
+			$hash = hash_init("sha256");
+			$written = 0;
+			while (!feof($stream)) {
+				$chunk = fread($stream, 1 << 20);
+				if ($chunk === false) {
+					break;
+				}
+				$written += strlen($chunk);
+				if ($written > $size || $written > $OO_MAX_FILE_SIZE) {
+					fclose($out);
+					fclose($stream);
+					print("Error: size mismatch for $archive_path\n");
+					exit(1);
+				}
+				hash_update($hash, $chunk);
+				if (fwrite($out, $chunk) === false) {
+					fclose($out);
+					fclose($stream);
+					print("Error: could not write extracted file\n");
+					exit(1);
+				}
+			}
+			fclose($out);
+			fclose($stream);
+			if ($written !== $size) {
+				print("Error: size mismatch for $archive_path\n");
+				exit(1);
+			}
+			if (!hash_equals($sha256, hash_final($hash))) {
 				print("Error: sha256 mismatch for $archive_path\n");
 				exit(1);
 			}
 
 			// Re-inject into the legacy $offered_files structure so the
 			// rest of the pipeline doesn't need to know about manifests.
-			$valid_names[$name] = [
+			$valid_names[$safe_name] = [
 				"file" => $extracted,
-				"filename" => $archive_path,
+				"filename" => $safe_archive_path,
 				"file_size" => $size,
 				"is_temp" => true,
 			];
 			$num_offered_files++;
 		}
+		$zip->close();
 		$offered_files = $valid_names;
 	}
 
@@ -273,6 +353,14 @@
 	// selects exactly one run folder; any other UUID (or no UUID) creates a
 	// new folder.  This is the single source of truth for the
 	// "new UUID => new job, old UUID => update same job" rule.
+	if ($user_id !== null && $experiment_name !== null) {
+		if (!is_string($user_id) || !is_string($experiment_name)
+			|| !is_valid_user_or_experiment_name($user_id)
+			|| !is_valid_user_or_experiment_name($experiment_name)) {
+			print("Error: invalid user_id or experiment_name.\n");
+			exit(1);
+		}
+	}
 	$update_uuid = is_string($update_uuid) ? trim($update_uuid) : "";
 	$uuid_folder = null;
 	if ($user_id !== null && $experiment_name !== null) {
@@ -284,35 +372,44 @@
 	}
 
 	if ($uuid_folder && file_exists("$uuid_folder/password.sha256")) {
-		if(hash("sha256", (string) get_get("password")) != file_get_contents("$uuid_folder/password.sha256")) {
+		$stored_hash = trim((string) file_get_contents("$uuid_folder/password.sha256"));
+		$provided_hash = hash("sha256", (string) get_get("password"));
+		if (!hash_equals($stored_hash, $provided_hash)) {
 			print("Error: The password you provided does not match the password of this job. Even for updating job on live-share, the password is required.");
 			exit(1);
 		}
 	}
 
 	foreach ($_FILES as $_file) {
-		$file_name = $_file["name"];
-		$file_error = $_file["error"];
-
-		$tmp_name = $_file['tmp_name'];
+		if (!is_array($_file)) {
+			continue;
+		}
+		$file_name = $_file["name"] ?? "";
+		$file_error = $_file["error"] ?? null;
+		$tmp_name = $_file["tmp_name"] ?? null;
 
 		// Skip the parts we already processed in the manifest path above.
-		if (isset($_file["name"]) && in_array($_file["name"], ["manifest", "bundle"], true)) {
+		if (is_string($file_name) && in_array($file_name, ["manifest", "bundle"], true)) {
 			continue;
 		}
 
-		if($tmp_name && file_exists($tmp_name)) {
+		if (is_string($tmp_name) && $tmp_name !== "" && is_string($file_name) && file_exists($tmp_name)) {
+			$safe_name = share_validate_relative_path($file_name);
+			if ($safe_name === null) {
+				print("Error: invalid file name\n");
+				exit(1);
+			}
 			$contents = file_get_contents($tmp_name);
 
 			if($contents) {
 				$file_size = strlen($contents);
-				$file_without_ending = pathinfo($file_name, PATHINFO_FILENAME);
+				$file_without_ending = pathinfo($safe_name, PATHINFO_FILENAME);
 
 				if($file_size > 0) {
 					$num_offered_files++;
 					$offered_files[$file_without_ending] = array(
-						"file" => $_file["tmp_name"] ?? null,
-						"filename" => $file_name,
+						"file" => $tmp_name,
+						"filename" => $safe_name,
 						"file_size" => $file_size
 					);
 				}
@@ -329,7 +426,10 @@
 		$run_nr = preg_replace("/.*\//", "", $userFolder);
 
 		if($run_nr != "" && getenv("run_nr") && preg_match("/^\d+$/", getenv("run_dir"))) {
-			$run_nr = get_or_env("run_nr");
+			$env_run_nr = get_or_env("run_nr");
+			if (is_string($env_run_nr) && preg_match("/^\d+$/", $env_run_nr)) {
+				$run_nr = $env_run_nr;
+			}
 		}
 
 		// Hash incrementally: concatenating all uploaded contents into one
@@ -380,6 +480,7 @@
 					$f->isDir() ? @rmdir($f->getRealPath()) : @unlink($f->getRealPath());
 				}
 				@rmdir($tmp_extract);
+				unset($GLOBALS["oo_share_tmp_extract"]);
 			}
 
 			exit(0);

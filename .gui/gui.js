@@ -1604,7 +1604,7 @@ function update_command() {
 		var warn_msg = [];
 
 		if(parameter_names.includes(parameterName)) {
-			var err_msg = `Parameter name "${parameterName}" already exists. Can only be defined once!`;
+			var err_msg = `Parameter name "${escape_gui_html(parameterName)}" already exists. Can only be defined once!`;
 			warn_msg.push(err_msg);
 
 			$($(".parameterRow")[i]).css("background-color", "#e57373");
@@ -3566,6 +3566,12 @@ function setup_formula_card_inner() {
 	};
 }
 
+function escape_gui_html(value) {
+	return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, function (ch) {
+		return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"}[ch];
+	});
+}
+
 function updateOptions(select) {
 	var selectedOption = select.value;
 	var valueCell = select.parentNode.nextSibling;
@@ -3574,13 +3580,14 @@ function updateOptions(select) {
 	if(paramName === undefined) {
 		paramName = "";
 	}
+	var escapedParamName = escape_gui_html(paramName);
 
 	if (selectedOption === "range") {
 		valueCell.innerHTML = `
 			<table class='parameter_config_table'>
 				<tr>
 					<td>Name:</td>
-					<td><input placeholder="Parameter name" onchange="update_command()" onkeyup="update_command()" onclick="update_command()" value="${paramName}" type='text' class='parameterName'></td>
+					<td><input placeholder="Parameter name" onchange="update_command()" onkeyup="update_command()" onclick="update_command()" value="${escapedParamName}" type='text' class='parameterName'></td>
 				</tr>
 				<tr>
 					<td>Min:</td>
@@ -3613,7 +3620,7 @@ function updateOptions(select) {
 			<table class='parameter_config_table'>
 				<tr>
 					<td>Name:</td>
-					<td><input placeholder="Parameter name" onchange="update_command()" onkeyup="update_command()" onclick="update_command()" value="${paramName}" type='text' class='parameterName'></td>
+					<td><input placeholder="Parameter name" onchange="update_command()" onkeyup="update_command()" onclick="update_command()" value="${escapedParamName}" type='text' class='parameterName'></td>
 				</tr>
 				<tr>
 					<td>Values (comma separated):</td>
@@ -3626,7 +3633,7 @@ function updateOptions(select) {
 			<table class='parameter_config_table'>
 				<tr>
 					<td>Name:</td>
-					<td><input placeholder="Parameter name" onchange="update_command()" onkeyup="update_command()" onclick="update_command()" value="${paramName}" type='text' class='parameterName'></td>
+					<td><input placeholder="Parameter name" onchange="update_command()" onkeyup="update_command()" onclick="update_command()" value="${escapedParamName}" type='text' class='parameterName'></td>
 				</tr>
 				<tr>
 					<td>Value:</td>

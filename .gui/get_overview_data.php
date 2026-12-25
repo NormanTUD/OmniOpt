@@ -12,25 +12,30 @@
 		];
 
 		$k = 0;
+		$status_index = 2;
 
 		if (($handle = fopen($filePath, "r")) !== false) {
 			while (($data = fgetcsv($handle, 0, ",", "\"", "\\")) !== false) {
-				if (count($data) < 3) continue; // Sicherstellen, dass es genug Spalten gibt
+				if (!is_array($data) || count($data) < 1) continue;
 
-				$status = strtolower(trim($data[2]));
-
-				if($k > 0) {
-					$statuses["total"]++;
-
-					if ($status === "completed") {
-						$statuses["succeeded"]++;
-					} elseif ($status === "failed") {
-						$statuses["failed"]++;
-					} elseif ($status === "running") {
-						$statuses["running"]++;
-					}
+				if ($k === 0) {
+					$found = array_search("trial_status", $data, true);
+					$status_index = $found === false ? 2 : $found;
+					$k++;
+					continue;
 				}
 
+				if (!isset($data[$status_index])) continue;
+				$status = strtolower(trim((string)$data[$status_index]));
+				$statuses["total"]++;
+
+				if ($status === "completed") {
+					$statuses["succeeded"]++;
+				} elseif ($status === "failed") {
+					$statuses["failed"]++;
+				} elseif ($status === "running") {
+					$statuses["running"]++;
+				}
 				$k++;
 			}
 			fclose($handle);
@@ -93,6 +98,10 @@
 	}
 
 	if(file_exists("$run_folder/results.csv")) {
+		if (is_link("$run_folder/results.csv") || !share_path_is_within("$run_folder/results.csv", $run_folder)) {
+			print json_encode(array("error" => "Invalid results file"));
+			exit(0);
+		}
 		print(get_csv_status_summary("$run_folder/results.csv"));
 	} else {
 		$statuses = [

@@ -24,6 +24,9 @@
 		$path = "$run_folder/$filename";
 
 		if(file_exists($path)) {
+			if (is_link($path) || !share_path_is_within($path, $run_folder)) {
+				respond_with_error("Invalid log path");
+			}
 			// Large or ANSI/backspace-heavy logs must never be converted
 			// server-side: the converter builds several full-size arrays and
 			// can exhaust PHP's memory limit.  Return at most a bounded tail

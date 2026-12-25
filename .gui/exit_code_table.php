@@ -173,7 +173,7 @@
 	}
 
 		if (isset($_GET["exit_code"])) {
-			$_ec = $_GET["exit_code"];
+			$_ec = is_scalar($_GET["exit_code"]) ? (string)$_GET["exit_code"] : "";
 
 			if (preg_match("/^\d*$/", $_ec)) {
 				if(0 <= $_ec && $_ec <= 255) {

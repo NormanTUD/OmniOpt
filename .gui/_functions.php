@@ -40,10 +40,16 @@
 	}
 
 	function get_or_env ($name) {
-		$var = isset($_GET[$name]) ? $_GET[$name] : null;
+		$var = isset($_GET[$name]) && is_scalar($_GET[$name]) ? (string)$_GET[$name] : null;
+		$env = getenv($name);
 
-		if(is_null($var) || !strlen($var) && strlen(getenv($name))) {
-			$var = getenv($name);
+		if (is_null($var) || $var === '') {
+			if (is_string($env) && $env !== '') {
+				return $env;
+			}
+			if (is_null($var)) {
+				return false;
+			}
 		}
 
 		return $var;

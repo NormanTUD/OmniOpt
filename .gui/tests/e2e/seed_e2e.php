@@ -162,6 +162,18 @@ e2e_seed_run($shares . '/e2e_user/e2e_exp/0', 'e2e-uuid-0001');
 e2e_seed_run($shares . '/e2e_user/e2e_xss/0', 'e2e-uuid-xss', ['malicious' => true]);
 e2e_seed_run($shares . '/e2e_user/e2e_protected/0', 'e2e-uuid-protected', ['password' => 'e2e-secret']);
 e2e_seed_run($shares . '/e2e_user/e2e_protected2/0', 'e2e-uuid-protected2', ['password' => 'e2e-secret-2']);
+e2e_put($shares . '/e2e_user/e2e_xss/0/omitted_logs.json', json_encode([
+	'omitted' => [[
+		'folder' => '<img src=x onerror="window.__omitMetaXss=1">',
+		'reason' => '<script>window.__omitReasonXss=1</script>',
+	]],
+	'single_run_logs_skipped' => false,
+	'commands' => [
+		'bad' => '<img src=x onerror="window.__omitCmdXss=1">',
+		'quoted' => "omniopt_share '/tmp/<script>window.__omitHintXss=1</script>' --update --send_all_single_runs",
+		'plain' => 'omniopt_share /tmp/run --update',
+	],
+], JSON_PRETTY_PRINT));
 
 e2e_put($tools . '/auto_optimizer_defaults.json', json_encode([
 	'version' => 1,

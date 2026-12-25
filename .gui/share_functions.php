@@ -425,17 +425,21 @@
 
 	function share_session_start() {
 		if (session_status() === PHP_SESSION_NONE) {
-			if (!headers_sent()) {
-				$secure = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] === "on");
-				@session_set_cookie_params([
-					"lifetime" => 0,
-					"path" => "/",
-					"httponly" => true,
-					"samesite" => "Lax",
-					"secure" => $secure,
-				]);
+			try {
+				if (!headers_sent()) {
+					$secure = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] === "on");
+					@session_set_cookie_params([
+						"lifetime" => 0,
+						"path" => "/",
+						"httponly" => true,
+						"samesite" => "Lax",
+						"secure" => $secure,
+					]);
+				}
+				@session_start();
+			} catch (Throwable $e) {
+				// Malformed session cookies must fail closed instead of causing a 500.
 			}
-			@session_start();
 		}
 	}
 

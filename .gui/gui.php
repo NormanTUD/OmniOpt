@@ -2,7 +2,23 @@
 	require "_header_base.php";
 ?>
         <script>
-		var partition_data = <?php include("partition_data.json"); ?>;
+		var partition_data = <?php
+			$partition_text = "{}";
+			$partition_path = __DIR__ . "/partition_data.json";
+			if (is_file($partition_path) && !is_link($partition_path)) {
+				$partition_raw = file_get_contents($partition_path);
+				if (is_string($partition_raw)) {
+					$partition_decoded = json_decode($partition_raw, true);
+					if (is_array($partition_decoded)) {
+						$partition_encoded = json_encode($partition_decoded, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+						if (is_string($partition_encoded)) {
+							$partition_text = $partition_encoded;
+						}
+					}
+				}
+			}
+			echo $partition_text;
+		?>;
 		var auto_optimizer_defaults = <?php
 			$ao_tools_base = realpath(__DIR__ . "/../.tools");
 			$ao_defaults_path = $ao_tools_base ? realpath($ao_tools_base . "/auto_optimizer_defaults.json") : false;

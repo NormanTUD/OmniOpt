@@ -18,7 +18,9 @@ Options -Indexes
 RewriteEngine On
 
 # Never expose private data, tooling or test code over HTTP.
-RewriteRule ^(shares|stats|tests|\.git)(/|$) - [F,L]
+RewriteRule ^(shares|stats|tests|\.git|_tutorials|_share_test_case|conceptdrift_OLD)(/|$) - [F,L]
+RewriteRule ^(tests?\.php|test_.*\.php|tests_.*\.php|gui_.*tests.*\.js)$ - [F,L]
+RewriteRule ^(download_local_exports|docker\.sh|Dockerfile|documentation/.*\.sh)$ - [F,L]
 
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME}.php -f

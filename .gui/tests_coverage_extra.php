@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/tests/cli_guard.php';
 chdir(__DIR__);
 /**
  * Additional PHP unit tests aimed at the parts of the share/GUI helpers that
@@ -797,7 +798,7 @@ oo_write("$root/snippet.py", "print('snippet')\n");
 $markdown_python = "```python[" . "$root/snippet.py" . "]\n```\n\n```python\nprint('inline')\n```\n";
 oo_check('markdown python file', strpos(convert_markdown_to_html($markdown_python), "language-python") !== false);
 $run_php = "```run_php\necho 'php-output';\n```\n";
-oo_check('markdown run php', strpos(convert_markdown_to_html($run_php), "php-output") !== false);
+oo_check('markdown run php', strpos(convert_markdown_to_html($run_php, true), "php-output") !== false);
 
 [$out] = oo_capture(fn() => convert_file_to_html("$root/no-md.md"));
 [, $out] = oo_capture(fn() => convert_file_to_html("$root/no-md.md"));

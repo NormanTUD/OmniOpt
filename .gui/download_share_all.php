@@ -1,35 +1,35 @@
 <?php
+	header('Content-Type: text/plain; charset=utf-8');
+	header('X-Content-Type-Options: nosniff');
+
 	include_once "_functions.php";
 	include_once "share_functions.php";
 
 	$sharesPath = './shares/';
+	$env_share_path = getenv("share_path");
+	$requested_share_path = get_get("share_path");
 
-	if (getenv("share_path") || get_get("share_path")) {
-		$sharesPath = getenv("share_path");
-		if(!$sharesPath) {
-			$sharesPath = "./" . get_get("share_path") . "/";
-			$sharesPath = preg_replace("/\/*$/", "/", $sharesPath);
+	if (is_string($env_share_path) && $env_share_path !== "") {
+		$sharesPath = rtrim($env_share_path, "/") . "/";
+	} elseif ($requested_share_path !== null && $requested_share_path !== "") {
+		if (!is_string($requested_share_path)
+			|| preg_match('#^[\\/]#', $requested_share_path)
+			|| strpos($requested_share_path, "..") !== false
+			|| !preg_match('#^[A-Za-z0-9._/-]+$#', $requested_share_path)) {
+			print("Invalid share_path.\n");
+			exit(4);
 		}
-
-		if (preg_match("/^\//", $sharesPath)) {
-			print("Absolute path is not allowed.");
-			exit(1);
-		}
-
-		if (preg_match("/\.\./", $sharesPath)) {
-			print("It is not allowed to traverse upwards.");
-			exit(2);
-		}
-
-		if (!is_dir($sharesPath)) {
-			print("Share dir $sharesPath could not be found!");
-			exit(3);
-		}
-
-
-		print("Using sharesPath $sharesPath\n");
+		$sharesPath = "./" . trim($requested_share_path, "/") . "/";
 	}
 
+	if (!is_dir($sharesPath)) {
+		print("Share dir could not be found!\n");
+		exit(3);
+	}
+
+	if (getenv("share_path") || $requested_share_path) {
+		print("Using sharesPath $sharesPath\n");
+	}
 
 	$user_id = get_or_env("user_id");
 
@@ -58,25 +58,32 @@
 
 	$zip_file_path = "$dir/everything_but_singleruns_zip";
 
+	$dir_real = null;
+
 	if($errors == 0) {
-		if (!is_dir($dir)) {
-			echo "$dir is not a dir\n";
+		$shares_real = realpath($sharesPath);
+		$dir_real = realpath($dir);
+		if ($shares_real === false || $dir_real === false || is_link($dir) || !is_dir($dir_real) || !share_path_is_within($dir_real, $shares_real)) {
+			echo "Run folder is not available.\n";
 			$errors++;
 		}
 	}
 
 	if($errors == 0) {
-		if (!is_file($zip_file_path)) {
-			echo "$zip_file_path could not be found\n";
+		if (is_link($zip_file_path) || !is_file($zip_file_path)) {
+			echo "Archive could not be found.\n";
 			$errors++;
-		}	
+		}
 	}
 
 	if($errors == 0) {
-		if (!is_valid_zip_file($zip_file_path)) {
-			echo "$zip_file_path is not a valid zip file\n";
+		$zip_real = realpath($zip_file_path);
+		if ($zip_real === false || !share_path_is_within($zip_real, $dir_real) || !is_valid_zip_file($zip_real)) {
+			echo "Archive is not a valid zip file.\n";
 			$errors++;
-		}	
+		} else {
+			$zip_file_path = $zip_real;
+		}
 	}
 
 	if($errors) {

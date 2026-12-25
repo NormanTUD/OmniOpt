@@ -1,5 +1,11 @@
 "use strict";
 
+function escape_pareto_hover_html(value) {
+	return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, function (ch) {
+		return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch];
+	});
+}
+
 function get_row_by_index(idx) {
 	if (!Object.keys(window).includes("tab_results_csv_json")) {
 		error("tab_results_csv_json is not defined");
@@ -130,20 +136,20 @@ function renderParetoFrontPlots(data) {
 				let hoverInfo = [];
 
 				if ("trial_index" in values) {
-					hoverInfo.push(`<b>Trial Index:</b> ${values.trial_index[0]}`);
+					hoverInfo.push(`<b>Trial Index:</b> ${escape_pareto_hover_html(values.trial_index[0])}`);
 				}
 
 				Object.keys(values)
 					.filter(k => k !== "trial_index")
 					.sort()
 					.forEach(k => {
-						hoverInfo.push(`<b>${k}:</b> ${values[k][0]}`);
+						hoverInfo.push(`<b>${escape_pareto_hover_html(k)}:</b> ${escape_pareto_hover_html(values[k][0])}`);
 					});
 
 				Object.keys(results)
 					.sort()
 					.forEach(k => {
-						hoverInfo.push(`<b>${k}:</b> ${results[k][0]}`);
+						hoverInfo.push(`<b>${escape_pareto_hover_html(k)}:</b> ${escape_pareto_hover_html(results[k][0])}`);
 					});
 
 				hoverTexts.push(hoverInfo.join("<br>"));

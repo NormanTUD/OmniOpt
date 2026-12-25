@@ -1,3 +1,13 @@
+function parallel_header_dom_id(prefix, header) {
+	var text = String(header === null || header === undefined ? "" : header);
+	var hash = 0;
+	for (var i = 0; i < text.length; i++) {
+		hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
+	}
+	var safe = text.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 48);
+	return prefix + "_" + (hash >>> 0).toString(36) + "_" + safe;
+}
+
 function parallel_move_oo_info_first(headers, dataArray) {
 	const ooInfoIndices = [];
 	const otherIndices = [];
@@ -912,7 +922,7 @@ function parallel_create_controls(headers, dataArray, ignoreSet, enable_slurm_id
 }
 
 function parallel_create_control_box(header, dataArray, headerIndex, isNumerical, columnVisibility, minMaxLimits) {
-	const checkboxId = `chk_${header}`;
+	const checkboxId = parallel_header_dom_id("chk", header);
 	columnVisibility[header] = true;
 	minMaxLimits[header] = { min: null, max: null };
 
@@ -941,8 +951,11 @@ function parallel_create_control_box(header, dataArray, headerIndex, isNumerical
 		minWidth: "0"
 	});
 
-	const checkbox = $(`<input type="checkbox" id="${checkboxId}" checked />`);
-	const label = $(`<label for="${checkboxId}" style="font-weight: 600; min-width: 140px; cursor: pointer; white-space: nowrap;">${header}</label>`);
+	const checkbox = $("<input type=\"checkbox\" />").attr("id", checkboxId).prop("checked", true);
+	const label = $("<label></label>")
+		.attr("for", checkboxId)
+		.css({ fontWeight: 600, minWidth: "140px", cursor: "pointer", whiteSpace: "nowrap" })
+		.text(String(header));
 	container.append(checkbox).append(label);
 
 	if (isNumerical) {
@@ -994,17 +1007,17 @@ function parallel_create_min_max_inputs(header, dataArray, headerIndex) {
 	}
 
 	return {
-		minWrapper: makeInput("Min", `min_${header}`, "min", minVal, maxVal),
-		maxWrapper: makeInput("Max", `max_${header}`, "max", minVal, maxVal)
+		minWrapper: makeInput("Min", parallel_header_dom_id("min", header), "min", minVal, maxVal),
+		maxWrapper: makeInput("Max", parallel_header_dom_id("max", header), "max", minVal, maxVal)
 	};
 }
 
 function parallel_bind_min_max_and_checkbox_events(headers, dataArray, numericalCols, columnVisibility, minMaxLimits, updatePlot) {
 	let _inputDebounce = null;
 	headers.forEach(header => {
-		const minInput = $(`#min_${header}`);
-		const maxInput = $(`#max_${header}`);
-		const checkbox = $(`#chk_${header}`);
+		const minInput = $(document.getElementById(parallel_header_dom_id("min", header)));
+		const maxInput = $(document.getElementById(parallel_header_dom_id("max", header)));
+		const checkbox = $(document.getElementById(parallel_header_dom_id("chk", header)));
 
 		if (minInput.length > 0) {
 			minInput.on("input", function () {
@@ -1047,7 +1060,9 @@ function parallel_create_result_selector(resultNames, numericalCols, dataArray) 
 		if (typeof result_min_max !== "undefined" && result_min_max[i] !== undefined) {
 			minMaxInfo = result_min_max[i];
 		}
-		resultSelect.append(`<option value="${resultNames[i]}">${resultNames[i]} (${minMaxInfo})</option>`);
+		resultSelect.append($("<option></option>")
+			.attr("value", resultNames[i])
+			.text(resultNames[i] + " (" + minMaxInfo + ")"));
 	}
 	const colorValuesRef = { values: null, scale: null };
 	return { resultSelect, colorValuesRef };

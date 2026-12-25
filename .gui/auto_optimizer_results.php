@@ -2,6 +2,7 @@
 	require __DIR__ . "/auto_optimizer_security.php";
 
 	header("Content-Type: application/json; charset=utf-8");
+	header("X-Content-Type-Options: nosniff");
 	header("Cache-Control: no-store");
 
 	function ao_results_error(string $message, int $status = 400): void {
@@ -329,8 +330,6 @@
 	$payload = array(
 		"ok" => true,
 		"run_folder" => $requested,
-		"csv_path" => $csv_path,
-		"csv_folder" => $csv_root,
 		"case_id" => isset($entry["case_id"]) ? (string)$entry["case_id"] : "",
 		"model" => isset($entry["selected_model"]) ? (string)$entry["selected_model"] : (isset($entry["model"]) ? (string)$entry["model"] : ""),
 		"seed" => isset($entry["seed"]) ? $entry["seed"] : null,

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/tests/cli_guard.php';
 	/**
 	 * Unit tests for the UUID -> run-folder routing rules used by
 	 * share_internal.php.

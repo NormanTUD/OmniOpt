@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/tests/cli_guard.php';
 	$nr_of_errors = 0;
 
 	include("share_functions.php");

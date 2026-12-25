@@ -83,6 +83,8 @@
 
 			if(!is_dir($run_dir)) {
 				$errors[] = "<tt>".htmlentities($run_dir)."</tt> cannot be found!";
+			} elseif (is_link(rtrim($run_dir, "/")) || !share_path_is_within($run_dir, $GLOBALS["sharesPath"])) {
+				$errors[] = "Invalid run folder";
 			}
 		}
 	}
@@ -119,11 +121,15 @@
 		if (!is_string($candidate)) {
 			return false;
 		}
+		$size = @filesize($password_hash_file);
+		if ($size === false || $size > 256) {
+			return false;
+		}
 		$stored = @file_get_contents($password_hash_file);
 		if (!is_string($stored)) {
 			return false;
 		}
-		return hash_equals(trim($stored), hash("sha256", $candidate));
+		return share_password_hash_matches(trim($stored), $candidate);
 	}
 
 	if(!count($errors) && $user_id && $experiment_name && $run_nr != -1 && $run_nr !== null && is_dir($run_dir)) {
@@ -414,7 +420,7 @@
 				[$tabs, $warnings] = get_outfiles_tab_from_run_dir($run_dir, $tabs, $warnings, $result_names);
 
 				if (isset($_GET["filter_tabs_regex"])) {
-					$re = $_GET["filter_tabs_regex"];
+					$re = is_string($_GET["filter_tabs_regex"]) ? $_GET["filter_tabs_regex"] : "";
 
 					[$tabs, $warnings] = check_and_filter_tabs($re, $tabs, $warnings);
 				}
@@ -677,7 +683,7 @@
                                        }
 
                                        $base_url = "?";
-                                       if (isset($_GET["sort"]) && preg_match("/^[a-zA-Z0-9_]+$/", $_GET["sort"])) {
+                                       if (isset($_GET["sort"]) && is_string($_GET["sort"]) && preg_match("/^[a-zA-Z0-9_]+$/", $_GET["sort"])) {
                                                $base_url = "?sort=" . $_GET["sort"] . "&";
                                        }
 
@@ -696,15 +702,19 @@
                                        }
 
                                        if(count($links)) {
-                                               $home = $_SERVER["PHP_SELF"];
-                                               $home = preg_replace("/.*\//", "", $home);
+                                               $home = preg_replace("/.*\//", "", (string)($_SERVER["PHP_SELF"] ?? ""));
                                                $home = preg_replace("/\.php$/", "", $home);
-
-                                               if (isset($_GET["sort"]) && preg_match("/^[a-zA-Z0-9_]+$/", $_GET["sort"])) {
-                                                       $home = "?sort=" . $_GET["sort"] . "&";
+                                               $home = preg_replace("/[^A-Za-z0-9_-]/", "", $home);
+                                               if ($home === "") {
+                                                       $home = "share";
                                                }
 
-                                               array_unshift($links, "<button onclick=\"window.location.href='$home'\">Home</button>");
+                                               if (isset($_GET["sort"]) && is_string($_GET["sort"]) && preg_match("/^[a-zA-Z0-9_]+$/", $_GET["sort"])) {
+                                                       $home = "?sort=" . $_GET["sort"] . "&";
+                                               }
+                                               $safe_home = htmlspecialchars((string)$home, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+                                               array_unshift($links, "<button onclick=\"window.location.href='$safe_home'\">Home</button>");
                                        }
 
                                        $path_with_links = implode(" / ", $links);

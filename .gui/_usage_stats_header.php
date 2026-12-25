@@ -1,4 +1,5 @@
 <?php
+	header('X-Content-Type-Options: nosniff');
 	error_reporting(E_ALL);
 	set_error_handler(
 		function ($severity, $message, $file, $line) {
@@ -6,7 +7,7 @@
 		}
 	);
 
-	ini_set('display_errors', 1);
+	ini_set('display_errors', 0);
 	ini_set('memory_limit', '512M');
 
 	require_once __DIR__ . '/_functions.php';
@@ -342,7 +343,7 @@
 			'anon_user' => '/^[a-f0-9]{32}$/',
 			'has_sbatch' => '/^[01]$/',
 			'run_uuid' => '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/',
-			'git_hash' => '/^pipinstall|[0-9a-f]{40}$/',
+			'git_hash' => '/^(?:pipinstall|[0-9a-f]{40})$/',
 			'exit_code' => '/^-?\d{1,3}$/',
 			'runtime' => '/^\d+(\.\d+)?$/'
 		];

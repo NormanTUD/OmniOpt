@@ -59,8 +59,9 @@
 
 			$version = @filemtime($_p) . "-" . @filesize($_p);
 			$link .= "?v=" . rawurlencode($version);
+			$safe_link = htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
-			<script src="<?php print $link; ?>"></script>
+			<script src="<?php print $safe_link; ?>"></script>
 <?php
 		}
 	}
@@ -171,8 +172,8 @@
 
 					window.__omnioptPlotlyMode = null;
 					window.__omnioptPlotlyLoading = null;
-					window.__omnioptPlotlyFullUrl = "<?php print preg_replace('/^\/\/*/', '/', get_main_script_dir().'/libs/plotly-latest.min.js'); ?>?v=<?php print rawurlencode(@filemtime(__DIR__ . '/libs/plotly-latest.min.js') . '-' . @filesize(__DIR__ . '/libs/plotly-latest.min.js')); ?>";
-					window.__omnioptPlotly3DUrl = "<?php print preg_replace('/^\/\/*/', '/', get_main_script_dir().'/libs/plotly-gl3d.min.js'); ?>?v=<?php print rawurlencode(@filemtime(__DIR__ . '/libs/plotly-gl3d.min.js') . '-' . @filesize(__DIR__ . '/libs/plotly-gl3d.min.js')); ?>";
+					window.__omnioptPlotlyFullUrl = <?php print json_encode(preg_replace('/^\/\/*/', '/', get_main_script_dir().'/libs/plotly-latest.min.js') . '?v=' . rawurlencode(@filemtime(__DIR__ . '/libs/plotly-latest.min.js') . '-' . @filesize(__DIR__ . '/libs/plotly-latest.min.js')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES); ?>;
+					window.__omnioptPlotly3DUrl = <?php print json_encode(preg_replace('/^\/\/*/', '/', get_main_script_dir().'/libs/plotly-gl3d.min.js') . '?v=' . rawurlencode(@filemtime(__DIR__ . '/libs/plotly-gl3d.min.js') . '-' . @filesize(__DIR__ . '/libs/plotly-gl3d.min.js')), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES); ?>;
 
 					function loadPlotlyBundle(mode, url, callback) {
 						function done() {
@@ -435,10 +436,11 @@
 					}
 
 					$script_link = preg_replace("/\/\/*/", "/", get_main_script_dir() . "/$link_no_php");
+					$safe_script_link = htmlspecialchars($script_link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 					if(preg_match("/conceptdrift/", $script_link)) {
-						echo "<a target='_blank' href='$script_link.php'><button class='header_button$classes'>$n</button></a>";
+						echo "<a target='_blank' href='$safe_script_link.php'><button class='header_button$classes'>$n</button></a>";
 					} else {
-						echo "<a href='$script_link'><button class='header_button$classes'>$n</button></a>";
+						echo "<a href='$safe_script_link'><button class='header_button$classes'>$n</button></a>";
 					}
 				}
 ?>

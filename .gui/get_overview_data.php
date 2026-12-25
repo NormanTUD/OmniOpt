@@ -1,4 +1,7 @@
 <?php
+	header('Content-Type: application/json; charset=utf-8');
+	header('X-Content-Type-Options: nosniff');
+
 	function get_csv_status_summary($filePath) {
 		if (!file_exists($filePath) || !is_readable($filePath)) {
 			return json_encode(["error" => "File not found or not readable"], JSON_PRETTY_PRINT);
@@ -51,7 +54,7 @@
 		}
 	);
 
-	ini_set('display_errors', 1);
+	ini_set('display_errors', 0);
 
 	include_once "_functions.php";
 	include_once "share_functions.php";
@@ -61,10 +64,10 @@
 	$run_nr = get_or_env("run_nr");
 	$user_id = get_or_env("user_id");
 	$experiment_name = get_or_env("experiment_name");
-	$environment_share_path = get_or_env("share_path");
+	$environment_share_path = getenv("share_path");
 
-	if($environment_share_path && is_dir($environment_share_path) && !preg_match("/\.\./", $environment_share_path)) {
-		$sharesPath = $environment_share_path;
+	if(is_string($environment_share_path) && $environment_share_path !== "" && is_dir($environment_share_path) && !preg_match("/\.\./", $environment_share_path)) {
+		$sharesPath = rtrim($environment_share_path, "/") . "/";
 	}
 
 	if(!preg_match("/^\d+$/", $run_nr)) {
@@ -86,8 +89,8 @@
 
 	$run_folder = "$sharesPath/$run_folder_without_shares";
 
-	if(!is_dir($run_folder)) {
-		print json_encode(array("error" => "$run_folder not found"));
+	if(!is_dir($run_folder) || is_link(rtrim($run_folder, "/")) || !share_path_is_within($run_folder, $sharesPath)) {
+		print json_encode(array("error" => "Run folder not found"));
 		exit(1);
 	}
 

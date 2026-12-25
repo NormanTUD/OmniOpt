@@ -24,6 +24,12 @@
 			$parts = explode("/", substr($path, strlen("shares/")));
 			assert_condition(count($parts) === 3, "Path must contain exactly 3 components after 'shares/'");
 
+			if (!preg_match('/^[a-zA-Z0-9_]+$/', $parts[0])
+				|| !preg_match('/^[a-zA-Z0-9_-]+$/', $parts[1])
+				|| ($parts[2] !== '' && !preg_match('/^[0-9]+$/', $parts[2]))) {
+				throw new Exception("Invalid path component");
+			}
+
 			return [
 				'user' => $parts[0],
 				'directory' => $parts[1],
@@ -87,8 +93,8 @@
 	}
 
 	function create_share_url($parsed) {
-		$url = "share?user_id={$parsed['user']}&experiment_name={$parsed['directory']}";
-		if (!empty($parsed['file'])) $url .= "&run_nr={$parsed['file']}";
+		$url = "share?user_id=" . rawurlencode($parsed['user']) . "&experiment_name=" . rawurlencode($parsed['directory']);
+		if (!empty($parsed['file'])) $url .= "&run_nr=" . rawurlencode($parsed['file']);
 		return $url;
 	}
 
@@ -127,18 +133,19 @@
 	function scan_share_directories(&$categorized, $root_dir, $regex_pattern) {
 		if (!is_dir($root_dir)) return;
 
-		foreach (scandir($root_dir) as $user_dir) {
-			if (in_array($user_dir, ['.','..'])) continue;
+		foreach (scandir($root_dir) ?: [] as $user_dir) {
+			if (in_array($user_dir, ['.','..']) || !preg_match('/^[a-zA-Z0-9_]+$/', $user_dir)) continue;
 
 			$user_path = "$root_dir/$user_dir";
-			if (!is_dir($user_path)) continue;
+			if (is_link($user_path) || !is_dir($user_path)) continue;
 
-			foreach (scandir($user_path) as $exp_dir) {
-				if (in_array($exp_dir, ['.','..'])) continue;
+			foreach (scandir($user_path) ?: [] as $exp_dir) {
+				if (in_array($exp_dir, ['.','..']) || !preg_match('/^[a-zA-Z0-9_-]+$/', $exp_dir)) continue;
 				if ($GLOBALS["cnt"] >= $GLOBALS["max_results"]) return;
 
 				$run_path = "$user_path/$exp_dir/";
-				if (is_dir($run_path) && (preg_match($regex_pattern, $exp_dir) || preg_match($regex_pattern, $user_dir))) {
+				if (is_link(rtrim($run_path, "/")) || !is_dir($run_path)) continue;
+				if (preg_match($regex_pattern, $exp_dir) || preg_match($regex_pattern, $user_dir)) {
 					$parsed = parse_path($run_path);
 					$categorized["Shares"][] = [
 						'link' => create_share_url($parsed),
@@ -183,7 +190,7 @@
 
 			$content = read_file_content($file_path);
 			$html_content = preg_match("/\.md$/", $file_path)
-				? convert_markdown_to_html(implode("\n", $content))
+				? convert_markdown_to_html(implode("\n", $content), true)
 				: extract_html_from_php($file_path);
 
 			$results = search_text_with_context(explode("\n", $html_content), $regex);

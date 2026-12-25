@@ -74,7 +74,18 @@ test.describe('Security regressions', () => {
 	});
 
 	test('private paths are blocked and security headers are present', async ({ request }) => {
-		for (const path of ['/stats/usage_statistics.db', '/shares/e2e_user/e2e_exp/0/results.csv', '/tests/e2e/seed_e2e.php', '/database.db']) {
+		for (const path of [
+			'/stats/usage_statistics.db',
+			'/shares/e2e_user/e2e_exp/0/results.csv',
+			'/tests/e2e/seed_e2e.php',
+			'/tests.php',
+			'/test_share_functions.php',
+			'/tests_more.php',
+			'/Dockerfile',
+			'/_tutorials/help.php',
+			'/conceptdrift_OLD/index.php',
+			'/database.db',
+		]) {
 			const response = await request.get(path);
 			expect(response.status(), `Path ${path} must be forbidden`).toBe(403);
 		}
@@ -89,5 +100,12 @@ test.describe('Security regressions', () => {
 		const response = await request.get('/search.php?regex=' + encodeURIComponent('a'.repeat(300)));
 		const data = await response.json();
 		expect(data.error || '').toMatch(/too long/i);
+	});
+
+	test('download endpoint validates share_path and serves plain text errors', async ({ request }) => {
+		const response = await request.get('/download_share_all.php?share_path=' + encodeURIComponent('<script>alert(1)</script>'));
+		const headers = await response.headers();
+		expect(headers['content-type'] || '').toContain('text/plain');
+		expect(await response.text()).toContain('Invalid share_path');
 	});
 });

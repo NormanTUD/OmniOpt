@@ -191,7 +191,24 @@
 		}, $text);
 	}
 
-	function convert_markdown_to_html($markdown) {
+	function markdown_url_is_safe($url, $allow_data_image = false) {
+		if (!is_string($url)) {
+			return false;
+		}
+		$url = trim($url);
+		if ($url === "" || preg_match('/[\x00-\x1F\x7F]/', $url)) {
+			return false;
+		}
+		if (preg_match('/^\s*(javascript|vbscript|data)\s*:/i', $url)) {
+			if ($allow_data_image && preg_match('/^\s*data:image\/(?:png|jpeg|jpg|gif|webp);base64,/i', $url)) {
+				return true;
+			}
+			return false;
+		}
+		return true;
+	}
+
+	function convert_markdown_to_html($markdown, $allow_run_php = false) {
 		$markdown = preg_replace_callback('/(?:^[-*] .*(?:\n(?!\n)[-*] .*)*)/m', function ($matches) {
 			$items = preg_replace('/^[-*] (.*)$/m', '<li>$1</li>', $matches[0]);
 			return "<ul>\n$items\n</ul>";
@@ -213,7 +230,11 @@
 			return '<<<CODEBLOCK_TOML>>>'. base64_encode($matches[1]) .'<<<CODEBLOCK_TOML>>>';
 		}, $markdown);
 
-		$markdown = preg_replace_callback('/```python\[(.*?)\]?\R*(.*?)```/s', function($matches) {
+		$markdown = preg_replace_callback('/```python\[(.*?)\]?\R*(.*?)```/s', function($matches) use ($allow_run_php) {
+			if (!$allow_run_php) {
+				return '<<<CODEBLOCK_PYTHON>>>' . base64_encode($matches[0]) . '<<<CODEBLOCK_PYTHON>>>';
+			}
+
 			$filePath = $matches[2];
 
 			$filePath = preg_replace("/\]/", "", trim($filePath));
@@ -230,7 +251,10 @@
 			return '<<<CODEBLOCK_PYTHON>>>'. base64_encode($matches[1]) .'<<<CODEBLOCK_PYTHON>>>';
 		}, $markdown);
 
-		$markdown = preg_replace_callback('/```run_php\R*(.*?)```/s', function($matches) {
+		$markdown = preg_replace_callback('/```run_php\R*(.*?)```/s', function($matches) use ($allow_run_php) {
+			if (!$allow_run_php) {
+				return '<<<CODEBLOCK>>>' . base64_encode($matches[0]) . '<<<CODEBLOCK>>>';
+			}
 			return '<<<PHP_RUN_BLOCK>>>'. base64_encode($matches[1]) .'<<<PHP_RUN_BLOCK>>>';
 		}, $markdown);
 
@@ -257,9 +281,24 @@
 		$markdown = preg_replace('/__(.*?)__/', '<strong>$1</strong>', $markdown);
 		$markdown = preg_replace('/\*(.*?)\*/', "<em>$1</em>\n", $markdown);
 
-		$markdown = preg_replace('/\[(.*?)\]\((https?:\/\/.*?)\)/', '<a href="$2" target="_blank">$1</a>', $markdown);
-		$markdown = preg_replace('/\[(.*?)\]\((.*?)\)/', '<a href="$2">$1</a>', $markdown);
-		$markdown = preg_replace('/!\[(.*?)\]\((.*?)\)/', '<img src="$2" alt="$1">', $markdown);
+		$markdown = preg_replace_callback('/\[(.*?)\]\((https?:\/\/.*?)\)/', function($matches) {
+			if (!markdown_url_is_safe($matches[2])) {
+				return $matches[0];
+			}
+			return '<a href="' . htmlspecialchars($matches[2], ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener noreferrer">' . $matches[1] . '</a>';
+		}, $markdown);
+		$markdown = preg_replace_callback('/\[(.*?)\]\((.*?)\)/', function($matches) {
+			if (!markdown_url_is_safe($matches[2])) {
+				return $matches[0];
+			}
+			return '<a href="' . htmlspecialchars($matches[2], ENT_QUOTES, 'UTF-8') . '">' . $matches[1] . '</a>';
+		}, $markdown);
+		$markdown = preg_replace_callback('/!\[(.*?)\]\((.*?)\)/', function($matches) {
+			if (!markdown_url_is_safe($matches[2], true)) {
+				return $matches[0];
+			}
+			return '<img src="' . htmlspecialchars($matches[2], ENT_QUOTES, 'UTF-8') . '" alt="' . htmlspecialchars($matches[1], ENT_QUOTES, 'UTF-8') . '">';
+		}, $markdown);
 
 		$markdown = preg_replace('/`(.*?)`/', "<span class='invert_in_dark_mode'><code class='language-bash'>$1</code></span>\n", $markdown);
 
@@ -294,19 +333,21 @@
 			return "<pre class='invert_in_dark_mode'><code class='language-bash'>" . $decoded . "</code></pre>\n";
 		}, $markdown);
 
-		$markdown = preg_replace_callback('/<<<PHP_RUN_BLOCK>>>(.*?)<<<PHP_RUN_BLOCK>>>/s', function($matches) {
-			ob_start();
+		if ($allow_run_php) {
+			$markdown = preg_replace_callback('/<<<PHP_RUN_BLOCK>>>(.*?)<<<PHP_RUN_BLOCK>>>/s', function($matches) {
+				ob_start();
 
-			$decoded_code = base64_decode($matches[1]);
+				$decoded_code = base64_decode($matches[1]);
 
-			eval($decoded_code);
+				eval($decoded_code);
 
-			$output = ob_get_clean();
+				$output = ob_get_clean();
 
-			convertNewlinesToBr($output);
+				convertNewlinesToBr($output);
 
-			return $output;
-		}, $markdown);
+				return $output;
+			}, $markdown);
+		}
 
 		$markdown = preg_replace('/^\d+\. (.*)$/m', "<ol><li>$1</li></ol>\n", $markdown);
 
@@ -336,7 +377,7 @@
 		}
 
 		$markdownContent = file_get_contents($filePath);
-		$htmlContent = convert_markdown_to_html($markdownContent);
+		$htmlContent = convert_markdown_to_html($markdownContent, true);
 
 		echo $htmlContent;
 	}

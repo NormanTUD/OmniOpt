@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/tests/cli_guard.php';
 /**
  * Additional automated unit tests for .gui PHP functions.
  * Covers functions that are not (yet) exercised in tests.php

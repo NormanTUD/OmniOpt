@@ -8,13 +8,16 @@
 		// Allow nested paths (e.g. single_runs/<jobid>/<file>) which the new
 		// share protocol stores under single_runs/.  Reject traversal etc.
 		$filename = validate_param("filename", "/^[a-zA-Z0-9\._\/]+$/", "Invalid filename");
-		if(strpos($filename, "..") !== false || strpos($filename, "\\") !== false || strpos($filename, "\0") !== false) {
+		if(share_validate_relative_path($filename) === null) {
 			respond_with_error("Invalid filename");
 		}
 		$run_folder_without_shares = build_run_folder_path($user_id, $experiment_name, $run_nr);
 		$run_folder = $GLOBALS["sharesPath"]."/$run_folder_without_shares";
 
 		validate_directory($run_folder);
+		if (is_link(rtrim($run_folder, "/")) || !share_path_is_within($run_folder, $GLOBALS["sharesPath"])) {
+			respond_with_error("Invalid run folder");
+		}
 
 		// Fallback: unpack bundle.zip if the requested file isn't there yet.
 		if (!file_exists("$run_folder/$filename")) {
@@ -35,7 +38,7 @@
 			$server_convert_max_bytes = 256 * 1024;
 			$max_control_chars = 2000;
 			$size = filesize($path);
-			$raw = isset($_GET["raw"]) && $_GET["raw"] !== "0";
+			$raw = isset($_GET["raw"]) && (!is_string($_GET["raw"]) || $_GET["raw"] !== "0");
 
 			if($raw || $size > $max_bytes) {
 				$fh = @fopen($path, "rb");

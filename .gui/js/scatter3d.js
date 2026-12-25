@@ -38,7 +38,12 @@ function plotScatter3d() {
 	if (result_names.length > 1) {
 		select3d = document.createElement("select");
 		select3d.id = "select3dScatter";
-		select3d.innerHTML = result_names.map(name => `<option value="${name}">${name}</option>`).join("");
+		result_names.forEach(function (name) {
+			var option = document.createElement("option");
+			option.value = name;
+			option.textContent = name;
+			select3d.appendChild(option);
+		});
 		controlsDiv.appendChild(select3d);
 	}
 

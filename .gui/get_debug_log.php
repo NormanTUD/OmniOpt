@@ -9,6 +9,9 @@
 		$run_folder = $GLOBALS["sharesPath"]."/$run_folder_without_shares";
 
 		validate_directory($run_folder);
+		if (is_link(rtrim($run_folder, "/")) || !share_path_is_within($run_folder, $GLOBALS["sharesPath"])) {
+			respond_with_error("Invalid run folder");
+		}
 
 		// Fallback: unpack bundle.zip if the requested log isn't there yet.
 		if (!file_exists("$run_folder/log")) {
@@ -39,7 +42,23 @@
 			return "Error loading the file: It is not ascii or utf8";
 		}
 
-		$fileContent = file_get_contents($filename);
+		$max_bytes = 16 * 1024 * 1024;
+		$size = @filesize($filename);
+		if ($size !== false && $size > $max_bytes) {
+			$fh = @fopen($filename, "rb");
+			if (!$fh) {
+				return "Error loading the file!";
+			}
+			fseek($fh, -$max_bytes, SEEK_END);
+			$fileContent = stream_get_contents($fh);
+			fclose($fh);
+			if ($fileContent === false) {
+				return "Error loading the file!";
+			}
+			$fileContent = "... [debug log truncated to the last " . round($max_bytes / (1024 * 1024)) . " MiB] ...\n" . $fileContent;
+		} else {
+			$fileContent = file_get_contents($filename);
+		}
 
 		if ($fileContent === false) {
 			return "Error loading the file!";

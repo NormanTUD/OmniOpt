@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/tests/cli_guard.php';
 /**
  * Automated Unit Tests for share_functions.php and _functions.php
  */

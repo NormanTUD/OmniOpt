@@ -86,18 +86,21 @@
 	$bash_lines[] = '';
 
 	foreach ($pip_requirements as $index => $req) {
+	    $safe_display_req = str_replace(['\\', '"', '$', '`'], ['\\\\', '\\"', '\\$', '\\`'], $req);
+	    $safe_pkgname = strtolower(preg_replace('/[^a-zA-Z0-9_\[\]-]/', '', $req));
+	    $safe_pkgname_without_brackets = strtolower(preg_replace('/[^a-zA-Z0-9_-]/', '', preg_replace('/\[.*/', '', $req)));
 	    $bash_lines[] = 'current=' . ($index + 1);
-	    $bash_lines[] = 'pkgname="' . strtolower(preg_replace('/[^a-zA-Z0-9_\[\]-]/', '', $req)) . '"';
-	    $bash_lines[] = 'pkgname_without_brackets="' . strtolower(preg_replace('/\[.*/', '', $req)) . '"';
+	    $bash_lines[] = 'pkgname="' . $safe_pkgname . '"';
+	    $bash_lines[] = 'pkgname_without_brackets="' . $safe_pkgname_without_brackets . '"';
 	    $bash_lines[] = 'clear_line';
 	    $bash_lines[] = 'if echo "$installed" | grep -qx "$pkgname_without_brackets"; then';
-	    $bash_lines[] = '  echo -ne "$(progress_bar) ${GREEN}✔ Already installed: ' . $req . ' ($current/$total)${NC}"';
+	    $bash_lines[] = '  echo -ne "$(progress_bar) ${GREEN}✔ Already installed: ' . $safe_display_req . ' ($current/$total)${NC}"';
 	    $bash_lines[] = 'else';
-	    $bash_lines[] = '  echo -ne "$(progress_bar) ${GREEN}→ Installing ' . $req . ' ($current/$total)$(estimate_time)"';
+	    $bash_lines[] = '  echo -ne "$(progress_bar) ${GREEN}→ Installing ' . $safe_display_req . ' ($current/$total)$(estimate_time)"';
 	    $bash_lines[] = '  if PYTHONWARNINGS="ignore::DeprecationWarning" pip install -q ' . escapeshellarg($req) . '; then';
-	    $bash_lines[] = '    echo -ne "$(progress_bar) ${GREEN}✔ Installed: ' . $req . ' ($current/$total)${NC}"';
+	    $bash_lines[] = '    echo -ne "$(progress_bar) ${GREEN}✔ Installed: ' . $safe_display_req . ' ($current/$total)${NC}"';
 	    $bash_lines[] = '  else';
-	    $bash_lines[] = '    echo -e "${RED}✘ Failed: ' . $req . ' ($current/$total)${NC}"';
+	    $bash_lines[] = '    echo -e "${RED}✘ Failed: ' . $safe_display_req . ' ($current/$total)${NC}"';
 	    $bash_lines[] = '    failed+=(' . escapeshellarg($req) . ')';
 	    $bash_lines[] = '    exit 1';
 	    $bash_lines[] = '  fi';
@@ -116,6 +119,7 @@
 	$bash_script = implode("\n", $bash_lines);
 
 	header('Content-Type: application/bash');
+	header('X-Content-Type-Options: nosniff');
 ?>
 #!/usr/bin/env bash -i
 

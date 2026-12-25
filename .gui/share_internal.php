@@ -1,4 +1,7 @@
 <?php
+	header("Content-Type: text/plain; charset=utf-8");
+	header("X-Content-Type-Options: nosniff");
+
 	include("globals.php");
 
 	ini_set('memory_limit', '512M');
@@ -7,10 +10,20 @@
 	include_once "share_functions.php";
 
 	$port = $_SERVER["SERVER_PORT"] ?? 80;
-	$scheme = ($port == 443) ? "https" : "http";
+	$port = is_scalar($port) ? (string)$port : "80";
+	if (!preg_match('/^[0-9]{1,5}$/', $port)) {
+		$port = "80";
+	}
+	$scheme = ($port === "443") ? "https" : "http";
 	$host = $_SERVER["SERVER_NAME"] ?? "localhost";
-	$portPart = ($port != 80 && $port != 443) ? ":$port" : "";
-	$script = $_SERVER["SCRIPT_NAME"];
+	if (!is_string($host) || !preg_match('/^[A-Za-z0-9.-]+$/', $host)) {
+		$host = "localhost";
+	}
+	$portPart = ($port !== "80" && $port !== "443") ? ":$port" : "";
+	$script = $_SERVER["SCRIPT_NAME"] ?? "/share_internal.php";
+	if (!is_string($script) || !preg_match('#^/[A-Za-z0-9_./-]*$#', $script)) {
+		$script = "/share_internal.php";
+	}
 
 	$BASEURL = dirname("$scheme://$host$portPart$script");
 
@@ -130,6 +143,8 @@
 	// ---------------------------------------------------------------------
 	$OO_MANIFEST_SCHEMA_VERSION = "1.0";
 	$OO_MAX_FILE_SIZE = 1 << 30; // 1 GiB
+	$OO_MAX_TOTAL_SIZE = 2 * (1 << 30); // 2 GiB per upload
+	$OO_MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
 	$manifest = null;
 	// is_uploaded_file() requires PHP CGI/FPM SAPI; PHP's built-in dev
@@ -139,17 +154,25 @@
 	// ``filename=`` field there; mod_php always uses $_FILES).
 	$manifest_tmp = $_FILES["manifest"]["tmp_name"] ?? null;
 	$manifest_post = $_POST["manifest"] ?? null;
-	if (($manifest_tmp && file_exists($manifest_tmp)) || is_string($manifest_post)) {
+	if ((is_string($manifest_tmp) && $manifest_tmp !== "" && file_exists($manifest_tmp)) || is_string($manifest_post)) {
 		if (!class_exists("ZipArchive")) {
 			print("Error: server is missing the PHP zip extension; manifest protocol unavailable.\n");
 			exit(1);
 		}
-		if ($manifest_tmp && file_exists($manifest_tmp)) {
+		if (is_string($manifest_tmp) && $manifest_tmp !== "" && file_exists($manifest_tmp)) {
+			if (filesize($manifest_tmp) > $OO_MAX_MANIFEST_BYTES) {
+				print("Error: manifest is too large.\n");
+				exit(1);
+			}
 			$manifest_raw = file_get_contents($manifest_tmp);
 		} else {
 			$manifest_raw = $manifest_post;
+			if (strlen($manifest_raw) > $OO_MAX_MANIFEST_BYTES) {
+				print("Error: manifest is too large.\n");
+				exit(1);
+			}
 		}
-		$manifest = json_decode($manifest_raw, true);
+		$manifest = is_string($manifest_raw) ? json_decode($manifest_raw, true) : null;
 		if (!is_array($manifest)) {
 			print("Error: manifest is not valid JSON.\n");
 			exit(1);
@@ -162,8 +185,8 @@
 				exit(1);
 			}
 		}
-		if ($manifest["schema_version"] !== $OO_MANIFEST_SCHEMA_VERSION) {
-			print("Error: unsupported manifest schema_version " . $manifest["schema_version"] . "\n");
+		if (!is_string($manifest["schema_version"]) || $manifest["schema_version"] !== $OO_MANIFEST_SCHEMA_VERSION) {
+			print("Error: unsupported manifest schema_version\n");
 			exit(1);
 		}
 		// The manifest may override user_id / experiment_name / update / password
@@ -248,6 +271,7 @@
 		$valid_names = [];
 		$seen_names = [];
 		$seen_archive_paths = [];
+		$total_declared_size = 0;
 		foreach ($manifest["files"] as $entry) {
 			if (!is_array($entry)) {
 				print("Error: invalid file entry\n");
@@ -268,16 +292,21 @@
 				print("Error: unsafe file name\n");
 				exit(1);
 			}
+			if (share_is_blocked_upload_filename($safe_archive_path) || share_is_blocked_upload_filename($safe_name)) {
+				print("Error: file type is not allowed\n");
+				exit(1);
+			}
 			if (isset($seen_names[$safe_name]) || isset($seen_archive_paths[$safe_archive_path])) {
 				print("Error: duplicate file entry\n");
 				exit(1);
 			}
 			$seen_names[$safe_name] = true;
 			$seen_archive_paths[$safe_archive_path] = true;
-			if (!is_int($size) || $size < 0 || $size > $OO_MAX_FILE_SIZE) {
-				print("Error: bad size $size for $archive_path\n");
+			if (!is_int($size) || $size < 0 || $size > $OO_MAX_FILE_SIZE || $total_declared_size + $size > $OO_MAX_TOTAL_SIZE) {
+				print("Error: bad size for file entry\n");
 				exit(1);
 			}
+			$total_declared_size += $size;
 			if (!is_string($sha256) || !preg_match('/^[a-f0-9]{64}$/', $sha256)) {
 				print("Error: bad sha256 for $archive_path\n");
 				exit(1);
@@ -372,9 +401,10 @@
 	}
 
 	if ($uuid_folder && file_exists("$uuid_folder/password.sha256")) {
-		$stored_hash = trim((string) file_get_contents("$uuid_folder/password.sha256"));
-		$provided_hash = hash("sha256", (string) get_get("password"));
-		if (!hash_equals($stored_hash, $provided_hash)) {
+		$password_file = "$uuid_folder/password.sha256";
+		$password_size = @filesize($password_file);
+		$stored_hash = ($password_size !== false && $password_size <= 256) ? trim((string) file_get_contents($password_file)) : "";
+		if ($stored_hash === "" || !share_password_hash_matches($stored_hash, (string) get_get("password"))) {
 			print("Error: The password you provided does not match the password of this job. Even for updating job on live-share, the password is required.");
 			exit(1);
 		}

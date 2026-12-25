@@ -354,11 +354,39 @@
 			return null;
 		}
 		foreach (explode("/", $path) as $part) {
-			if ($part === "" || $part === "." || $part === "..") {
+			if ($part === "" || $part[0] === ".") {
 				return null;
 			}
 		}
 		return $path;
+	}
+
+	function share_is_blocked_upload_filename($filename) {
+		if (!is_string($filename) || $filename === "") {
+			return true;
+		}
+		$base = strtolower(basename($filename));
+		if ($base === "" || $base[0] === ".") {
+			return true;
+		}
+		$ext = strtolower(pathinfo($base, PATHINFO_EXTENSION));
+		$blocked_names = ["password.sha256", "hash.md5"];
+		$blocked_extensions = ["php", "phtml", "phar", "php3", "php4", "php5", "php7", "php8", "pht", "phps", "inc", "cgi", "shtml", "ini", "htaccess", "sha256"];
+		if (in_array($base, $blocked_names, true) || in_array($ext, $blocked_extensions, true)) {
+			return true;
+		}
+		return (bool)preg_match('/\.(?:php\d*|phtml|phar|pht|phps|inc|cgi|shtml|ini|htaccess)(?:\.|$)/i', $base);
+	}
+
+	function share_password_hash_matches($stored_hash, $candidate) {
+		if (!is_string($stored_hash) || $stored_hash === "" || !is_string($candidate)) {
+			return false;
+		}
+		$candidate_hash = hash("sha256", $candidate);
+		if (preg_match('/^\$(?:2[aby]|argon2)/', $stored_hash)) {
+			return password_verify($candidate_hash, $stored_hash);
+		}
+		return hash_equals($stored_hash, $candidate_hash);
 	}
 
 	function share_path_is_within($path, $directory) {
@@ -707,9 +735,11 @@
 
 	function copy_id_to_clipboard_string($id, $filename) {
 		$filename = basename($filename);
+		$safe_id = my_htmlentities(addslashes((string)$id));
+		$safe_filename = my_htmlentities(addslashes((string)$filename));
 
-		$str = "<br><button class='copy_clipboard_button' onclick='copy_to_clipboard_from_id(\"".$id."\")'><img src='i/clipboard.svg' style='height: 1em'> Copy raw data to clipboard</button>\n";
-		$str .= "<button onclick='download_as_file(\"".$id."\", \"".my_htmlentities($filename)."\")'><img src='i/download.svg' style='height: 1em'> Download &raquo;".my_htmlentities($filename)."&laquo; as file</button>\n";
+		$str = "<br><button class='copy_clipboard_button' onclick='copy_to_clipboard_from_id(\"".$safe_id."\")'><img src='i/clipboard.svg' style='height: 1em'> Copy raw data to clipboard</button>\n";
+		$str .= "<button onclick='download_as_file(\"".$safe_id."\", \"".$safe_filename."\")'><img src='i/download.svg' style='height: 1em'> Download &raquo;".$safe_filename."&laquo; as file</button>\n";
 
 		return $str;
 	}
@@ -1083,6 +1113,10 @@
 	}
 
 	function sanitize_safe_html($html) {
+		if (!is_string($html)) {
+			return "";
+		}
+
 		$allowed_tags = ['img', 'span', 'b', 'i', 'u', 'pre', 'code', 'br'];
 		$allowed_attrs = ['src', 'class', 'style'];
 
@@ -1105,94 +1139,114 @@
 			'display'
 		];
 
-		$html = preg_replace_callback(
-			'#<\s*(/?)\s*([a-z0-9]+)([^<>]*?)(/?)\s*>#i',
-			function ($matches) use ($allowed_tags, $allowed_attrs, $allowed_css_properties) {
-				$closing_slash = $matches[1];
-				$tag_name = strtolower($matches[2]);
-				$attrs_string = $matches[3];
-				$self_closing_slash = $matches[4];
+		$html = preg_replace('/<!--.*?-->/s', '', $html);
+		$placeholder_prefix = "\x1A" . bin2hex(random_bytes(8)) . "_";
+		$tags = [];
 
-				if (!in_array($tag_name, $allowed_tags)) {
-					return '';
-				}
+		$sanitize_pass = function ($input) use (&$tags, $placeholder_prefix, $allowed_tags, $allowed_attrs, $allowed_css_properties) {
+			return preg_replace_callback(
+				'#<\s*(/?)\s*([a-z0-9]+)([^<>]*?)(/?)\s*>#i',
+				function ($matches) use (&$tags, $placeholder_prefix, $allowed_tags, $allowed_attrs, $allowed_css_properties) {
+					$closing_slash = $matches[1];
+					$tag_name = strtolower($matches[2]);
+					$attrs_string = $matches[3];
+					$self_closing_slash = $matches[4];
 
-				if ($closing_slash === '/') {
-					return '</' . $tag_name . '>';
-				}
-
-				$safe_attrs = '';
-
-				preg_match_all('/([a-z0-9\-\:_]+)\s*=\s*(["\'])(.*?)\2/si', $attrs_string, $attr_matches, PREG_SET_ORDER);
-				foreach ($attr_matches as $attr) {
-					$attr_name = strtolower($attr[1]);
-					$attr_value = $attr[3];
-
-					if (!in_array($attr_name, $allowed_attrs)) {
-						continue;
+					if (!in_array($tag_name, $allowed_tags, true)) {
+						return '';
 					}
 
-					if ($attr_name === 'src') {
-						if (!preg_match('#^(https?|data):#i', $attr_value)) {
-							continue;
+					$tag = '';
+					if ($closing_slash === '/') {
+						$tag = '</' . $tag_name . '>';
+					} else {
+						$safe_attrs = '';
+						preg_match_all('/([a-z0-9\-\:_]+)\s*=\s*(["\'])(.*?)\2/si', $attrs_string, $attr_matches, PREG_SET_ORDER);
+
+						foreach ($attr_matches as $attr) {
+							$attr_name = strtolower($attr[1]);
+							$attr_value = $attr[3];
+
+							if (!in_array($attr_name, $allowed_attrs, true)) {
+								continue;
+							}
+
+							$decoded_value = html_entity_decode($attr_value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+							if ($attr_name === 'src') {
+								$trimmed_src = trim($decoded_value);
+								if (!preg_match('#^(https?://|data:image/(?:png|jpeg|jpg|gif|webp);base64,)#i', $trimmed_src)) {
+									continue;
+								}
+							}
+
+							if ($attr_name === 'style') {
+								$clean_styles = [];
+								$style_parts = explode(';', $decoded_value);
+								foreach ($style_parts as $style_part) {
+									$style_part = trim($style_part);
+									if ($style_part === '') {
+										continue;
+									}
+
+									if (!preg_match('/^([a-z\-]+)\s*:\s*(.+)$/i', $style_part, $style_match)) {
+										continue;
+									}
+
+									$css_prop = strtolower(trim($style_match[1]));
+									$css_val = trim($style_match[2]);
+
+									if (!in_array($css_prop, $allowed_css_properties, true)) {
+										continue;
+									}
+
+									if (preg_match('#expression\s*\(|javascript:|vbscript:|url\s*\(|@import|behavior\s*:|binding\s*:#i', $css_val)) {
+										continue;
+									}
+
+									$clean_styles[] = $css_prop . ': ' . htmlspecialchars($css_val, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+								}
+
+								if (!empty($clean_styles)) {
+									$safe_attrs .= ' style="' . implode('; ', $clean_styles) . ';"';
+								}
+								continue;
+							}
+
+							$safe_value = htmlspecialchars($attr_value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+							$safe_attrs .= ' ' . $attr_name . '="' . $safe_value . '"';
+						}
+
+						if ($self_closing_slash === '/' || in_array($tag_name, ['br', 'img'], true)) {
+							$tag = '<' . $tag_name . $safe_attrs . ' />';
+						} else {
+							$tag = '<' . $tag_name . $safe_attrs . '>';
 						}
 					}
 
-					if ($attr_name === 'style') {
-						$clean_styles = [];
+					$key = $placeholder_prefix . count($tags) . "\x1A";
+					$tags[$key] = $tag;
+					return $key;
+				},
+				$input
+			);
+		};
 
-						// Split style string into individual declarations
-						$style_parts = explode(';', $attr_value);
-						foreach ($style_parts as $style_part) {
-							$style_part = trim($style_part);
-							if (empty($style_part)) {
-								continue;
-							}
+		for ($pass = 0; $pass < 10; $pass++) {
+			$previous = $html;
+			$html = $sanitize_pass($html);
+			if ($html === $previous) {
+				break;
+			}
+		}
 
-							if (!preg_match('/^([a-z\-]+)\s*:\s*(.+)$/i', $style_part, $style_match)) {
-								continue;
-							}
-
-							$css_prop = strtolower(trim($style_match[1]));
-							$css_val = trim($style_match[2]);
-
-							// Skip disallowed properties
-							if (!in_array($css_prop, $allowed_css_properties)) {
-								continue;
-							}
-
-							// Reject dangerous values
-							if (preg_match('#expression\s*\(|javascript:|url\s*\(\s*[\'"]?\s*javascript:#i', $css_val)) {
-								continue;
-							}
-
-							$clean_styles[] = $css_prop . ': ' . htmlspecialchars($css_val, ENT_QUOTES);
-						}
-
-						if (!empty($clean_styles)) {
-							$safe_value = implode('; ', $clean_styles) . ';';
-							$safe_attrs .= ' style="' . $safe_value . '"';
-						}
-
-						continue;
-					}
-
-					$safe_value = htmlspecialchars($attr_value, ENT_QUOTES);
-					$safe_attrs .= ' ' . $attr_name . '="' . $safe_value . '"';
-				}
-
-				if ($self_closing_slash === '/' || in_array($tag_name, ['br', 'img'])) {
-					return '<' . $tag_name . $safe_attrs . ' />';
-				}
-
-				return '<' . $tag_name . $safe_attrs . '>';
-			},
-			$html
-		);
+		$html = htmlspecialchars($html, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+		if (!empty($tags)) {
+			$html = strtr($html, $tags);
+		}
 
 		return $html;
 	}
-
 	function remove_duplicate_log_lines($contents) {
 		$lines = preg_split("/\r\n|\n|\r/", $contents);
 		$result = [];
@@ -1259,6 +1313,7 @@
 			if(!$remove_ansi_colors) {
 				$contents = remove_ansi_colors($contents);
 			} else {
+				$contents = htmlspecialchars($contents, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 				$ansi_to_htmled = ansi_to_html($contents);
 				$contents = remove_ansi_escape_sequences($ansi_to_htmled);
 			}
@@ -1935,7 +1990,9 @@
 		foreach ($files as $file) {
 			if (preg_match('/^(\d+)_0_log\.out$/', $file, $matches)) {
 				$nr = $matches[1];
-				$log_files[$nr] = $file;
+				if (!is_link("$run_dir/$file") && is_file("$run_dir/$file")) {
+					$log_files[$nr] = $file;
+				}
 			}
 		}
 
@@ -1945,13 +2002,13 @@
 		$single_runs_dir = $run_dir . '/single_runs';
 		if (is_dir($single_runs_dir)) {
 			foreach (scandir($single_runs_dir) ?: [] as $job_dir) {
-				if ($job_dir === '.' || $job_dir === '..') continue;
+				if ($job_dir === '.' || $job_dir === '..' || !preg_match('/^[A-Za-z0-9_.-]+$/', $job_dir)) continue;
 				$path = $single_runs_dir . '/' . $job_dir;
-				if (!is_dir($path)) continue;
+				if (is_link($path) || !is_dir($path)) continue;
 				foreach (scandir($path) ?: [] as $file) {
 					if (preg_match('/^(\d+)_0_log\.out$/', $file, $matches)) {
 						$nr = $matches[1];
-						if (!isset($log_files[$nr])) {
+						if (!isset($log_files[$nr]) && !is_link("$path/$file") && is_file("$path/$file")) {
 							$log_files[$nr] = 'single_runs/' . $job_dir . '/' . $file;
 						}
 					}
@@ -2119,7 +2176,8 @@
 			return;
 		}
 
-		$sort = isset($_GET['sort']) ? $_GET['sort'] : 'time_desc';
+		$allowed_sorts = ["time_asc", "time_desc", "nr_asc", "nr_desc"];
+		$sort = isset($_GET['sort']) && is_string($_GET['sort']) && in_array($_GET['sort'], $allowed_sorts, true) ? $_GET['sort'] : 'time_desc';
 
 		echo get_sort_options();
 
@@ -2256,9 +2314,10 @@
 	}
 
 	function get_sort_options() {
-		$sort = isset($_GET['sort']) ? $_GET['sort'] : 'time_desc';
+		$allowed_sorts = ["time_asc", "time_desc", "nr_asc", "nr_desc"];
+		$sort = isset($_GET['sort']) && is_string($_GET['sort']) && in_array($_GET['sort'], $allowed_sorts, true) ? $_GET['sort'] : 'time_desc';
 
-		$currentUrl = $_SERVER['REQUEST_URI'];
+		$currentUrl = isset($_SERVER['REQUEST_URI']) && is_string($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '';
 		$urlParts = parse_url($currentUrl);
 		parse_str($urlParts['query'] ?? '', $queryParams);
 		unset($queryParams['sort']);
@@ -2562,29 +2621,38 @@
 
 				$trial_index_or_nr = extract_trial_index($file_as_string, $nr);
 
-				$tabname = "$trial_index_or_nr$brackets_string $checkmark";
+				$tab_text = "$trial_index_or_nr$brackets_string";
+				$safe_tab_text = htmlspecialchars($tab_text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+				$tabname = "$safe_tab_text $checkmark";
 
 				$data_array = [
-					"trial_index=$nr",
-					"trial_index_or_nr=$trial_index_or_nr",
-					"exit_code=$exit_code_from_file",
-					"runtime=$runtime",
-					"status=$status"
+					"trial_index" => (string)$nr,
+					"trial_index_or_nr" => (string)$trial_index_or_nr,
+					"exit_code" => (string)$exit_code_from_file,
+					"runtime" => (string)$runtime,
+					"status" => (string)$status
 				];
 
 				if (!empty($result_names)) {
 					foreach ($result_names as $name) {
 						if (isset($results_dict[$name])) {
-							$data_array[] = "$name={$results_dict[$name]}";
+							$data_array[(string)$name] = (string)$results_dict[$name];
 						}
 					}
 				}
 
-				$data = " data-".implode(" data-", $data_array);
+				$data_parts = [];
+				foreach ($data_array as $data_key => $data_value) {
+					$safe_data_key = preg_replace('/[^A-Za-z0-9_.-]/', '_', (string)$data_key);
+					$safe_data_value = preg_replace('/[^A-Za-z0-9_.:-]/', '_', (string)$data_value);
+					$data_parts[] = 'data-' . $safe_data_key . '=' . $safe_data_value;
+				}
+				$data = " " . implode(" ", $data_parts);
 
 				$aria_selected_= $i == 0 ? 'aria-selected="true"' : '';
+				$safe_file = htmlspecialchars(addslashes((string)$file), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-				$output .= '<button '.$data.' onclick="load_log_file('.$i.', \''.$file.'\')" role="tab" '.$aria_selected_.' aria-controls="single_run_'.$i.'">'.$tabname."</button>\n";
+				$output .= '<button '.$data.' onclick="load_log_file('.$i.', \''.$safe_file.'\')" role="tab" '.$aria_selected_.' aria-controls="single_run_'.$i.'">'.$tabname."</button>\n";
 				$i++;
 			}
 		}
@@ -2970,16 +3038,20 @@
 			handle_jit_security_error($t);
 		}
 
-		$glob_str = $GLOBALS["sharesPath"]."/$user_id/$experiment_name/*/state_files/run_uuid";
+		$base_dir = $GLOBALS["sharesPath"]."/$user_id/$experiment_name";
+		$glob_str = $base_dir."/*/state_files/run_uuid";
 		$files = glob($glob_str);
 		if ($files === false) $files = [];
 		// Fallback: older shares may have stored it at the top level.
-		$files = array_merge($files, glob($GLOBALS["sharesPath"]."/$user_id/$experiment_name/*/run_uuid") ?: []);
+		$files = array_merge($files, glob($base_dir."/*/run_uuid") ?: []);
 
 		if (empty($files)) return null;
 
 		foreach ($files as $file) {
-			$rawContent = file_get_contents($file);
+			if (is_link($file) || !is_file($file)) continue;
+			$file_size = @filesize($file);
+			if ($file_size === false || $file_size > 4096) continue;
+			$rawContent = file_get_contents($file, false, null, 0, 4096);
 			if ($rawContent === false) continue;
 
 			// SAFE ALTERNATIVE: Use str_replace/trim instead of preg_replace
@@ -2990,10 +3062,13 @@
 				// File is at <run>/state_files/run_uuid or <run>/run_uuid.
 				// Go up to the run folder (the numeric directory).
 				$parent = dirname($file);
-				if (basename($parent) === "state_files") {
-					return dirname($parent);
+				$run_dir = (basename($parent) === "state_files") ? dirname($parent) : $parent;
+				if (is_link($run_dir) || !is_dir($run_dir)
+					|| !share_path_is_within($run_dir, $base_dir)
+					|| !share_path_is_within($run_dir, $GLOBALS["sharesPath"])) {
+					continue;
 				}
-				return $parent;
+				return $run_dir;
 			}
 		}
 
@@ -3017,10 +3092,18 @@
 	}
 
 	function delete_folder($folder) {
+		if (is_link($folder)) {
+			return my_unlink($folder);
+		}
 		$files = array_diff(scandir($folder), array('.', '..'));
 
 		foreach ($files as $file) {
-			(is_dir("$folder/$file")) ? delete_folder("$folder/$file") : my_unlink("$folder/$file");
+			$child = "$folder/$file";
+			if (is_link($child) || !is_dir($child)) {
+				my_unlink($child);
+			} else {
+				delete_folder($child);
+			}
 		}
 
 		return rmdir($folder);
@@ -3036,17 +3119,26 @@
 			handle_jit_security_error($t);
 		}
 
-		$glob_str = $GLOBALS["sharesPath"]."/$user_id/$experiment_name/*";
+		$base_dir = $GLOBALS["sharesPath"]."/$user_id/$experiment_name";
+		$glob_str = $base_dir."/*";
 		$candidates = glob($glob_str);
 		if ($candidates === false || empty($candidates)) {
+			return null;
+		}
+
+		$candidates = array_values(array_filter($candidates, function($candidate) use ($base_dir) {
+			return is_dir($candidate) && !is_link($candidate)
+				&& share_path_is_within($candidate, $base_dir)
+				&& share_path_is_within($candidate, $GLOBALS["sharesPath"]);
+		}));
+		if (empty($candidates)) {
 			return null;
 		}
 
 		usort($candidates, function($a, $b) {
 			return filemtime($b) <=> filemtime($a);
 		});
-		$latest = $candidates[0];
-		return is_dir($latest) ? $latest : null;
+		return $candidates[0];
 	}
 
 	function create_new_folder($user_id, $experiment_name) {
@@ -3122,7 +3214,14 @@
 
 		foreach ($files as $file) {
 			try {
-				$file_content = file_get_contents($file);
+				if (is_link($file) || !is_file($file)) {
+					continue;
+				}
+				$file_size = @filesize($file);
+				if ($file_size === false || $file_size > 4096) {
+					continue;
+				}
+				$file_content = file_get_contents($file, false, null, 0, 4096);
 
 				if ($file_content === $new_upload_md5) {
 					return [true, dirname($file)];
@@ -3173,7 +3272,9 @@
 
 		$probe_dir = $GLOBALS["sharesPath"]."/$user_id/$experiment_name/$run_nr";
 
-		if($run_nr != "" && is_dir($probe_dir) && share_path_is_within($probe_dir, $GLOBALS["sharesPath"]."/$user_id/$experiment_name")) {
+		if($run_nr != "" && is_dir($probe_dir) && !is_link($probe_dir)
+			&& share_path_is_within($probe_dir, $GLOBALS["sharesPath"]."/$user_id/$experiment_name")
+			&& share_path_is_within($probe_dir, $GLOBALS["sharesPath"])) {
 			return $probe_dir;
 		}
 
@@ -3184,6 +3285,10 @@
 		if (!$_uuid_folder) {
 			$userFolder = create_new_folder($user_id, $experiment_name);
 		} else {
+			if (!is_string($_uuid_folder) || is_link($_uuid_folder) || !is_dir($_uuid_folder)
+				|| !share_path_is_within($_uuid_folder, $GLOBALS["sharesPath"])) {
+				return null;
+			}
 			$userFolder = $_uuid_folder;
 		}
 
@@ -3216,6 +3321,26 @@
 		}
 
 		foreach ($offered_files as $offered_file) {
+			$check_file = $offered_file["file"] ?? null;
+			$check_name = $offered_file["filename"] ?? null;
+			if (!$check_file || !is_string($check_name) || !file_exists($check_file) || !filesize($check_file)) {
+				continue;
+			}
+			$safe_check_name = share_validate_relative_path($check_name);
+			if ($safe_check_name === null) {
+				echo "Error sharing the job. Invalid file name.\n";
+				exit(1);
+			}
+			if (preg_match("/\.svg$/i", $safe_check_name)) {
+				$safe_check_name = "profile_svg";
+			}
+			if (share_is_blocked_upload_filename($safe_check_name)) {
+				echo "Error sharing the job. This file type is not allowed.\n";
+				exit(1);
+			}
+		}
+
+		foreach ($offered_files as $offered_file) {
 			$file = $offered_file["file"];
 			$filename = $offered_file["filename"];
 
@@ -3233,9 +3358,7 @@
 							$filename = "profile_svg";
 						}
 
-						$lower_name = strtolower(basename($filename));
-						$ext = strtolower(pathinfo($lower_name, PATHINFO_EXTENSION));
-						if ($lower_name === ".htaccess" || in_array($ext, ["php", "phtml", "phar", "php3", "php4", "php5", "php7", "php8", "pht", "cgi"], true)) {
+						if (share_is_blocked_upload_filename($filename)) {
 							echo "Error sharing the job. This file type is not allowed.\n";
 							exit(1);
 						}
@@ -3343,7 +3466,8 @@
 		$get_password = "";
 
 		if(isset($_GET["password"]) && is_scalar($_GET["password"]) && (string)$_GET["password"] !== "") {
-			$get_password = hash("sha256", (string)$_GET["password"]);
+			$candidate_hash = hash("sha256", (string)$_GET["password"]);
+			$get_password = function_exists("password_hash") ? password_hash($candidate_hash, PASSWORD_DEFAULT) : $candidate_hash;
 		}
 
 		if ($found_hash_file && is_null($update_uuid)) {
@@ -3361,7 +3485,7 @@
 				$second_message = $first_message;
 			}
 
-			if($get_password) {
+			if($get_password && !file_exists($password_hash_file)) {
 				file_put_contents($password_hash_file, $get_password, LOCK_EX);
 			}
 
@@ -3389,29 +3513,32 @@
 	}
 
 	function rrmdir($dir) {
+		if (is_link($dir)) {
+			return my_unlink($dir);
+		}
 		if (is_dir($dir)) {
 			$objects = scandir($dir);
 
 			foreach ($objects as $object) {
 				if ($object != '.' && $object != '..') {
 					$object_path = $dir.'/'.$object;
-					if (filetype($object_path) == 'dir') {
-						rrmdir($object_path);
-					} else {
-						if (file_exists($object_path)) {
+					if (is_link($object_path) || filetype($object_path) != 'dir') {
+						if (file_exists($object_path) || is_link($object_path)) {
 							try {
 								my_unlink($object_path);
 							} catch (Exception $e) {
-								error_log("\nAn exception occured trying to move $file to $userFolder/$filename: $e\n");
+								error_log("An exception occurred while deleting $object_path: " . $e->getMessage());
 							}
 						}
+					} else {
+						rrmdir($object_path);
 					}
 				}
 			}
 
 			reset($objects);
 
-			if(is_dir($dir)) {
+			if(is_dir($dir) && !is_link($dir)) {
 				rmdir($dir);
 			}
 		}
@@ -3734,7 +3861,7 @@
 		$svg_icon = get_icon_html("export.svg");
 
 		if(!isset($_GET["export"])) {
-			$export_url = add_param_to_current_url('export', '1');
+			$export_url = htmlspecialchars(add_param_to_current_url('export', '1'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 			$tabs["{$svg_icon}Export"] = [
 				'id' => 'tab_export',
@@ -3752,6 +3879,9 @@
 		$json_data_str = "";
 		if(count($GLOBALS["json_data"])) {
 			foreach ($GLOBALS["json_data"] as $json_name => $json_data) {
+				if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', (string)$json_name)) {
+					continue;
+				}
 				if(!preg_match("/gpu/", $json_name)) {
 					$json_data_str .= "var $json_name = " . implode("\n", array_map(fn($i, $l) => $i === 0 ? $l : "$l", array_keys(explode("\n", json_encode($json_data, JSON_PRETTY_PRINT | $json_flags))), explode("\n", json_encode($json_data, JSON_PRETTY_PRINT | $json_flags)))) . ";\n";
 				}
@@ -3814,13 +3944,14 @@
 		$share_css = generate_css_style_tag("css/share.css");
 		$style_css = generate_css_style_tag("style.css");
 		$xp_css = generate_css_style_tag("css/xp.css");
+		$safe_run_dir = htmlspecialchars((string)$run_dir, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 		$export_content = "<!DOCTYPE html>
 <html lang='en'>
 	<head>
 		<meta charset='UTF-8'>
 		<meta name='viewport' content='width=device-width, initial-scale=1.0'>
-		<title>Exported &raquo;$run_dir&laquo; from OmniOpt2-Share</title>
+		<title>Exported &raquo;$safe_run_dir&laquo; from OmniOpt2-Share</title>
 		<script src='https://code.jquery.com/jquery-3.7.1.js'></script>
 		<script src='https://cdnjs.cloudflare.com/ajax/libs/gridjs/6.2.0/gridjs.production.min.js'></script>
 		<script src='https://cdn.jsdelivr.net/npm/plotly.js-dist@3.0.1/plotly.min.js'></script>
@@ -3968,32 +4099,111 @@ $onclick_string
 
 	function _extract_from_bundle_zip($run_dir, &$warnings) {
 		$bundle = "$run_dir/bundle.zip";
-		if (!is_file($bundle)) {
+		if (!is_file($bundle) || is_link($bundle)) {
+			return;
+		}
+		if (!class_exists("ZipArchive")) {
+			$warnings[] = "bundle.zip present but the PHP zip extension is not available to extract it safely";
+			return;
+		}
+		$run_real = realpath($run_dir);
+		if ($run_real === false || !is_dir($run_real)) {
 			return;
 		}
 
-		$bin = null;
-		foreach (["/usr/bin/unzip", "/usr/bin/7z", "/usr/bin/python3"] as $candidate) {
-			if (is_executable($candidate)) {
-				$bin = $candidate;
-				break;
+		$zip = new ZipArchive();
+		if ($zip->open($bundle) !== true) {
+			$warnings[] = "bundle.zip is not a valid zip archive";
+			return;
+		}
+		if ($zip->numFiles > 20000) {
+			$zip->close();
+			$warnings[] = "bundle.zip has too many entries";
+			return;
+		}
+
+		$max_entry_size = 256 * 1024 * 1024;
+		$max_total_size = 1024 * 1024 * 1024;
+		$total_written = 0;
+		$skipped = 0;
+
+		for ($i = 0; $i < $zip->numFiles; $i++) {
+			$name = $zip->getNameIndex($i);
+			if (!is_string($name) || $name === "") {
+				continue;
 			}
-		}
-		if ($bin === null) {
-			$warnings[] = "bundle.zip present but no unzip/7z/python3 available to extract it";
-			return;
-		}
+			if (substr($name, -1) === "/") {
+				continue;
+			}
 
-		if (basename($bin) === "unzip") {
-			$cmd = escapeshellcmd($bin) . " -o -qq " . escapeshellarg($bundle) . " -d " . escapeshellarg($run_dir) . " >/dev/null 2>&1";
-			@exec($cmd, $out, $rc);
-		} elseif (basename($bin) === "7z") {
-			$cmd = escapeshellcmd($bin) . " x -y -o" . escapeshellarg($run_dir) . " " . escapeshellarg($bundle) . " >/dev/null 2>&1";
-			@exec($cmd, $out, $rc);
-		} else {
-			$py = "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])";
-			$cmd = escapeshellcmd($bin) . " -c " . escapeshellarg($py) . " " . escapeshellarg($bundle) . " " . escapeshellarg($run_dir) . " >/dev/null 2>&1";
-			@exec($cmd, $out, $rc);
+			$safe = share_validate_relative_path($name);
+			if ($safe === null || $safe !== $name || strtolower($safe) === "bundle.zip" || share_is_blocked_upload_filename($safe)) {
+				$skipped++;
+				continue;
+			}
+
+			$stat = $zip->statIndex($i);
+			$size = (is_array($stat) && isset($stat["size"])) ? (int)$stat["size"] : -1;
+			if ($size < 0 || $size > $max_entry_size || $total_written + $size > $max_total_size) {
+				$skipped++;
+				continue;
+			}
+
+			$dest = $run_real . DIRECTORY_SEPARATOR . str_replace("/", DIRECTORY_SEPARATOR, $safe);
+			$parent = dirname($dest);
+			if (!is_dir($parent) && !@mkdir($parent, 0755, true)) {
+				$skipped++;
+				continue;
+			}
+			if (is_link($parent) || !share_path_is_within($parent, $run_real) || is_link($dest) || is_dir($dest)) {
+				$skipped++;
+				continue;
+			}
+
+			$stream = $zip->getStream($name);
+			if (!$stream) {
+				$skipped++;
+				continue;
+			}
+			$out = @fopen($dest, "wb");
+			if (!$out) {
+				fclose($stream);
+				$skipped++;
+				continue;
+			}
+
+			$written = 0;
+			$ok = true;
+			while (!feof($stream)) {
+				$chunk = fread($stream, 1 << 20);
+				if ($chunk === false) {
+					$ok = false;
+					break;
+				}
+				$written += strlen($chunk);
+				if ($written > $max_entry_size || $total_written + $written > $max_total_size) {
+					$ok = false;
+					break;
+				}
+				if (fwrite($out, $chunk) === false) {
+					$ok = false;
+					break;
+				}
+			}
+			fclose($out);
+			fclose($stream);
+
+			if (!$ok) {
+				@unlink($dest);
+				$skipped++;
+				continue;
+			}
+			$total_written += $written;
+		}
+		$zip->close();
+
+		if ($skipped > 0) {
+			$warnings[] = "Skipped $skipped unsafe or invalid bundle entr" . ($skipped === 1 ? "y" : "ies");
 		}
 
 		// The manifest+bundle protocol nests single-run logs under
@@ -4001,34 +4211,46 @@ $onclick_string
 		// flat in the run directory, which is what the rest of the GUI
 		// (PHP regexes, get_log.php filename validation, log tab buttons)
 		// still expects.  Hoist them so both layouts work.
-		$single_runs = $run_dir . '/single_runs';
-		if (is_dir($single_runs)) {
-			$rii = new RecursiveIteratorIterator(
-				new RecursiveDirectoryIterator($single_runs, FilesystemIterator::SKIP_DOTS),
-				RecursiveIteratorIterator::CHILD_FIRST
-			);
-			foreach ($rii as $f) {
-				if (!$f->isFile()) continue;
-				$dest = $run_dir . '/' . $f->getFilename();
-				if (!is_file($dest)) {
-					@rename($f->getPathname(), $dest);
+		$single_runs = $run_real . DIRECTORY_SEPARATOR . 'single_runs';
+		if (is_dir($single_runs) && !is_link($single_runs)) {
+			try {
+				$rii = new RecursiveIteratorIterator(
+					new RecursiveDirectoryIterator($single_runs, FilesystemIterator::SKIP_DOTS),
+					RecursiveIteratorIterator::CHILD_FIRST
+				);
+				foreach ($rii as $f) {
+					if ($f->isLink()) {
+						continue;
+					}
+					if (!$f->isFile()) {
+						continue;
+					}
+					$dest = $run_real . DIRECTORY_SEPARATOR . $f->getFilename();
+					if (!is_file($dest) && !is_link($dest)) {
+						@rename($f->getPathname(), $dest);
+					}
 				}
+				$rii2 = new RecursiveIteratorIterator(
+					new RecursiveDirectoryIterator($single_runs, FilesystemIterator::SKIP_DOTS),
+					RecursiveIteratorIterator::CHILD_FIRST
+				);
+				foreach ($rii2 as $f) {
+					if ($f->isLink()) {
+						@unlink($f->getPathname());
+					} elseif ($f->isDir()) {
+						@rmdir($f->getPathname());
+					} else {
+						@unlink($f->getPathname());
+					}
+				}
+				@rmdir($single_runs);
+			} catch (Throwable $e) {
+				// Leave the tree in place if cleanup fails.
 			}
-			// Tidy up: remove the now-empty single_runs/ tree.
-			$rii2 = new RecursiveIteratorIterator(
-				new RecursiveDirectoryIterator($single_runs, FilesystemIterator::SKIP_DOTS),
-				RecursiveIteratorIterator::CHILD_FIRST
-			);
-			foreach ($rii2 as $f) {
-				$f->isDir() ? @rmdir($f->getRealPath()) : @unlink($f->getRealPath());
-			}
-			@rmdir($single_runs);
 		}
 
-		// Mark extraction as done so we don't redo it on every page load.
-		@touch("$run_dir/.bundle_extracted");
+		@touch($run_real . "/.bundle_extracted");
 	}
-
 	/**
 	 * Public hook: ensure that a share run-folder has its manifest bundle
 	 * unpacked on disk.  Safe to call from any page; it's a no-op if
@@ -4226,6 +4448,7 @@ $onclick_string
 		// Do NOT html-escape the LaTeX — MathJax needs raw backslashes.
 		// Only escape HTML-special chars that would break the page structure.
 		$mathjax_latex = str_replace(["<", ">", "&"], ["&lt;", "&gt;", "&amp;"], $latex);
+		$mathjax_latex = preg_replace('/\\\\(?:href|url|style|class|cssId|html|htmlId|htmlStyle|htmlClass|require|includegraphics|unicode|def|edef|gdef|xdef|let|futurelet|csname|expandafter|catcode|input|include|write|read|openout|closeout)\b/i', '', $mathjax_latex);
 		$overview_html .= "\\[" . $mathjax_latex . "\\]\n";
 		$overview_html .= "</div>";
 		$overview_html .= "<details><summary>Source</summary><pre>" . $safe_raw . "</pre></details>";
@@ -5023,14 +5246,17 @@ $onclick_string
 	}
 
 	function check_and_filter_tabs($re, $tabs, $warnings) {
-		if (!preg_match('/^[()a-zA-Z0-9|\s]+$/', $re)) {
-			dier('Wrong Regex format: Only a-z, A-Z, space, parentheses, and | allowed');
+		if (!is_string($re) || strlen($re) > 200 || !preg_match('/^[()a-zA-Z0-9|\s]+$/', $re)) {
+			dier('Wrong Regex format: Only a-z, A-Z, space, parentheses, and | allowed (max. 200 characters)');
 		}
 
 		$pattern = '/' . $re . '/i';
+		if (@preg_match($pattern, '') === false) {
+			dier('Invalid Regex format');
+		}
 
 		foreach ($tabs as $key => $value) {
-			if (preg_match($pattern, $key)) {
+			if (@preg_match($pattern, $key)) {
 				$warnings[] = "Filtered out Tab '$key'";
 				unset($tabs[$key]);
 			}

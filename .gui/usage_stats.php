@@ -94,7 +94,7 @@
 					if(!$ret) {
 						echo "<pre>";
 						echo "Failed to insert:\n";
-						print_r($data);
+						echo htmlspecialchars(print_r($data, true), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 						echo "</pre>";
 
 						$failed_inserts++;

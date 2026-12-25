@@ -2822,7 +2822,7 @@ function client_render_suggestions(result) {
 		if (s.kind === "fixed") val = s.lower;
 		else if (s.kind === "choice") val = "{" + s.lower + "}";
 		else val = "[" + s.lower + ", " + s.upper + "]";
-		return "<tr><td><code>" + s.name + "</code></td><td>" + s.kind + "</td><td>" + val + "</td><td>" + role + "</td></tr>";
+		return "<tr><td><code>" + escape_gui_html(s.name) + "</code></td><td>" + escape_gui_html(s.kind) + "</td><td>" + escape_gui_html(val) + "</td><td>" + role + "</td></tr>";
 	}
 	for (var i = 0; i < result.parameters.length; i++) {
 		html += row(mergeWithCurrent(result.parameters[i]), "<span style='color:#1b6e1b'>parameter</span>");
@@ -2833,7 +2833,7 @@ function client_render_suggestions(result) {
 	if (result.bound && result.bound.length) {
 		html += "<tr><td colspan='4' style='padding-top: 6px; color:#777; font-style: italic;'>" +
 			"bound variables (excluded): " +
-			result.bound.map(function (b) { return "<code>" + b + "</code>"; }).join(", ") +
+			result.bound.map(function (b) { return "<code>" + escape_gui_html(b) + "</code>"; }).join(", ") +
 			"</td></tr>";
 	}
 	html += "</table>";
@@ -3322,11 +3322,11 @@ function setup_formula_card_inner() {
 				for (var _ln in _pi) {
 					var _li = _pi[_ln];
 					if (_li.kind === "range") {
-						legendParts.push("<code>" + _ln + "</code> ∈ [" + (_li.min || "?") + ", " + (_li.max || "?") + "] (" + (_li.type || "float") + (_li.log_scale ? ", log" : "") + ")");
+						legendParts.push("<code>" + escape_gui_html(_ln) + "</code> ∈ [" + escape_gui_html(_li.min || "?") + ", " + escape_gui_html(_li.max || "?") + "] (" + escape_gui_html(_li.type || "float") + (_li.log_scale ? ", log" : "") + ")");
 					} else if (_li.kind === "fixed") {
-						legendParts.push("<code>" + _ln + "</code> = " + (_li.value || "?") + " (fixed)");
+						legendParts.push("<code>" + escape_gui_html(_ln) + "</code> = " + escape_gui_html(_li.value || "?") + " (fixed)");
 					} else if (_li.kind === "choice") {
-						legendParts.push("<code>" + _ln + "</code> ∈ {" + (_li.values || "?") + "}");
+						legendParts.push("<code>" + escape_gui_html(_ln) + "</code> ∈ {" + escape_gui_html(_li.values || "?") + "}");
 					}
 				}
 				$legend.html(legendParts.join(" &nbsp;·&nbsp; "));
@@ -3382,7 +3382,8 @@ function setup_formula_card_inner() {
 				.replace(/&/g, "&amp;")
 				.replace(/</g, "&lt;")
 				.replace(/>/g, "&gt;")
-				.replace(/[\x00-\x1f]/g, "");
+				.replace(/[\x00-\x1f]/g, "")
+				.replace(/\\(?:href|url|style|class|cssId|html|htmlId|htmlStyle|htmlClass|require|includegraphics|unicode|def|edef|gdef|xdef|let|futurelet|csname|expandafter|catcode|input|include|write|read|openout|closeout)\b/gi, "");
 		} catch (e) {
 			$err.text("Preview error: failed to escape formula");
 			return;
@@ -4725,7 +4726,7 @@ function test_if_equation_is_valid(str, names) {
 
 		var regex = new RegExp(fullPattern);
 		if (!regex.test(left_side)) {
-			errors.push(`<img src='i/warning.svg' style='height: 1em' /> Left side does not match expected pattern. Invalid term or parameter format detected in '${left_side}'`);
+			errors.push(`<img src='i/warning.svg' style='height: 1em' /> Left side does not match expected pattern. Invalid term or parameter format detected in '${escape_gui_html(left_side)}'`);
 			isValid = false;
 		}
 
@@ -4752,7 +4753,7 @@ function test_if_equation_is_valid(str, names) {
 
 	function errorsToHtml(_errors) {
 		if (_errors.length) {
-			_errors.unshift(`<b>Equation: ${str}</b>`);
+			_errors.unshift(`<b>Equation: ${escape_gui_html(str)}</b>`);
 			return "<ul>" + _errors.map(error => `<li>${error}</li>`).join('') + "</ul>";
 		}
 		return "";

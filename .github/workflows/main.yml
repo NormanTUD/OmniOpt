@@ -17,6 +17,7 @@ jobs:
       pull-requests: read
     outputs:
       gui_only: ${{ steps.set_gui_only.outputs.gui_only }}
+      gui_changed: ${{ steps.filter.outputs.gui_only }}
     steps:
     - uses: actions/checkout@v5
     - uses: dorny/paths-filter@v4
@@ -100,6 +101,29 @@ jobs:
       with:
         name: coverage-smoke-tests
         path: coverage-report/
+        if-no-files-found: warn
+        include-hidden-files: true
+        retention-days: 14
+
+  e2e-tests:
+    needs: [detect_changes]
+    if: needs.detect_changes.outputs.gui_changed == 'true' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    - name: Run E2E tests
+      run: |
+        ./.gui/tests/e2e/run-docker.sh --ci
+
+    - name: Upload E2E artifacts
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: e2e-artifacts
+        path: .gui/e2e-artifacts/
         if-no-files-found: warn
         include-hidden-files: true
         retention-days: 14

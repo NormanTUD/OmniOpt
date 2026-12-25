@@ -239,3 +239,7 @@ coverage
 !.gui/offline.html
 !.gui/icons/
 !.gui/icons/*.png
+
+# E2E test manifest (otherwise hidden by the global package.json ignore)
+!.gui/tests/e2e/package.json
+.gui/e2e-artifacts/

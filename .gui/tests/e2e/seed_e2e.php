@@ -161,6 +161,7 @@ foreach ([
 e2e_seed_run($shares . '/e2e_user/e2e_exp/0', 'e2e-uuid-0001');
 e2e_seed_run($shares . '/e2e_user/e2e_xss/0', 'e2e-uuid-xss', ['malicious' => true]);
 e2e_seed_run($shares . '/e2e_user/e2e_protected/0', 'e2e-uuid-protected', ['password' => 'e2e-secret']);
+e2e_seed_run($shares . '/e2e_user/e2e_protected2/0', 'e2e-uuid-protected2', ['password' => 'e2e-secret-2']);
 
 e2e_put($tools . '/auto_optimizer_defaults.json', json_encode([
 	'version' => 1,
@@ -184,7 +185,23 @@ $metaEntry = [
 	'result_names' => ['RESULT=min'],
 	'command' => 'python3 train.py --parameter x --parameter y',
 ];
-e2e_put($tools . '/meta_runs.jsonl', json_encode($metaEntry) . "\n");
+$metaXssEntry = [
+	'meta_run_name' => '<script>window.__aoXss=1</script>',
+	'case_id' => 'e2e_case_xss',
+	'setting_id' => 'e2e_setting_xss',
+	'seed' => 2,
+	'experiment_name' => 'e2e_xss',
+	'run_folder' => 'shares/e2e_user/e2e_xss/0',
+	'selected_model' => '<img src=x onerror="window.__aoImgXss=1">',
+	'labels' => ['<script>window.__aoXss=2</script>'],
+	'top_group' => '<img src=x onerror="window.__aoImgXss=2">',
+	'n_observations' => 8,
+	'site_signature' => '<script>window.__aoXss=3</script>',
+	'explanation' => ['<script>window.__aoXss=4</script>'],
+	'result_names' => ['RESULT=min'],
+	'command' => 'python3 train.py --parameter x --parameter y',
+];
+e2e_put($tools . '/meta_runs.jsonl', json_encode($metaEntry) . "\n" . json_encode($metaXssEntry) . "\n");
 
 e2e_put($tools . '/meta_run_stats.json', json_encode([
 	'version' => 1,
@@ -210,6 +227,28 @@ e2e_put($tools . '/meta_run_stats.json', json_encode([
 				],
 			],
 		]],
+	], [
+		'meta_run_name' => '<script>window.__aoStatsXss=1</script>',
+		'baseline_setting' => 'default',
+		'generated_at' => '2026-01-01T11:00:00Z',
+		'groups' => [[
+			'case_id' => '<img src=x onerror="window.__aoStatsImgXss=1">',
+			'setting_id' => 'e2e_setting_xss',
+			'total' => 1,
+			'success_count' => 1,
+			'success_rate' => 1.0,
+			'results' => [
+				'<script>window.__aoStatsXss=2</script>' => [
+					'mode' => 'min',
+					'mean' => 1.0,
+					'std' => 0.0,
+					'ci95' => 0.0,
+					'best' => 1.0,
+					'improvement' => 0.0,
+					'relative_improvement_pct' => 0.0,
+				],
+			],
+		]],
 	]],
 ], JSON_PRETTY_PRINT));
 
@@ -232,6 +271,13 @@ foreach (['e2e_exp', 'e2e_protected'] as $zip_experiment) {
 		'outfile' => (string) @file_get_contents($zip_run . '/outfile'),
 	]);
 }
+
+$symlink_results_run = $shares . '/e2e_user/e2e_symlink_results/0';
+@mkdir($symlink_results_run, 0777, true);
+@symlink($shares . '/e2e_user/e2e_exp/0/results.csv', $symlink_results_run . '/results.csv');
+$symlink_zip_run = $shares . '/e2e_user/e2e_symlink_zip/0';
+@mkdir($symlink_zip_run, 0777, true);
+@symlink($shares . '/e2e_user/e2e_exp/0/everything_but_singleruns_zip', $symlink_zip_run . '/everything_but_singleruns_zip');
 
 $bundle_run = $shares . '/e2e_user/e2e_bundle/0';
 @mkdir($bundle_run, 0777, true);

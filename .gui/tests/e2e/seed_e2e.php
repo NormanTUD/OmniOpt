@@ -364,6 +364,10 @@ e2e_zip($bundle_run . '/bundle.zip', [
 	'../escaped.txt' => "BUNDLE_ESCAPED_CONTENT\n",
 ]);
 
+$slurm_run = $shares . '/e2e_user/e2e_slurm/0';
+e2e_seed_run($slurm_run, 'e2e-uuid-slurm');
+e2e_put($slurm_run . '/outfile', "scancel 98765\nRun-Program: <script>window.__runProgramXss=1</script>\nEXIT_CODE: 0\n");
+
 $evil_ui_run = $shares . '/e2e_user/e2e_evil_ui/0';
 e2e_seed_run($evil_ui_run, 'e2e-uuid-evil-ui');
 e2e_put($evil_ui_run . '/ui_url.txt', "javascript:window.__uiXss=1\n");

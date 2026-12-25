@@ -7,6 +7,12 @@ function uuidv4() {
 	);
 }
 
+function escape_main_html(value) {
+	return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, function (ch) {
+		return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch];
+	});
+}
+
 function generateStackTraceTable(stacktrace) {
 	if (!stacktrace || stacktrace.trim() === "") {
 		return "";
@@ -37,10 +43,10 @@ function generateStackTraceTable(stacktrace) {
 
 			html += `
 				<tr class='stacktrace_table'>
-					<td>${functionName}</td>
-					<td>${fileName}</td>
-					<td>${lineNumber}</td>
-					<td>${columnNumber}</td>
+					<td>${escape_main_html(functionName)}</td>
+					<td>${escape_main_html(fileName)}</td>
+					<td>${escape_main_html(lineNumber)}</td>
+					<td>${escape_main_html(columnNumber)}</td>
 				</tr>
 			`;
 		}
@@ -87,8 +93,8 @@ function appendLog(type, message, stacktrace) {
 	logs.push({ type, message: logMessage, stacktrace });
 
 	$('#statusLogs').prepend(`
-		<div class="log-entry ${type}" data-stacktrace="${stacktrace || ''}">
-			${logMessage}
+		<div class="log-entry ${escape_main_html(type)}" data-stacktrace="${escape_main_html(stacktrace || '')}">
+			${escape_main_html(logMessage)}
 			<div class="stacktrace" style="display:none; font-size:12px; color:#ccc;">${stacktrace ? generateStackTraceTable(stacktrace) : ''}</div>
 		</div>
 	`);
@@ -118,7 +124,7 @@ function appendLog(type, message, stacktrace) {
 			statusColor = '#ffffff';
 	}
 
-	$('#currentStatus').html(`<span style="color:${statusColor};">${message}</span>`);
+	$('#currentStatus').html(`<span style="color:${statusColor};">${escape_main_html(message)}</span>`);
 }
 
 function inject_status_bar_css () {

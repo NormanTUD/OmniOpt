@@ -401,6 +401,22 @@
 		return "share_auth_" . sha1($real !== false ? $real : (string)$run_dir);
 	}
 
+	function share_session_start() {
+		if (session_status() === PHP_SESSION_NONE) {
+			if (!headers_sent()) {
+				$secure = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] === "on");
+				@session_set_cookie_params([
+					"lifetime" => 0,
+					"path" => "/",
+					"httponly" => true,
+					"samesite" => "Lax",
+					"secure" => $secure,
+				]);
+			}
+			@session_start();
+		}
+	}
+
 	function share_authenticate_run($run_dir, $candidate = null) {
 		$password_file = share_run_password_file($run_dir);
 		if ($password_file === null || !is_file($password_file)) {
@@ -421,9 +437,7 @@
 		if (is_string($candidate) && $candidate !== "" && share_password_hash_matches($stored, $candidate)) {
 			return true;
 		}
-		if (session_status() === PHP_SESSION_NONE) {
-			@session_start();
-		}
+		share_session_start();
 		if (session_status() === PHP_SESSION_ACTIVE) {
 			return !empty($_SESSION[share_run_password_session_key($run_dir)]);
 		}
@@ -431,11 +445,12 @@
 	}
 
 	function share_remember_run_auth($run_dir) {
-		if (session_status() === PHP_SESSION_NONE) {
-			@session_start();
-		}
+		share_session_start();
 		if (session_status() === PHP_SESSION_ACTIVE) {
 			$_SESSION[share_run_password_session_key($run_dir)] = true;
+			if (!headers_sent()) {
+				@session_regenerate_id(true);
+			}
 		}
 	}
 

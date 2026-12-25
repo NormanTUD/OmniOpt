@@ -8,7 +8,7 @@
 		// Allow nested paths (e.g. single_runs/<jobid>/<file>) which the new
 		// share protocol stores under single_runs/.  Reject traversal etc.
 		$filename = validate_param("filename", "/^[a-zA-Z0-9\._\/]+$/", "Invalid filename");
-		if(share_validate_relative_path($filename) === null) {
+		if(share_validate_relative_path($filename) === null || share_is_blocked_upload_filename($filename)) {
 			respond_with_error("Invalid filename");
 		}
 		$run_folder_without_shares = build_run_folder_path($user_id, $experiment_name, $run_nr);

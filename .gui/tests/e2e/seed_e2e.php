@@ -233,6 +233,19 @@ foreach (['e2e_exp', 'e2e_protected'] as $zip_experiment) {
 	]);
 }
 
+$bundle_run = $shares . '/e2e_user/e2e_bundle/0';
+@mkdir($bundle_run, 0777, true);
+e2e_zip($bundle_run . '/bundle.zip', [
+	'results.csv' => "trial_index,trial_status,RESULT\n0,COMPLETED,2.5\n",
+	'result_names.txt' => "RESULT\n",
+	'result_min_max.txt' => "min\n",
+	'outfile' => "BUNDLE_SAFE_OUTFILE\n",
+	'single_runs/7/7_0_log.out' => "BUNDLE_HOISTED_LOG\n",
+	'shell.php' => "<?php echo 'BUNDLE_SHELL_EXECUTED'; ?>\n",
+	'.user.ini' => "auto_prepend_file=/etc/passwd\n",
+	'../escaped.txt' => "BUNDLE_ESCAPED_CONTENT\n",
+]);
+
 $symlink_run = $shares . '/e2e_user/e2e_symlink/0';
 @mkdir($symlink_run, 0777, true);
 @symlink($shares . '/e2e_user/e2e_exp/0/outfile', $symlink_run . '/link_out');

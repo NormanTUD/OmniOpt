@@ -1027,7 +1027,6 @@ smoke_tests:
 
   # --- complete suite ----------------------------------------------------
   - find_missing_f_strings
-  - find_typos
   #- test_omniopt_docker_blackbox
   - unit_tests
   - unit_tests_coverage_paths

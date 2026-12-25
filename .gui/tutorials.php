@@ -123,7 +123,7 @@ function list_tutorials() {
 }
 
 if (isset($_GET["tutorial"])) {
-	$tutorial_base = $_GET["tutorial"];
+	$tutorial_base = is_scalar($_GET["tutorial"]) ? (string)$_GET["tutorial"] : "";
 	if (is_valid_tutorial_name($tutorial_base)) {
 		$valid_file = get_valid_tutorial_file($tutorial_base);
 		if ($valid_file !== null && (is_valid_file($valid_file, "md") || is_valid_file($valid_file, "php"))) {

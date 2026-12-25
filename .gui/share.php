@@ -143,8 +143,17 @@
 			header("Cache-Control: no-store, max-age=0");
 		}
 
-		if(!file_exists($password_hash_file) || isset($_POST["password"]) && share_password_matches($password_hash_file, $_POST["password"])) {
-			if (file_exists($password_hash_file) && isset($_POST["password"])) {
+		$password_authenticated = !file_exists($password_hash_file);
+		if (!$password_authenticated) {
+			if (isset($_POST["password"])) {
+				$password_authenticated = is_string($_POST["password"]) && share_password_matches($password_hash_file, $_POST["password"]);
+			} else {
+				$password_authenticated = share_authenticate_run($run_dir);
+			}
+		}
+
+		if($password_authenticated) {
+			if (file_exists($password_hash_file) && isset($_POST["password"]) && is_string($_POST["password"]) && share_password_matches($password_hash_file, $_POST["password"])) {
 				share_remember_run_auth($run_dir);
 			}
 			[$result_names, $result_min_max, $warnings] = get_result_names_and_min_max($run_dir, $warnings);

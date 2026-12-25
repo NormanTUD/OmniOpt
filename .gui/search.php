@@ -130,6 +130,34 @@
 		return implode('', $html_parts);
 	}
 
+	function share_experiment_has_visible_run(string $experiment_path): bool {
+		if (is_link($experiment_path) || !is_dir($experiment_path)) {
+			return false;
+		}
+		foreach (scandir($experiment_path) ?: [] as $run_dir) {
+			if (!preg_match('/^[0-9]+$/', $run_dir)) {
+				continue;
+			}
+			$run_path = $experiment_path . '/' . $run_dir;
+			if (is_link($run_path) || !is_dir($run_path)) {
+				continue;
+			}
+			foreach (scandir($run_path) ?: [] as $entry) {
+				if ($entry === '.' || $entry === '..') {
+					continue;
+				}
+				$entry_path = $run_path . '/' . $entry;
+				if (is_link($entry_path)) {
+					continue;
+				}
+				if (is_file($entry_path) || is_dir($entry_path)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	function scan_share_directories(&$categorized, $root_dir, $regex_pattern) {
 		if (!is_dir($root_dir)) return;
 
@@ -143,13 +171,13 @@
 				if (in_array($exp_dir, ['.','..']) || !preg_match('/^[a-zA-Z0-9_-]+$/', $exp_dir)) continue;
 				if ($GLOBALS["cnt"] >= $GLOBALS["max_results"]) return;
 
-				$run_path = "$user_path/$exp_dir/";
-				if (is_link(rtrim($run_path, "/")) || !is_dir($run_path)) continue;
+				$experiment_path = "$user_path/$exp_dir";
+				if (!share_experiment_has_visible_run($experiment_path)) continue;
 				if (preg_match($regex_pattern, $exp_dir) || preg_match($regex_pattern, $user_dir)) {
-					$parsed = parse_path($run_path);
+					$parsed = parse_path("$experiment_path/");
 					$categorized["Shares"][] = [
 						'link' => create_share_url($parsed),
-						'content' => generate_breadcrumb_buttons($run_path)
+						'content' => generate_breadcrumb_buttons("$experiment_path/")
 					];
 					$GLOBALS["cnt"]++;
 				}

@@ -268,6 +268,22 @@ $metaExtraEntries = [
 		'result_names' => ['RESULT=min'],
 		'command' => 'python3 train.py --parameter x',
 	],
+	[
+		'meta_run_name' => ['nested' => '<script>window.__aoNestedMeta=1</script>'],
+		'case_id' => ['<img src=x onerror="window.__aoNestedCase=1">'],
+		'setting_id' => ['nested-setting'],
+		'seed' => ['2'],
+		'experiment_name' => ['e2e_hostile_meta'],
+		'run_folder' => 'shares/e2e_user/e2e_hostile_meta/0',
+		'selected_model' => ['BOTORCH_MODULAR'],
+		'labels' => [['nested-label'], '<script>window.__aoNestedLabel=1</script>'],
+		'top_group' => ['<svg onload="window.__aoNestedGroup=1">'],
+		'n_observations' => ['8'],
+		'site_signature' => ['<img src=x onerror="window.__aoNestedSite=1">'],
+		'explanation' => [['nested-explanation'], '<script>window.__aoNestedWhy=1</script>'],
+		'result_names' => ['RESULT=min'],
+		'command' => 'python3 train.py --parameter x',
+	],
 ];
 $meta_lines = [json_encode($metaEntry), json_encode($metaXssEntry)];
 foreach ($metaExtraEntries as $meta_extra_entry) {
@@ -321,6 +337,29 @@ e2e_put($tools . '/meta_run_stats.json', json_encode([
 				],
 			],
 		]],
+		[
+			'meta_run_name' => ['nested' => '<script>window.__aoStatsNested=1</script>'],
+			'baseline_setting' => ['nested-baseline'],
+			'generated_at' => ['<img src=x onerror="window.__aoGenerated=1">'],
+			'groups' => [[
+				'case_id' => ['<img src=x onerror="window.__aoStatsCase=1">'],
+				'setting_id' => ['nested-setting'],
+				'total' => ['8'],
+				'success_count' => ['7'],
+				'success_rate' => ['0.875'],
+				'results' => [
+					'RESULT' => [
+						'mode' => ['min'],
+						'mean' => ['1.5'],
+						'std' => ['0.1'],
+						'ci95' => ['0.2'],
+						'best' => ['1.2'],
+						'improvement' => ['0.3'],
+						'relative_improvement_pct' => ['20'],
+					],
+				],
+			]],
+		],
 	]],
 ], JSON_PRETTY_PRINT));
 
@@ -399,6 +438,89 @@ e2e_zip($fresh_bundle_run . '/bundle.zip', [
 $badzip_run = $shares . '/e2e_user/e2e_badzip/0';
 @mkdir($badzip_run, 0777, true);
 e2e_put($badzip_run . '/everything_but_singleruns_zip', "this is not a zip archive\n");
+
+$hostile_meta_run = $shares . '/e2e_user/e2e_hostile_meta/0';
+e2e_seed_run($hostile_meta_run, 'e2e-uuid-hostile-meta');
+e2e_put($hostile_meta_run . '/auto_optimizer_meta.json', json_encode([
+	'suspected_data_type' => ['marker' => '<script>window.__nestedAuto=1</script>'],
+	'top_group' => ['<img src=x onerror="window.__nestedAutoImg=1">'],
+	'labels' => [['nested-label'], '<script>window.__nestedLabel=1</script>'],
+	'selected_model' => ['BOTORCH_MODULAR'],
+	'why_selected' => ['nested' => '<svg onload="window.__nestedWhy=1">'],
+	'explanation' => [['nested-step'], '<script>window.__nestedStep=1</script>'],
+	'n_observations' => ['8'],
+	'site_signature' => ['<img src=x onerror="window.__nestedSite=1">'],
+	'learning' => [
+		'meta_run_name' => ['<script>window.__nestedLearn=1</script>'],
+		'meta_run_id' => ['<img src=x onerror="window.__nestedLearnId=1">'],
+	],
+	'recommendations' => [[
+		'model' => ['<script>window.__nestedRecModel=1</script>'],
+		'reasons' => [['nested-reason'], '<img src=x onerror="window.__nestedReason=1">'],
+		'score' => ['<svg onload="window.__nestedScore=1">'],
+	]],
+	'metrics' => ['nested' => ['<script>window.__nestedMetric=1</script>']],
+	'groups' => ['AUTO' => ['<img src=x onerror="window.__nestedGroup=1">']],
+	'decision_history' => [[
+		'batch_index' => ['<script>window.__nestedBatch=1</script>'],
+		'explanation' => [['nested-history'], '<img src=x onerror="window.__nestedHistory=1">'],
+		'previous_model' => ['<svg onload="window.__nestedPrev=1">'],
+		'selected_model' => ['<script>window.__nestedSel=1</script>'],
+		'selected_model_class' => ['<img src=x onerror="window.__nestedClass=1">'],
+		'top_group' => ['<script>window.__nestedTop=1</script>'],
+		'n_observations' => ['8'],
+	]],
+], JSON_PRETTY_PRINT));
+e2e_put($hostile_meta_run . '/meta_optimizer_meta.json', json_encode([
+	'name' => ['<script>window.__nestedMetaName=1</script>'],
+	'mode' => ['<img src=x onerror="window.__nestedMetaMode=1">'],
+	'seeds' => [['nested-seed'], '<script>window.__nestedMetaSeed=1</script>'],
+	'best' => [
+		'best_score' => ['<svg onload="window.__nestedBestScore=1">'],
+		'seed' => ['<img src=x onerror="window.__nestedBestSeed=1">'],
+		'run_folder' => ['<script>window.__nestedBestFolder=1</script>'],
+	],
+	'best_trial' => [
+		'score' => ['<script>window.__nestedTrialScore=1</script>'],
+		'inner_status' => ['<img src=x onerror="window.__nestedTrialStatus=1">'],
+		'inner_metrics' => [
+			'completed' => ['<svg onload="window.__nestedCompleted=1">'],
+			'best' => ['RESULT' => ['<script>window.__nestedInnerBest=1</script>']],
+		],
+		'parameters' => ['p' => ['<img src=x onerror="window.__nestedParam=1">']],
+		'inner_run_folder' => ['<script>window.__nestedInnerFolder=1</script>'],
+	],
+	'trials' => [[
+		'score' => ['<script>window.__nestedRowScore=1</script>'],
+		'inner_status' => ['<img src=x onerror="window.__nestedRowStatus=1">'],
+		'inner_metrics' => [
+			'completed' => ['<svg onload="window.__nestedRowCompleted=1">'],
+			'median_runtime' => ['<script>window.__nestedRuntime=1</script>'],
+			'best' => ['RESULT' => ['<img src=x onerror="window.__nestedRowBest=1">']],
+		],
+		'parameters' => ['p' => ['<script>window.__nestedRowParam=1</script>']],
+		'inner_run_folder' => ['<img src=x onerror="window.__nestedRowFolder=1">'],
+	]],
+], JSON_PRETTY_PRINT));
+e2e_put($hostile_meta_run . '/meta_job_summary.json', json_encode([
+	'name' => ['<script>window.__nestedSummaryName=1</script>'],
+	'mode' => ['<img src=x onerror="window.__nestedSummaryMode=1">'],
+	'seeds' => [['nested-summary-seed']],
+	'runs' => [[
+		'seed' => ['<script>window.__nestedSumSeed=1</script>'],
+		'best_score' => ['<img src=x onerror="window.__nestedSumScore=1">'],
+		'completed_trials' => ['<svg onload="window.__nestedSumCompleted=1">'],
+		'exit_code' => ['<script>window.__nestedSumExit=1</script>'],
+		'run_folder' => ['<img src=x onerror="window.__nestedSumFolder=1">'],
+	]],
+], JSON_PRETTY_PRINT));
+
+$formula_attack_run = $shares . '/e2e_user/e2e_formula_attack/0';
+e2e_seed_run($formula_attack_run, 'e2e-uuid-formula-attack');
+$formula_payload = '\href{javascript:alert(1)}{x} \includegraphics{/etc/passwd} <img src=x onerror="window.__formulaXss=1">';
+e2e_put($formula_attack_run . '/formula_underbraces.txt', $formula_payload . "\n");
+e2e_put($formula_attack_run . '/formula.txt', $formula_payload . "\n");
+e2e_put($formula_attack_run . '/formula_pretty.txt', '<script>window.__formulaPretty=1</script>' . "\n");
 
 $symlink_run = $shares . '/e2e_user/e2e_symlink/0';
 @mkdir($symlink_run, 0777, true);

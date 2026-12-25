@@ -79,14 +79,15 @@
 								break 3;
 							}
 							$stats_rows += 1;
-							$total = isset($group["total"]) ? (int)$group["total"] : 0;
-							$success_count = isset($group["success_count"]) ? (int)$group["success_count"] : 0;
-							$success_rate = isset($group["success_rate"]) ? (float)$group["success_rate"] * 100.0 : 0.0;
+							$total = isset($group["total"]) ? ao_int($group["total"]) : 0;
+							$success_count = isset($group["success_count"]) ? ao_int($group["success_count"]) : 0;
+							$success_rate = isset($group["success_rate"]) ? ao_float($group["success_rate"]) * 100.0 : 0.0;
 							echo "<tr>";
-							echo "<td>" . ao_escape($meta_label) . "<br><small>" . ao_escape($baseline_label !== "" ? ("baseline " . $baseline_label) : "") . "</small></td>";
+							$baseline_text = $baseline_label !== "" ? ("baseline " . ao_string($baseline_label)) : "";
+							echo "<td>" . ao_escape($meta_label) . "<br><small>" . ao_escape($baseline_text) . "</small></td>";
 							echo "<td>" . ao_escape(isset($group["case_id"]) ? $group["case_id"] : "") . "</td>";
 							echo "<td>" . ao_escape(isset($group["setting_id"]) ? $group["setting_id"] : "") . "</td>";
-							echo "<td>" . ao_escape((string)$result_name) . " (" . ao_escape(isset($result_stats["mode"]) ? $result_stats["mode"] : "") . ")</td>";
+							echo "<td>" . ao_escape($result_name) . " (" . ao_escape(isset($result_stats["mode"]) ? $result_stats["mode"] : "") . ")</td>";
 							echo "<td>" . ao_escape($success_count . "/" . $total) . "</td>";
 							echo "<td>" . ao_number($success_rate, 1) . "%</td>";
 							echo "<td>" . ao_number(isset($result_stats["mean"]) ? $result_stats["mean"] : null) . "</td>";
@@ -147,19 +148,19 @@
 					fclose($handle);
 				}
 				foreach ($entries as $entry) {
-					$explanation = isset($entry["explanation"]) && is_array($entry["explanation"]) ? implode(" ", $entry["explanation"]) : "";
+					$explanation = isset($entry["explanation"]) && is_array($entry["explanation"]) ? implode(" ", array_map("ao_string", $entry["explanation"])) : "";
 					$run_folder = isset($entry["run_folder"]) && is_string($entry["run_folder"]) ? $entry["run_folder"] : "";
-					$labels = isset($entry["labels"]) && is_array($entry["labels"]) ? implode(", ", $entry["labels"]) : "";
+					$labels = isset($entry["labels"]) && is_array($entry["labels"]) ? implode(", ", array_map("ao_string", $entry["labels"])) : "";
 					echo "<tr>";
 					echo "<td>" . ao_escape(isset($entry["meta_run_name"]) ? $entry["meta_run_name"] : "") . "</td>";
 					echo "<td>" . ao_escape(isset($entry["case_id"]) ? $entry["case_id"] : "") . "</td>";
 					echo "<td>" . ao_escape(isset($entry["setting_id"]) ? $entry["setting_id"] : "") . "</td>";
-					echo "<td>" . ao_escape(isset($entry["seed"]) ? (string)$entry["seed"] : "") . "</td>";
+					echo "<td>" . ao_escape(isset($entry["seed"]) ? $entry["seed"] : "") . "</td>";
 					echo "<td>" . ao_escape(isset($entry["experiment_name"]) ? $entry["experiment_name"] : "") . "</td>";
 					echo "<td><code>" . ao_escape($run_folder) . "</code></td>";
 					echo "<td>" . ao_escape(isset($entry["selected_model"]) ? $entry["selected_model"] : "") . "</td>";
 					echo "<td>" . ao_escape($labels !== "" ? $labels : (isset($entry["top_group"]) ? $entry["top_group"] : "")) . "</td>";
-					echo "<td>" . ao_escape(isset($entry["n_observations"]) ? (string)$entry["n_observations"] : "") . "</td>";
+					echo "<td>" . ao_escape(isset($entry["n_observations"]) ? $entry["n_observations"] : "") . "</td>";
 					echo "<td><code>" . ao_escape(isset($entry["site_signature"]) ? $entry["site_signature"] : "") . "</code></td>";
 					echo "<td>" . ao_escape($explanation) . "</td>";
 					echo "</tr>";
@@ -173,7 +174,7 @@
 		if (is_array($stats) && isset($stats["meta_runs"]) && is_array($stats["meta_runs"])) {
 			foreach ($stats["meta_runs"] as $meta_entry) {
 				if (is_array($meta_entry) && isset($meta_entry["generated_at"])) {
-					$last_generated = (string)$meta_entry["generated_at"];
+					$last_generated = ao_string($meta_entry["generated_at"]);
 				}
 			}
 		}

@@ -18,7 +18,7 @@
 		$specs = array();
 		$names = isset($entry["result_names"]) && is_array($entry["result_names"]) ? $entry["result_names"] : array();
 		foreach ($names as $name) {
-			$text = trim((string)$name);
+			$text = trim(ao_string($name));
 			if ($text === "") {
 				continue;
 			}
@@ -323,14 +323,14 @@
 
 	$explanation = "";
 	if (isset($entry["explanation"])) {
-		$explanation = is_array($entry["explanation"]) ? implode(" ", array_map("strval", $entry["explanation"])) : (string)$entry["explanation"];
+		$explanation = is_array($entry["explanation"]) ? implode(" ", array_map("ao_string", $entry["explanation"])) : ao_string($entry["explanation"]);
 	}
 
 	$payload = array(
 		"ok" => true,
 		"run_folder" => $requested,
-		"case_id" => isset($entry["case_id"]) ? (string)$entry["case_id"] : "",
-		"model" => isset($entry["selected_model"]) ? (string)$entry["selected_model"] : (isset($entry["model"]) ? (string)$entry["model"] : ""),
+		"case_id" => isset($entry["case_id"]) ? ao_string($entry["case_id"]) : "",
+		"model" => isset($entry["selected_model"]) ? ao_string($entry["selected_model"]) : (isset($entry["model"]) ? ao_string($entry["model"]) : ""),
 		"seed" => isset($entry["seed"]) ? $entry["seed"] : null,
 		"result_specs" => $specs,
 		"columns" => $columns,

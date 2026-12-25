@@ -22,6 +22,23 @@
 		exit(1);
 	}
 
+	function share_value_to_string($value): string {
+		if (is_string($value)) {
+			return $value;
+		}
+		if (is_int($value) || is_float($value)) {
+			return (string)$value;
+		}
+		if (is_bool($value)) {
+			return $value ? "1" : "";
+		}
+		if ($value === null) {
+			return "";
+		}
+		$encoded = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		return is_string($encoded) ? $encoded : "";
+	}
+
 	/*
 	 * Persistent share cache.
 	 *
@@ -2285,7 +2302,7 @@
 			$folders = [];
 
 			while (($folder = readdir($dir)) !== false) {
-				if ($folder != "." && $folder != ".." && is_dir($folderPath . '/' . $folder) && preg_match("/^[a-zA-Z0-9-_]+$/", $folder)) {
+				if ($folder != "." && $folder != ".." && !is_link($folderPath . '/' . $folder) && is_dir($folderPath . '/' . $folder) && preg_match("/^[a-zA-Z0-9-_]+$/", $folder)) {
 					$folders[] = $folder;
 				}
 			}
@@ -4787,7 +4804,7 @@ $onclick_string
 	}
 
 	function auto_optimizer_model_class($model) {
-		$name = strtoupper((string)$model);
+		$name = strtoupper(share_value_to_string($model));
 		if(strpos($name, "BOTORCH") === 0 || in_array($name, ["BO_MIXED", "SAASBO"], true)) {
 			return "BoTorch / Bayesian optimization";
 		}
@@ -4828,22 +4845,22 @@ $onclick_string
 			$warnings[] = "$file is not valid JSON";
 			return [$tabs, $warnings];
 		}
-		$suspected = (string)($meta["suspected_data_type"] ?? ($meta["top_group"] ?? "unknown"));
-		$why = (string)($meta["why_selected"] ?? "");
+		$suspected = share_value_to_string($meta["suspected_data_type"] ?? ($meta["top_group"] ?? "unknown"));
+		$why = share_value_to_string($meta["why_selected"] ?? "");
 		if($why === "" && isset($meta["explanation"]) && is_array($meta["explanation"])) {
-			$why = implode(" ", array_map(function($item) { return (string)$item; }, $meta["explanation"]));
+			$why = implode(" ", array_map("share_value_to_string", $meta["explanation"]));
 		}
-		$labels = isset($meta["labels"]) && is_array($meta["labels"]) ? implode(", ", array_map(function($item) { return (string)$item; }, $meta["labels"])) : "";
-		$selected_model = (string)($meta["selected_model"] ?? "");
-		$selected_model_class = (string)($meta["selected_model_class"] ?? "");
-		$selected_model_description = (string)($meta["selected_model_description"] ?? "");
-		$previous_model = (string)($meta["previous_model"] ?? "");
-		$previous_model_class = (string)($meta["previous_model_class"] ?? "");
+		$labels = isset($meta["labels"]) && is_array($meta["labels"]) ? implode(", ", array_map("share_value_to_string", $meta["labels"])) : "";
+		$selected_model = share_value_to_string($meta["selected_model"] ?? "");
+		$selected_model_class = share_value_to_string($meta["selected_model_class"] ?? "");
+		$selected_model_description = share_value_to_string($meta["selected_model_description"] ?? "");
+		$previous_model = share_value_to_string($meta["previous_model"] ?? "");
+		$previous_model_class = share_value_to_string($meta["previous_model_class"] ?? "");
 		$changed_model = !empty($meta["changed_model"]) ? "yes" : "no";
-		$batch_index = (string)($meta["batch_index"] ?? "");
-		$top_group = (string)($meta["top_group"] ?? "");
-		$site = (string)($meta["site_signature"] ?? "");
-		$n_observations = (string)($meta["n_observations"] ?? "");
+		$batch_index = share_value_to_string($meta["batch_index"] ?? "");
+		$top_group = share_value_to_string($meta["top_group"] ?? "");
+		$site = share_value_to_string($meta["site_signature"] ?? "");
+		$n_observations = share_value_to_string($meta["n_observations"] ?? "");
 		$groups = $meta["groups"] ?? array();
 		$metrics = $meta["metrics"] ?? array();
 		$recommendations = $meta["recommendations"] ?? array();
@@ -4877,8 +4894,8 @@ $onclick_string
 			$html .= "<p><strong>Measurement site:</strong> <code>" . my_htmlentities($site) . "</code></p>";
 		}
 		if(is_array($learning) && !empty($learning)) {
-			$learning_name = (string)($learning["meta_run_name"] ?? "");
-			$learning_id = (string)($learning["meta_run_id"] ?? "");
+			$learning_name = share_value_to_string($learning["meta_run_name"] ?? "");
+			$learning_id = share_value_to_string($learning["meta_run_id"] ?? "");
 			if($learning_name !== "" || $learning_id !== "") {
 				$html .= "<p><strong>Measured AUTO knowledge:</strong> " . my_htmlentities($learning_name !== "" ? $learning_name : $learning_id);
 				$html .= " <code>" . my_htmlentities($learning_id) . "</code></p>";
@@ -4891,12 +4908,12 @@ $onclick_string
 				if(!is_array($entry)) {
 					continue;
 				}
-				$entry_model = (string)($entry["model"] ?? "");
-				$entry_reasons = isset($entry["reasons"]) && is_array($entry["reasons"]) ? implode("; ", array_map(function($item) { return (string)$item; }, $entry["reasons"])) : "";
-				$html .= "<tr><td>" . my_htmlentities((string)($index + 1)) . "</td>";
+				$entry_model = share_value_to_string($entry["model"] ?? "");
+				$entry_reasons = isset($entry["reasons"]) && is_array($entry["reasons"]) ? implode("; ", array_map("share_value_to_string", $entry["reasons"])) : "";
+				$html .= "<tr><td>" . my_htmlentities(share_value_to_string($index + 1)) . "</td>";
 				$html .= "<td>" . my_htmlentities($entry_model) . "</td>";
 				$html .= "<td>" . my_htmlentities(auto_optimizer_model_class($entry_model)) . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($entry["score"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($entry["score"] ?? "")) . "</td>";
 				$html .= "<td>" . my_htmlentities($entry_reasons) . "</td></tr>";
 			}
 			$html .= "</tbody></table>";
@@ -4909,7 +4926,7 @@ $onclick_string
 		if(isset($meta["explanation"]) && is_array($meta["explanation"]) && count($meta["explanation"])) {
 			$html .= "<h3>Explanation steps</h3><ul>";
 			foreach($meta["explanation"] as $step) {
-				$html .= "<li>" . my_htmlentities((string)$step) . "</li>";
+				$html .= "<li>" . my_htmlentities(share_value_to_string($step)) . "</li>";
 			}
 			$html .= "</ul>";
 		}
@@ -4920,14 +4937,14 @@ $onclick_string
 				if(!is_array($step)) {
 					continue;
 				}
-				$step_why = isset($step["explanation"]) && is_array($step["explanation"]) ? implode(" ", array_slice(array_map(function($item) { return (string)$item; }, $step["explanation"]), 0, 2)) : "";
-				$html .= "<tr><td>" . my_htmlentities((string)($step["batch_index"] ?? "")) . "</td>";
+				$step_why = isset($step["explanation"]) && is_array($step["explanation"]) ? implode(" ", array_slice(array_map("share_value_to_string", $step["explanation"]), 0, 2)) : "";
+				$html .= "<tr><td>" . my_htmlentities(share_value_to_string($step["batch_index"] ?? "")) . "</td>";
 				$html .= "<td>" . (!empty($step["changed_model"]) ? "yes" : "no") . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($step["previous_model"] ?? "")) . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($step["selected_model"] ?? "")) . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($step["selected_model_class"] ?? "")) . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($step["top_group"] ?? "")) . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($step["n_observations"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($step["previous_model"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($step["selected_model"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($step["selected_model_class"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($step["top_group"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($step["n_observations"] ?? "")) . "</td>";
 				$html .= "<td>" . my_htmlentities($step_why) . "</td></tr>";
 			}
 			$html .= "</tbody></table>";
@@ -4949,8 +4966,8 @@ $onclick_string
 		if($value === null || $value === "") {
 			return "";
 		}
-		if(!is_numeric($value)) {
-			return (string)$value;
+		if(!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric($value))) {
+			return share_value_to_string($value);
 		}
 		return rtrim(rtrim(number_format((float)$value, 6, ".", ""), "0"), ".");
 	}
@@ -5002,11 +5019,11 @@ $onclick_string
 			return [$tabs, $warnings];
 		}
 
-		$name = (string)($meta["name"] ?? ($summary["name"] ?? "meta job"));
-		$mode = (string)($meta["mode"] ?? ($summary["mode"] ?? ""));
+		$name = share_value_to_string($meta["name"] ?? ($summary["name"] ?? "meta job"));
+		$mode = share_value_to_string($meta["mode"] ?? ($summary["mode"] ?? ""));
 		$seeds = $meta["seeds"] ?? ($summary["seeds"] ?? []);
 		if(is_array($seeds)) {
-			$seeds = implode(", ", array_map(function($item) { return (string)$item; }, $seeds));
+			$seeds = implode(", ", array_map("share_value_to_string", $seeds));
 		}
 		$best = $meta["best"] ?? ($summary["best"] ?? null);
 		$best_trial = $meta["best_trial"] ?? null;
@@ -5021,9 +5038,9 @@ $onclick_string
 		}
 		if(is_array($best)) {
 			$html .= "<p><strong>Best outer score:</strong> " . my_htmlentities(meta_optimizer_number($best["best_score"] ?? null));
-			$html .= " (seed " . my_htmlentities((string)($best["seed"] ?? "")) . ")</p>";
+			$html .= " (seed " . my_htmlentities(share_value_to_string($best["seed"] ?? "")) . ")</p>";
 			if(!empty($best["run_folder"])) {
-				$html .= "<p><strong>Best seed run:</strong> <code>" . my_htmlentities((string)$best["run_folder"]) . "</code></p>";
+				$html .= "<p><strong>Best seed run:</strong> <code>" . my_htmlentities(share_value_to_string($best["run_folder"])) . "</code></p>";
 			}
 		}
 		if(is_array($best_trial)) {
@@ -5031,15 +5048,15 @@ $onclick_string
 			$best_values = isset($metrics["best"]) && is_array($metrics["best"]) ? $metrics["best"] : [];
 			$html .= "<h3>Best inner trial</h3>";
 			$html .= "<p><strong>Score:</strong> " . my_htmlentities(meta_optimizer_number($best_trial["score"] ?? null));
-			$html .= " &nbsp; <strong>Status:</strong> " . my_htmlentities((string)($best_trial["inner_status"] ?? ""));
-			$html .= " &nbsp; <strong>Completed inner trials:</strong> " . my_htmlentities((string)($metrics["completed"] ?? ""));
+			$html .= " &nbsp; <strong>Status:</strong> " . my_htmlentities(share_value_to_string($best_trial["inner_status"] ?? ""));
+			$html .= " &nbsp; <strong>Completed inner trials:</strong> " . my_htmlentities(share_value_to_string($metrics["completed"] ?? ""));
 			$html .= "</p>";
 			$params = isset($best_trial["parameters"]) && is_array($best_trial["parameters"]) ? $best_trial["parameters"] : [];
 			if(count($params)) {
 				$html .= "<p><strong>Tuned parameters:</strong> <code>";
 				$parts = [];
 				foreach($params as $key => $value) {
-					$parts[] = (string)$key . "=" . (string)$value;
+					$parts[] = share_value_to_string($key) . "=" . share_value_to_string($value);
 				}
 				$html .= my_htmlentities(implode(", ", $parts)) . "</code></p>";
 			}
@@ -5047,12 +5064,12 @@ $onclick_string
 				$html .= "<p><strong>Inner best results:</strong> <code>";
 				$parts = [];
 				foreach($best_values as $key => $value) {
-					$parts[] = (string)$key . "=" . meta_optimizer_number($value);
+					$parts[] = share_value_to_string($key) . "=" . meta_optimizer_number($value);
 				}
 				$html .= my_htmlentities(implode(", ", $parts)) . "</code></p>";
 			}
 			if(!empty($best_trial["inner_run_folder"])) {
-				$html .= "<p><strong>Inner run folder:</strong> <code>" . my_htmlentities((string)$best_trial["inner_run_folder"]) . "</code></p>";
+				$html .= "<p><strong>Inner run folder:</strong> <code>" . my_htmlentities(share_value_to_string($best_trial["inner_run_folder"])) . "</code></p>";
 			}
 		}
 		if(is_array($summary) && isset($summary["runs"]) && is_array($summary["runs"]) && count($summary["runs"])) {
@@ -5061,11 +5078,11 @@ $onclick_string
 				if(!is_array($run)) {
 					continue;
 				}
-				$html .= "<tr><td>" . my_htmlentities((string)($run["seed"] ?? "")) . "</td>";
+				$html .= "<tr><td>" . my_htmlentities(share_value_to_string($run["seed"] ?? "")) . "</td>";
 				$html .= "<td>" . my_htmlentities(meta_optimizer_number($run["best_score"] ?? null)) . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($run["completed_trials"] ?? "")) . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($run["exit_code"] ?? "")) . "</td>";
-				$html .= "<td><code>" . my_htmlentities((string)($run["run_folder"] ?? "")) . "</code></td></tr>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($run["completed_trials"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($run["exit_code"] ?? "")) . "</td>";
+				$html .= "<td><code>" . my_htmlentities(share_value_to_string($run["run_folder"] ?? "")) . "</code></td></tr>";
 			}
 			$html .= "</tbody></table>";
 		}
@@ -5099,10 +5116,10 @@ $onclick_string
 			}
 			$html .= "<h3>Meta trials</h3><table><thead><tr><th>#</th><th>Score</th><th>Status</th><th>Completed</th><th>Runtime</th>";
 			foreach($parameter_names as $parameter_name) {
-				$html .= "<th>" . my_htmlentities((string)$parameter_name) . "</th>";
+				$html .= "<th>" . my_htmlentities(share_value_to_string($parameter_name)) . "</th>";
 			}
 			foreach($result_names as $result_name) {
-				$html .= "<th>Inner " . my_htmlentities((string)$result_name) . "</th>";
+				$html .= "<th>Inner " . my_htmlentities(share_value_to_string($result_name)) . "</th>";
 			}
 			$html .= "<th>Inner run</th></tr></thead><tbody>";
 			$shown = 0;
@@ -5114,18 +5131,18 @@ $onclick_string
 				$metrics = isset($trial["inner_metrics"]) && is_array($trial["inner_metrics"]) ? $trial["inner_metrics"] : [];
 				$best_values = isset($metrics["best"]) && is_array($metrics["best"]) ? $metrics["best"] : [];
 				$params = isset($trial["parameters"]) && is_array($trial["parameters"]) ? $trial["parameters"] : [];
-				$html .= "<tr><td>" . my_htmlentities((string)$shown) . "</td>";
+				$html .= "<tr><td>" . my_htmlentities(share_value_to_string($shown)) . "</td>";
 				$html .= "<td>" . my_htmlentities(meta_optimizer_number($trial["score"] ?? null)) . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($trial["inner_status"] ?? "")) . "</td>";
-				$html .= "<td>" . my_htmlentities((string)($metrics["completed"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($trial["inner_status"] ?? "")) . "</td>";
+				$html .= "<td>" . my_htmlentities(share_value_to_string($metrics["completed"] ?? "")) . "</td>";
 				$html .= "<td>" . my_htmlentities(meta_optimizer_number($metrics["median_runtime"] ?? null)) . "</td>";
 				foreach($parameter_names as $parameter_name) {
-					$html .= "<td>" . my_htmlentities((string)($params[$parameter_name] ?? "")) . "</td>";
+					$html .= "<td>" . my_htmlentities(share_value_to_string($params[$parameter_name] ?? "")) . "</td>";
 				}
 				foreach($result_names as $result_name) {
 					$html .= "<td>" . my_htmlentities(meta_optimizer_number($best_values[$result_name] ?? null)) . "</td>";
 				}
-				$html .= "<td><code>" . my_htmlentities((string)($trial["inner_run_folder"] ?? "")) . "</code></td></tr>";
+				$html .= "<td><code>" . my_htmlentities(share_value_to_string($trial["inner_run_folder"] ?? "")) . "</code></td></tr>";
 			}
 			$html .= "</tbody></table>";
 			if(count($trials) > $shown) {
@@ -5330,6 +5347,9 @@ $onclick_string
 		$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir), RecursiveIteratorIterator::LEAVES_ONLY);
 
 		foreach ($files as $file) {
+			if ($file->isLink()) {
+				continue;
+			}
 			if (!$file->isDir()) {
 				return true;
 			}
@@ -5404,7 +5424,7 @@ $onclick_string
 		while (($entry = readdir($dir)) !== false) {
 			if ($entry === '.' || $entry === '..') continue;
 			$full = $path . '/' . $entry;
-			if (is_dir($full) && preg_match('/^[a-zA-Z0-9-_]+$/', $entry)) {
+			if (!is_link($full) && is_dir($full) && preg_match('/^[a-zA-Z0-9-_]+$/', $entry)) {
 				$folders[] = $entry;
 			}
 		}
@@ -5509,7 +5529,7 @@ $onclick_string
 	}
 
 	function my_htmlentities ($str) {
-		return htmlentities($str, ENT_QUOTES, 'utf-8');
+		return htmlentities(share_value_to_string($str), ENT_QUOTES, 'utf-8');
 	}
 
 	function getRunProgramFromFile($file) {

@@ -80,7 +80,7 @@
 	}
 
 	function ao_l_escape($value): string {
-		return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+		return ao_escape($value);
 	}
 
 	function ao_l_top_models($scores, int $limit = 5): array {
@@ -1251,7 +1251,7 @@
 		$specs = array();
 		$names = isset($entry["result_names"]) && is_array($entry["result_names"]) ? $entry["result_names"] : array();
 		foreach ($names as $name) {
-			$text = trim((string)$name);
+			$text = trim(ao_string($name));
 			if ($text === "") {
 				continue;
 			}
@@ -1294,32 +1294,32 @@
 			if ($folder !== "") {
 				$meta_by_folder[$folder] = $entry;
 			}
-			$model = isset($entry["selected_model"]) ? (string)$entry["selected_model"] : (isset($entry["model"]) ? (string)$entry["model"] : "");
+			$model = isset($entry["selected_model"]) ? ao_string($entry["selected_model"]) : (isset($entry["model"]) ? ao_string($entry["model"]) : "");
 			$seed = isset($entry["seed"]) && is_numeric($entry["seed"]) ? (int)$entry["seed"] : null;
-			$setting = isset($entry["setting_id"]) ? (string)$entry["setting_id"] : "";
-			$key = $folder !== "" ? ($folder . "\0" . $model . "\0" . (string)$seed . "\0" . $setting) : ("meta-missing-" . $entry_counter);
+			$setting = isset($entry["setting_id"]) ? ao_string($entry["setting_id"]) : "";
+			$key = $folder !== "" ? ($folder . "\0" . $model . "\0" . ao_string($seed) . "\0" . $setting) : ("meta-missing-" . $entry_counter);
 			$best_values = isset($entry["best_values"]) && is_array($entry["best_values"]) ? $entry["best_values"] : array();
-			$explanation = isset($entry["explanation"]) && is_array($entry["explanation"]) ? implode(" ", array_map("strval", $entry["explanation"])) : (isset($entry["explanation"]) ? (string)$entry["explanation"] : "");
+			$explanation = isset($entry["explanation"]) && is_array($entry["explanation"]) ? implode(" ", array_map("ao_string", $entry["explanation"])) : (isset($entry["explanation"]) ? ao_string($entry["explanation"]) : "");
 			$rows[$key] = array(
 				"run_folder" => $folder,
-				"case_id" => isset($entry["case_id"]) ? (string)$entry["case_id"] : "",
-				"case_description" => isset($entry["case_description"]) ? (string)$entry["case_description"] : "",
+				"case_id" => isset($entry["case_id"]) ? ao_string($entry["case_id"]) : "",
+				"case_description" => isset($entry["case_description"]) ? ao_string($entry["case_description"]) : "",
 				"model" => $model,
 				"seed" => $seed,
 				"setting_id" => $setting,
-				"meta_run_name" => isset($entry["meta_run_name"]) ? (string)$entry["meta_run_name"] : "",
-				"labels" => isset($entry["labels"]) && is_array($entry["labels"]) ? array_map("strval", $entry["labels"]) : array(),
+				"meta_run_name" => isset($entry["meta_run_name"]) ? ao_string($entry["meta_run_name"]) : "",
+				"labels" => isset($entry["labels"]) && is_array($entry["labels"]) ? array_map("ao_string", $entry["labels"]) : array(),
 				"n_observations" => isset($entry["n_observations"]) && is_numeric($entry["n_observations"]) ? (int)$entry["n_observations"] : null,
 				"runtime_seconds" => isset($entry["runtime_seconds"]) && is_numeric($entry["runtime_seconds"]) ? (float)$entry["runtime_seconds"] : null,
 				"success" => isset($entry["success"]) ? (bool)$entry["success"] : null,
 				"exit_code" => isset($entry["exit_code"]) && is_numeric($entry["exit_code"]) ? (int)$entry["exit_code"] : null,
-				"error" => isset($entry["error"]) ? (string)$entry["error"] : "",
+				"error" => isset($entry["error"]) ? ao_string($entry["error"]) : "",
 				"best_values" => $best_values,
 				"best_parameters" => array(),
 				"result_specs" => ao_l_result_specs_from_entry($entry),
 				"explanation" => $explanation,
 				"source" => "meta index",
-				"sort_key" => (isset($entry["meta_run_name"]) ? (string)$entry["meta_run_name"] : "") . " " . $setting . " " . $folder,
+				"sort_key" => (isset($entry["meta_run_name"]) ? ao_string($entry["meta_run_name"]) : "") . " " . $setting . " " . $folder,
 			);
 		}
 
@@ -1467,8 +1467,8 @@
 	function ao_l_experiment_result_summary(array $row): string {
 		$parts = array();
 		foreach ($row["best_values"] as $name => $value) {
-			$value_text = is_numeric($value) ? ao_l_param_number($value) : (string)$value;
-			$parts[] = (string)$name . " = " . $value_text;
+			$value_text = is_numeric($value) ? ao_l_param_number($value) : ao_string($value);
+			$parts[] = ao_string($name) . " = " . $value_text;
 			if (count($parts) >= 3) {
 				break;
 			}

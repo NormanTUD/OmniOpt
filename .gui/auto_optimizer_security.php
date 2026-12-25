@@ -1,6 +1,46 @@
 <?php
+	function ao_string($value): string {
+		if (is_string($value)) {
+			return $value;
+		}
+		if (is_int($value) || is_float($value)) {
+			return (string)$value;
+		}
+		if (is_bool($value)) {
+			return $value ? "1" : "";
+		}
+		if ($value === null) {
+			return "";
+		}
+		$encoded = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		return is_string($encoded) ? $encoded : "";
+	}
+
 	function ao_escape($value): string {
-		return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+		return htmlspecialchars(ao_string($value), ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+	}
+
+	function ao_int($value, int $default = 0): int {
+		if (is_int($value)) {
+			return $value;
+		}
+		if (is_float($value) && is_finite($value)) {
+			return (int)$value;
+		}
+		if (is_string($value) && is_numeric($value)) {
+			return (int)$value;
+		}
+		return $default;
+	}
+
+	function ao_float($value, float $default = 0.0): float {
+		if ((is_int($value) || is_float($value)) && is_finite((float)$value)) {
+			return (float)$value;
+		}
+		if (is_string($value) && is_numeric($value)) {
+			return (float)$value;
+		}
+		return $default;
 	}
 
 	function ao_safe_tools_file(string $name, string $base, int $max_bytes = 8388608): ?string {

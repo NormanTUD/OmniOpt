@@ -36,7 +36,8 @@
 		return $hash;
 	}
 
-	$pip_requirements = read_requirements_file("../requirements.txt");
+	$requirements_file = __DIR__ . "/../requirements.txt";
+	$pip_requirements = is_file($requirements_file) ? read_requirements_file($requirements_file) : [];
 	$pip_requirements[] = "omniopt2";
 
 	$pip_commands = array();
@@ -51,7 +52,8 @@
 	$total = count($pip_requirements);
 	$bash_lines = array();
 
-	$bash_lines[] = 'hash_requirements="'.getMd5HashOfFile("../requirements.txt").'"';
+	$requirements_hash = is_file($requirements_file) ? getMd5HashOfFile($requirements_file) : md5("");
+	$bash_lines[] = 'hash_requirements="'.$requirements_hash.'"';
 	$bash_lines[] = 'GREEN="\033[0;32m"';
 	$bash_lines[] = 'RED="\033[0;31m"';
 	$bash_lines[] = 'YELLOW="\033[1;33m"';

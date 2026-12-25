@@ -27,10 +27,6 @@
 		exit(3);
 	}
 
-	if (getenv("share_path") || $requested_share_path) {
-		print("Using sharesPath $sharesPath\n");
-	}
-
 	$user_id = get_or_env("user_id");
 
 	$experiment_name = get_or_env('experiment_name');

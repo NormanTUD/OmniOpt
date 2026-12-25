@@ -310,6 +310,18 @@ e2e_zip($bundle_run . '/bundle.zip', [
 	'../escaped.txt' => "BUNDLE_ESCAPED_CONTENT\n",
 ]);
 
+$fresh_bundle_run = $shares . '/e2e_user/e2e_bundle_fresh/0';
+@mkdir($fresh_bundle_run, 0777, true);
+e2e_zip($fresh_bundle_run . '/bundle.zip', [
+	'outfile' => "FRESH_BUNDLE_OUTFILE\n",
+	'results.csv' => "trial_index,trial_status,RESULT\n0,COMPLETED,3.5\n",
+	'shell.php' => "<?php echo 'FRESH_BUNDLE_SHELL'; ?>\n",
+]);
+
+$badzip_run = $shares . '/e2e_user/e2e_badzip/0';
+@mkdir($badzip_run, 0777, true);
+e2e_put($badzip_run . '/everything_but_singleruns_zip', "this is not a zip archive\n");
+
 $symlink_run = $shares . '/e2e_user/e2e_symlink/0';
 @mkdir($symlink_run, 0777, true);
 @symlink($shares . '/e2e_user/e2e_exp/0/outfile', $symlink_run . '/link_out');

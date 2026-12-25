@@ -7,7 +7,7 @@
 	$escaped_prefix = preg_quote($prefix, '/');
 	$pattern = '/^' . $escaped_prefix . '/';
 
-	$filename = preg_replace($pattern, '', $requested_file);
+	$filename = ltrim(preg_replace($pattern, '', $requested_file), "/");
 
 	if($filename == "install_omniax.sh" || $filename == "install_omniopt.sh" || $filename == "install_omniopt2.sh") {
 		include("install_omniax.php");

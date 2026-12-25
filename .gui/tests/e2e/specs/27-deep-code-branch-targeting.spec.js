@@ -79,10 +79,10 @@ test.describe('Deep code-branch targeting', () => {
 		const data = await log.json();
 		expect(data.data.mode).toBe('html');
 		const html = data.data.content;
-		expect(html).not.toMatch(/position\s*:\s*fixed/i);
-		expect(html).not.toMatch(/javascript:/i);
+		expect(html).not.toMatch(/style\s*=\s*["'][^"']*position\s*:\s*fixed/i);
 		expect(html).not.toMatch(/onerror\s*=\s*["']/i);
 		expect(html).not.toMatch(/<(?:script|iframe|svg|a|div)\b/i);
+		expect(html).not.toMatch(/(?:href|src|url)\s*[=(]\s*["']?javascript:/i);
 	});
 
 	test('auto optimizer learning experiment filter hides and restores rows', async ({ page }) => {

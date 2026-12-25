@@ -1,0 +1,222 @@
+<?php
+require_once __DIR__ . '/../cli_guard.php';
+
+$root = dirname(__DIR__, 2);
+$shares = $root . '/shares';
+$tools = getenv('E2E_TOOLS_DIR') ?: (dirname($root) . '/.tools');
+
+function e2e_rmdir($dir) {
+	if (!is_dir($dir)) {
+		return;
+	}
+	$items = scandir($dir);
+	foreach ($items as $item) {
+		if ($item === '.' || $item === '..') {
+			continue;
+		}
+		$path = $dir . '/' . $item;
+		if (is_dir($path) && !is_link($path)) {
+			e2e_rmdir($path);
+		} else {
+			@unlink($path);
+		}
+	}
+	@rmdir($dir);
+}
+
+function e2e_put($path, $content) {
+	$dir = dirname($path);
+	if (!is_dir($dir)) {
+		mkdir($dir, 0777, true);
+	}
+	file_put_contents($path, $content);
+}
+
+function e2e_csv($path, array $header, array $rows) {
+	$dir = dirname($path);
+	if (!is_dir($dir)) {
+		mkdir($dir, 0777, true);
+	}
+	$fh = fopen($path, 'wb');
+	fputcsv($fh, $header, ',', '"', '\\');
+	foreach ($rows as $row) {
+		fputcsv($fh, $row, ',', '"', '\\');
+	}
+	fclose($fh);
+}
+
+function e2e_seed_run($run_dir, string $uuid, array $options = []) {
+	$malicious = !empty($options['malicious']);
+	$password = $options['password'] ?? null;
+
+	$header = ['trial_index', 'start_time', 'end_time', 'run_time', 'program_string', 'exit_code', 'hostname', 'arm_name', 'generation_node', 'trial_status', 'generation_method', 'x', 'y', 'RESULT'];
+	$rows = [];
+	for ($i = 0; $i < 8; $i++) {
+		$rows[] = [
+			$i,
+			sprintf('2026-01-01 10:%02d:00', $i),
+			sprintf('2026-01-01 10:%02d:30', $i),
+			30 + $i,
+			'python3 train.py --x ' . $i . ' --y ' . ($i * 2),
+			0,
+			'node-' . ($i % 2),
+			'arm_' . $i,
+			'bo_torch',
+			'COMPLETED',
+			'sobol',
+			$malicious ? '</script><script>window.__omnoptXss=1</script>' : $i,
+			$malicious ? '"><img src=x onerror="window.__omnoptImgXss=1">' : $i * 2,
+			10.0 - $i * 0.5,
+		];
+	}
+	e2e_csv($run_dir . '/results.csv', $header, $rows);
+
+	e2e_put($run_dir . '/result_names.txt', "RESULT\n");
+	e2e_put($run_dir . '/result_min_max.txt', "min\n");
+	e2e_put($run_dir . '/run_uuid', $uuid . "\n");
+	e2e_put($run_dir . '/state_files/run_uuid', $uuid . "\n");
+	e2e_put($run_dir . '/hash.md5', md5($uuid));
+	e2e_put($run_dir . '/outfile', $malicious
+		? "Run-Program: <img src=x onerror=\"window.__omnoptRunXss=1\">\nEXIT_CODE: 0\n"
+		: "Run-Program: python3 train.py --x %(x) --y %(y)\nEXIT_CODE: 0\nscancel 12345\n");
+	e2e_put($run_dir . '/oo_errors.txt', $malicious
+		? "Error log <img src=x onerror=\"window.__omnoptErrXss=1\">\n"
+		: "No evaluation errors.\n");
+	e2e_put($run_dir . '/progressbar', "Progress: 8/8\n");
+	e2e_put($run_dir . '/verbose_log.txt', "INFO all good\n");
+	e2e_put($run_dir . '/job_submit_durations.txt', "trial_index,duration\n0,1.0\n");
+	e2e_put($run_dir . '/generation_times.txt', "trial_index,duration\n0,0.5\n");
+	e2e_put($run_dir . '/args_overview.txt', "┏━━━━━━━━┳━━━━━━━━┓\n┃ Option ┃ Value  ┃\n┡━━━━━━━━╇━━━━━━━━┩\n│ x      │ 1      │\n└────────┴────────┘\n");
+	e2e_put($run_dir . '/experiment_overview.txt', "┏━━━━━━━━╇━━━━━━━━┓\n┃ Name   ┃ Value  ┃\n┡━━━━━━━━╇━━━━━━━━┩\n│ e2e    │ run    │\n└────────┴────────┘\n");
+	e2e_put($run_dir . '/parameters.txt', "┏━━━━━━━━╇━━━━━━━━┓\n┃ Name   ┃ Value  ┃\n┡━━━━━━━━╇━━━━━━━━┩\n│ x      │ range  │\n└────────┴────────┘\n");
+	e2e_put($run_dir . '/best_result.txt', "Best result: 6.5\n");
+	e2e_put($run_dir . '/constraints.txt', "┏━━━━━━━━╇━━━━━━━━┓\n┃ Name   ┃ Value  ┃\n┡━━━━━━━━╇━━━━━━━━┩\n│ none   │ none   │\n└────────┴────────┘\n");
+	e2e_put($run_dir . '/job_infos.csv', "trial_index,job_id,hostname,run_time\n0,1001,node-0,30\n1,1002,node-1,31\n");
+	e2e_put($run_dir . '/cpu_ram_usage.csv', "time,cpu_percent,ram_mb\n0,10,100\n1,20,120\n");
+	e2e_put($run_dir . '/worker_usage.csv', "trial_index,worker\n0,0\n1,1\n");
+	e2e_put($run_dir . '/arm_evals_results.csv', "trial_index,arm_name,RESULT\n0,arm_0,10\n1,arm_1,9.5\n");
+	e2e_put($run_dir . '/ui_url.txt', $malicious
+		? "https://example.org/?q=');window.__omnoptUrlXss=1;//\n"
+		: "https://example.org/gui.php?experiment_name=e2e_exp\n");
+	e2e_put($run_dir . '/profile_svg', $malicious
+		? "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"><script>window.__omnoptSvgXss=1</script><rect width=\"10\" height=\"10\"/></svg>"
+		: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"><rect width=\"10\" height=\"10\" fill=\"steelblue\"/></svg>");
+	e2e_put($run_dir . '/formula.txt', "x + y\n");
+	e2e_put($run_dir . '/formula_pretty.txt', "x + y\n");
+	e2e_put($run_dir . '/formula_underbraces.txt', "x + y\n");
+	e2e_put($run_dir . '/formula_params.json', "{\"params\":[\"x\",\"y\"]}\n");
+	e2e_put($run_dir . '/auto_optimizer_meta.json', json_encode([
+		'suspected_data_type' => 'e2e',
+		'top_group' => 'e2e_group',
+		'labels' => ['e2e'],
+		'selected_model' => 'BOTORCH_MODULAR',
+		'why_selected' => 'E2E fixture',
+		'explanation' => ['E2E fixture'],
+		'n_observations' => 8,
+		'site_signature' => 'e2e',
+	], JSON_PRETTY_PRINT));
+
+	$debugLines = [
+		json_encode(['function_stack' => [['function' => $malicious ? '<img src=x onerror="window.__omnoptFnXss=1">' : 'main', 'line_number' => $malicious ? '<img src=x onerror="window.__omnoptLineXss=1">' : '10']], 'time' => $malicious ? '<img src=x onerror="window.__omnoptTimeXss=1">' : '2026-01-01 10:00:00', 'msg' => 'e2e debug message']),
+		json_encode(['function_stack' => [['function' => 'worker', 'line_number' => '20']], 'time' => '2026-01-01 10:00:01', 'msg' => $malicious ? '<img src=x onerror="window.__omnoptMsgXss=1">' : 'e2e debug message 2']),
+	];
+	e2e_put($run_dir . '/log', implode("\n", $debugLines) . "\n");
+
+	if ($password !== null) {
+		e2e_put($run_dir . '/password.sha256', hash('sha256', $password) . "\n");
+	}
+}
+
+// Fresh fixture directories only (never wipe real user shares).
+foreach ([
+	$shares . '/e2e_user',
+	$tools . '/meta_runs.jsonl',
+	$tools . '/meta_run_stats.json',
+	$tools . '/auto_optimizer_learning.json',
+	$tools . '/auto_optimizer_defaults.json',
+] as $fixture_path) {
+	if (is_dir($fixture_path)) {
+		e2e_rmdir($fixture_path);
+	} elseif (is_file($fixture_path)) {
+		@unlink($fixture_path);
+	}
+}
+
+@mkdir($tools, 0777, true);
+e2e_seed_run($shares . '/e2e_user/e2e_exp/0', 'e2e-uuid-0001');
+e2e_seed_run($shares . '/e2e_user/e2e_xss/0', 'e2e-uuid-xss', ['malicious' => true]);
+e2e_seed_run($shares . '/e2e_user/e2e_protected/0', 'e2e-uuid-protected', ['password' => 'e2e-secret']);
+
+e2e_put($tools . '/auto_optimizer_defaults.json', json_encode([
+	'version' => 1,
+	'selection' => ['default_group' => 'AUTO'],
+	'thresholds' => [],
+], JSON_PRETTY_PRINT));
+
+$metaEntry = [
+	'meta_run_name' => 'e2e_meta',
+	'case_id' => 'e2e_case',
+	'setting_id' => 'e2e_setting',
+	'seed' => 1,
+	'experiment_name' => 'e2e_exp',
+	'run_folder' => 'shares/e2e_user/e2e_exp/0',
+	'selected_model' => 'BOTORCH_MODULAR',
+	'labels' => ['e2e'],
+	'top_group' => 'e2e_group',
+	'n_observations' => 8,
+	'site_signature' => 'e2e',
+	'explanation' => ['E2E fixture run'],
+	'result_names' => ['RESULT=min'],
+	'command' => 'python3 train.py --parameter x --parameter y',
+];
+e2e_put($tools . '/meta_runs.jsonl', json_encode($metaEntry) . "\n");
+
+e2e_put($tools . '/meta_run_stats.json', json_encode([
+	'version' => 1,
+	'meta_runs' => [[
+		'meta_run_name' => 'e2e_meta',
+		'baseline_setting' => 'default',
+		'generated_at' => '2026-01-01T10:00:00Z',
+		'groups' => [[
+			'case_id' => 'e2e_case',
+			'setting_id' => 'e2e_setting',
+			'total' => 8,
+			'success_count' => 8,
+			'success_rate' => 1.0,
+			'results' => [
+				'RESULT' => [
+					'mode' => 'min',
+					'mean' => 8.25,
+					'std' => 0.8,
+					'ci95' => 0.5,
+					'best' => 6.5,
+					'improvement' => 1.5,
+					'relative_improvement_pct' => 18.75,
+				],
+			],
+		]],
+	]],
+], JSON_PRETTY_PRINT));
+
+e2e_put($tools . '/auto_optimizer_learning.json', json_encode([
+	'version' => 1,
+	'best_model_by_group' => ['e2e_group' => 'BOTORCH_MODULAR'],
+	'provenance' => ['cases' => []],
+	'real_runs' => [[
+		'run_folder' => 'shares/e2e_user/e2e_exp/0',
+		'selected_model' => 'BOTORCH_MODULAR',
+		'case_id' => 'e2e_case',
+		'result_names' => ['RESULT=min'],
+	]],
+], JSON_PRETTY_PRINT));
+
+chmod($shares . '/e2e_user', 0777);
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shares . '/e2e_user', FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $item) {
+	@chmod($item->getPathname(), $item->isDir() ? 0777 : 0666);
+}
+foreach (glob($tools . '/*') as $file) {
+	@chmod($file, 0666);
+}
+@chmod($tools, 0777);
+
+echo "Seeded E2E fixtures in $shares and $tools\n";

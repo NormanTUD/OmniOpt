@@ -1,0 +1,8 @@
+# Block all web access to the tests/ directory.
+# The CLI guard inside test scripts is the primary defense; this is a
+# belt-and-suspenders backup for Apache.
+Require all denied
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteRule ^ - [F,L]
+</IfModule>

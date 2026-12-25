@@ -1,0 +1,15 @@
+{
+  "fixture": {
+    "user": "e2e_user",
+    "experiment": "e2e_exp",
+    "run": "0",
+    "xssUser": "e2e_user",
+    "xssExperiment": "e2e_xss",
+    "xssRun": "0",
+    "resultName": "RESULT",
+    "passwordUser": "e2e_user",
+    "passwordExperiment": "e2e_protected",
+    "passwordRun": "0",
+    "password": "e2e-secret"
+  }
+}

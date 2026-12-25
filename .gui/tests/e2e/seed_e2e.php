@@ -112,7 +112,7 @@ function e2e_seed_run($run_dir, string $uuid, array $options = []) {
 	e2e_put($run_dir . '/arm_evals_results.csv', "trial_index,arm_name,RESULT\n0,arm_0,10\n1,arm_1,9.5\n");
 	e2e_put($run_dir . '/ui_url.txt', $malicious
 		? "https://example.org/?q=');window.__omnioptUrlXss=1;//\n"
-		: "https://example.org/gui.php?experiment_name=e2e_exp\n");
+		: "https://example.org/gui.php?experiment_name=e2e_exp");
 	e2e_put($run_dir . '/profile_svg', $malicious
 		? "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"><script>window.__omnioptSvgXss=1</script><rect width=\"10\" height=\"10\"/></svg>"
 		: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"><rect width=\"10\" height=\"10\" fill=\"steelblue\"/></svg>");
@@ -219,7 +219,61 @@ $metaXssEntry = [
 	'result_names' => ['RESULT=min'],
 	'command' => 'python3 train.py --parameter x --parameter y',
 ];
-e2e_put($tools . '/meta_runs.jsonl', json_encode($metaEntry) . "\n" . json_encode($metaXssEntry) . "\n");
+$metaExtraEntries = [
+	[
+		'meta_run_name' => 'e2e_ooinfo_meta',
+		'case_id' => 'e2e_ooinfo_case',
+		'setting_id' => 'e2e_ooinfo_setting',
+		'seed' => 1,
+		'experiment_name' => 'e2e_ooinfo',
+		'run_folder' => 'shares/e2e_user/e2e_ooinfo/0',
+		'selected_model' => 'BOTORCH_MODULAR',
+		'labels' => ['e2e'],
+		'top_group' => 'e2e_group',
+		'n_observations' => 2,
+		'site_signature' => 'e2e',
+		'explanation' => ['OO_Info fixture'],
+		'result_names' => [],
+		'command' => '',
+	],
+	[
+		'meta_run_name' => 'e2e_parent_meta',
+		'case_id' => 'e2e_parent_case',
+		'setting_id' => 'e2e_parent_setting',
+		'seed' => 1,
+		'experiment_name' => 'e2e_parent',
+		'run_folder' => 'shares/e2e_user/e2e_parent',
+		'selected_model' => 'BOTORCH_MODULAR',
+		'labels' => ['e2e'],
+		'top_group' => 'e2e_group',
+		'n_observations' => 1,
+		'site_signature' => 'e2e',
+		'explanation' => ['Parent folder fixture'],
+		'result_names' => ['RESULT=min'],
+		'command' => 'python3 train.py --parameter x',
+	],
+	[
+		'meta_run_name' => 'e2e_bigmeta_meta',
+		'case_id' => 'e2e_bigmeta_case',
+		'setting_id' => 'e2e_bigmeta_setting',
+		'seed' => 1,
+		'experiment_name' => 'e2e_bigmeta',
+		'run_folder' => 'shares/e2e_user/e2e_bigmeta/0',
+		'selected_model' => 'BOTORCH_MODULAR',
+		'labels' => ['e2e'],
+		'top_group' => 'e2e_group',
+		'n_observations' => 1005,
+		'site_signature' => 'e2e',
+		'explanation' => ['Big meta fixture'],
+		'result_names' => ['RESULT=min'],
+		'command' => 'python3 train.py --parameter x',
+	],
+];
+$meta_lines = [json_encode($metaEntry), json_encode($metaXssEntry)];
+foreach ($metaExtraEntries as $meta_extra_entry) {
+	$meta_lines[] = json_encode($meta_extra_entry);
+}
+e2e_put($tools . '/meta_runs.jsonl', implode("\n", $meta_lines) . "\n");
 
 e2e_put($tools . '/meta_run_stats.json', json_encode([
 	'version' => 1,
@@ -309,6 +363,26 @@ e2e_zip($bundle_run . '/bundle.zip', [
 	'.user.ini' => "auto_prepend_file=/etc/passwd\n",
 	'../escaped.txt' => "BUNDLE_ESCAPED_CONTENT\n",
 ]);
+
+$evil_ui_run = $shares . '/e2e_user/e2e_evil_ui/0';
+e2e_seed_run($evil_ui_run, 'e2e-uuid-evil-ui');
+e2e_put($evil_ui_run . '/ui_url.txt', "javascript:window.__uiXss=1\n");
+
+$ooinfo_run = $shares . '/e2e_user/e2e_ooinfo/0';
+@mkdir($ooinfo_run, 0777, true);
+e2e_put($ooinfo_run . '/results.csv', "trial_index,OO_Info_learning_rate,RESULT\n0,0.1,2.0\n1,0.2,1.0\n");
+
+$parent_run = $shares . '/e2e_user/e2e_parent/0';
+@mkdir($parent_run, 0777, true);
+e2e_put($parent_run . '/results.csv', "trial_index,trial_status,RESULT\n0,COMPLETED,4.0\n");
+
+$bigmeta_run = $shares . '/e2e_user/e2e_bigmeta/0';
+@mkdir($bigmeta_run, 0777, true);
+$bigmeta_rows = ["trial_index,trial_status,RESULT"];
+for ($bi = 0; $bi < 1005; $bi++) {
+	$bigmeta_rows[] = $bi . ',COMPLETED,' . (1000 - $bi);
+}
+e2e_put($bigmeta_run . '/results.csv', implode("\n", $bigmeta_rows) . "\n");
 
 $fresh_bundle_run = $shares . '/e2e_user/e2e_bundle_fresh/0';
 @mkdir($fresh_bundle_run, 0777, true);

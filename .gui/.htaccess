@@ -2,7 +2,23 @@
 	AddType application/manifest+json .webmanifest
 </IfModule>
 
+Options -Indexes
+
+<FilesMatch "(^\\.|\\.(db|sqlite|sqlite3|ini|md5|sha256|log)$)">
+	Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+	Header always set X-Content-Type-Options "nosniff"
+	Header always set X-Frame-Options "SAMEORIGIN"
+	Header always set Referrer-Policy "strict-origin-when-cross-origin"
+	Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+</IfModule>
+
 RewriteEngine On
+
+# Never expose private data, tooling or test code over HTTP.
+RewriteRule ^(shares|stats|tests|\.git)(/|$) - [F,L]
 
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME}.php -f
@@ -12,5 +28,3 @@ RewriteRule ^([^/.]+)$ $1.php [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule .* 404.php [L]
-
-RewriteRule ^shares(/.*)?$ - [F,L]

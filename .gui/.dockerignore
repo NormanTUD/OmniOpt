@@ -2,3 +2,9 @@ shares
 Dockerfile
 docker-compose.yml
 .dockerignore
+e2e-artifacts
+tests/e2e/node_modules
+tests/e2e/playwright-artifacts
+tests/e2e/playwright-report
+tests/e2e/test-results
+tests/e2e/e2e-js-coverage

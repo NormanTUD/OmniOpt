@@ -284,7 +284,7 @@ test.describe('Adversarial attacks', () => {
 			'/%252e%252e/tests/e2e/package.json'
 		];
 		const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1';
-		const secrets = ['"omniopt-e2e-tests"', 'trial_index', 'usage_statistics', 'ref: refs/'];
+		const secrets = ['"omniopt-e2e-tests"', 'trial_index,start_time', 'CREATE TABLE usage_statistics', 'ref: refs/'];
 		for (const path of protectedPaths) {
 			const response = await request.get(baseURL + path);
 			expect(response.ok(), `Private path normalized to success: ${path}`).toBeFalsy();

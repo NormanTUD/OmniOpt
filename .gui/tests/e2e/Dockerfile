@@ -20,6 +20,7 @@ RUN docker-php-ext-configure gd --with-jpeg --with-freetype \
 
 RUN a2enmod rewrite headers \
     && (a2dismod alias || true) \
+    && (sed -ri 's#^(\s*Alias\s+/icons/)\s+.*#\1 "/var/www/html/icons/"#' /etc/apache2/mods-enabled/alias.conf /etc/apache2/mods-available/alias.conf 2>/dev/null || true) \
     && sed -ri 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
     && printf '%s\n' 'ServerName localhost' 'ServerTokens Prod' 'ServerSignature Off' >> /etc/apache2/apache2.conf
 

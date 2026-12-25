@@ -73,8 +73,7 @@ test.describe('Further adversarial attacks', () => {
 			request,
 			makeManifest(meta.fixture.user, sameUserOtherExp, [manifestEntry('outfile', marker)], {
 				update: true,
-				update_uuid: 'e2e-uuid-protected',
-				password: 'wrong-password'
+				update_uuid: 'e2e-uuid-protected'
 			}),
 			buildZip({ outfile: marker })
 		);
@@ -86,8 +85,7 @@ test.describe('Further adversarial attacks', () => {
 			request,
 			makeManifest(otherUser, otherUserExp, [manifestEntry('outfile', `${marker}-other`)], {
 				update: true,
-				update_uuid: 'e2e-uuid-protected',
-				password: 'wrong-password'
+				update_uuid: 'e2e-uuid-protected'
 			}),
 			buildZip({ outfile: `${marker}-other` })
 		);

@@ -79,8 +79,14 @@ function buildZip(files) {
 	const names = Object.keys(files);
 	for (const name of names) {
 		const nameBuf = Buffer.from(name, 'utf8');
-		const data = Buffer.isBuffer(files[name]) ? files[name] : Buffer.from(String(files[name]), 'utf8');
+		const raw = files[name];
+		const isMeta = raw && typeof raw === 'object' && !Buffer.isBuffer(raw);
+		const data = isMeta
+			? (Buffer.isBuffer(raw.data) ? raw.data : Buffer.from(String(raw.data ?? ''), 'utf8'))
+			: (Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw), 'utf8'));
 		const checksum = crc32(data);
+		const externalAttrs = isMeta && raw.externalAttrs ? raw.externalAttrs >>> 0 : 0;
+		const versionMadeBy = isMeta && raw.versionMadeBy !== undefined ? raw.versionMadeBy : 20;
 
 		const local = Buffer.alloc(30);
 		local.writeUInt32LE(0x04034b50, 0);
@@ -98,7 +104,7 @@ function buildZip(files) {
 
 		const cd = Buffer.alloc(46);
 		cd.writeUInt32LE(0x02014b50, 0);
-		cd.writeUInt16LE(20, 4);
+		cd.writeUInt16LE(versionMadeBy, 4);
 		cd.writeUInt16LE(20, 6);
 		cd.writeUInt16LE(0x0800, 8);
 		cd.writeUInt16LE(0, 10);
@@ -112,7 +118,7 @@ function buildZip(files) {
 		cd.writeUInt16LE(0, 32);
 		cd.writeUInt16LE(0, 34);
 		cd.writeUInt16LE(0, 36);
-		cd.writeUInt32LE(0, 38);
+		cd.writeUInt32LE(externalAttrs, 38);
 		cd.writeUInt32LE(offset, 42);
 		central.push(cd, nameBuf);
 

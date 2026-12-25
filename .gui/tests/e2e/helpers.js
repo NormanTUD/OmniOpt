@@ -53,8 +53,8 @@ async function openShareRun(page, user = meta.fixture.user, experiment = meta.fi
 
 async function exerciseControls(page, rootSelector = '#mainContent') {
 	return page.evaluate((selector) => {
-		if (!window.OMNOPT_E2E) return { loaded: false, fields: 0, clicked: 0 };
-		const result = window.OMNOPT_E2E.exerciseControls(selector);
+		if (!window.OMNIOPT_E2E) return { loaded: false, fields: 0, clicked: 0 };
+		const result = window.OMNIOPT_E2E.exerciseControls(selector);
 		return { loaded: true, ...result };
 	}, rootSelector);
 }

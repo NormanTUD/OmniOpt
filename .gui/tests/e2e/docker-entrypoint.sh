@@ -13,8 +13,8 @@ chmod -R u+rwX,g+rwX /var/www/html/shares /var/www/html/stats /var/www/html/e2e-
 XDEBUG_MODE=off php /var/www/html/tests/e2e/seed_e2e.php
 chown -R www-data:www-data /var/www/.tools
 
-export OMNOPT_E2E_MODE=1
-export OMNOPT_E2E_COVERAGE_DIR=/var/www/html/e2e-artifacts/php-coverage
+export OMNIOPT_E2E_MODE=1
+export OMNIOPT_E2E_COVERAGE_DIR=/var/www/html/e2e-artifacts/php-coverage
 export E2E_JS_COVERAGE_DIR=/var/www/html/e2e-artifacts/js-coverage
 export E2E_HTML_REPORT=/var/www/html/e2e-artifacts/playwright-report
 export E2E_OUTPUT_DIR=/var/www/html/e2e-artifacts/playwright-artifacts
@@ -45,7 +45,7 @@ STATUS=$?
 set -e
 
 php /var/www/html/tests/coverage/report.php \
-	--dir="$OMNOPT_E2E_COVERAGE_DIR" \
+	--dir="$OMNIOPT_E2E_COVERAGE_DIR" \
 	--summary=/var/www/html/e2e-artifacts/e2e-php-coverage-summary.md \
 	--html=/var/www/html/e2e-artifacts/e2e-php-html/index.html \
 	--json=/var/www/html/e2e-artifacts/e2e-php-coverage.json || true

@@ -1,12 +1,12 @@
 "use strict";
 
 (function () {
-	if (window.OMNOPT_E2E) {
+	if (window.OMNIOPT_E2E) {
 		return;
 	}
 
 	var actions = [];
-	window.__OMNOPT_E2E_ACTIONS = actions;
+	window.__OMNIOPT_E2E_ACTIONS = actions;
 
 	function ensureNode(id, css) {
 		var node = document.getElementById(id);
@@ -25,7 +25,7 @@
 		}
 		var rect = el.getBoundingClientRect();
 		var cursor = ensureNode(
-			"omnopt-e2e-cursor",
+			"omniopt-e2e-cursor",
 			"position:fixed;z-index:2147483647;pointer-events:none;width:14px;height:14px;border:2px solid #e11d48;border-radius:50%;background:rgba(225,29,72,0.25);transition:all 60ms linear;"
 		);
 		cursor.style.left = Math.max(0, rect.left + rect.width / 2 - 7) + "px";
@@ -33,7 +33,7 @@
 		cursor.setAttribute("data-label", label === undefined || label === null ? "" : String(label));
 
 		var activity = ensureNode(
-			"omnopt-e2e-activity",
+			"omniopt-e2e-activity",
 			"position:fixed;right:12px;bottom:12px;z-index:2147483647;pointer-events:none;max-width:420px;padding:6px 10px;border-radius:8px;background:rgba(15,23,42,0.9);color:#fff;font:12px/1.4 monospace;"
 		);
 		var labelText = label === undefined || label === null ? "" : String(label);
@@ -89,10 +89,10 @@
 	function click(target, label) {
 		var el = resolveTarget(target);
 		if (!el) {
-			throw new Error("OMNOPT_E2E.click: target not found");
+			throw new Error("OMNIOPT_E2E.click: target not found");
 		}
 		if (el.disabled) {
-			throw new Error("OMNOPT_E2E.click: target is disabled");
+			throw new Error("OMNIOPT_E2E.click: target is disabled");
 		}
 		positionOverlay(el, label || "click");
 		actions.push({
@@ -111,10 +111,10 @@
 	function fill(target, value, label) {
 		var el = resolveTarget(target);
 		if (!el) {
-			throw new Error("OMNOPT_E2E.fill: target not found");
+			throw new Error("OMNIOPT_E2E.fill: target not found");
 		}
 		if (el.disabled || el.readOnly) {
-			throw new Error("OMNOPT_E2E.fill: target is not editable");
+			throw new Error("OMNIOPT_E2E.fill: target is not editable");
 		}
 		positionOverlay(el, label || "fill");
 		actions.push({
@@ -136,7 +136,7 @@
 	function search(term) {
 		var input = document.querySelector("#search");
 		if (!input) {
-			throw new Error("OMNOPT_E2E.search: #search not found");
+			throw new Error("OMNIOPT_E2E.search: #search not found");
 		}
 		fill(input, term, "search");
 		if (typeof window.start_search === "function") {
@@ -183,13 +183,13 @@
 				el.dispatchEvent(new Event("change", { bubbles: true }));
 				clicked += 1;
 			} catch (error) {
-				console.debug("OMNOPT_E2E.exerciseControls:", error);
+				console.debug("OMNIOPT_E2E.exerciseControls:", error);
 			}
 		});
 		return { fields: fields, clicked: clicked };
 	}
 
-	window.OMNOPT_E2E = {
+	window.OMNIOPT_E2E = {
 		version: "1.0",
 		actions: actions,
 		click: click,

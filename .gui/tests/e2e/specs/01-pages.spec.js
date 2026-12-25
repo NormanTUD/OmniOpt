@@ -24,7 +24,7 @@ test.describe('Public pages', () => {
 			const body = await page.locator('body').innerText().catch(() => '');
 			expect(body, `No PHP failure on ${path}`).not.toMatch(/Fatal error|Parse error|Uncaught (TypeError|Error)|Call to undefined function/);
 			if (TEST_MODE_PATHS.has(path)) {
-				const loaded = await page.evaluate(() => !!window.OMNOPT_E2E);
+				const loaded = await page.evaluate(() => !!window.OMNIOPT_E2E);
 				expect(loaded, `E2E test-mode JS on ${path}`).toBe(true);
 			}
 		});

@@ -88,18 +88,18 @@ sec_check('password hash comparison is strict', hash_equals(hash('sha256', 'e2e-
 sec_check('different password hashes do not match', !hash_equals(hash('sha256', 'a'), hash('sha256', 'b')));
 
 sec_check('create_new_folder rejects traversal in user id', (function () {
-	$GLOBALS['sharesPath'] = sys_get_temp_dir() . '/omnopt-sec-test-shares/';
+	$GLOBALS['sharesPath'] = sys_get_temp_dir() . '/omniopt-sec-test-shares/';
 	if (!is_dir($GLOBALS['sharesPath'])) mkdir($GLOBALS['sharesPath'], 0777, true);
 	return create_new_folder('../../pwn', 'exp') === null;
 })());
 
 sec_check('get_user_folder rejects non-numeric run_nr', (function () {
-	$GLOBALS['sharesPath'] = sys_get_temp_dir() . '/omnopt-sec-test-shares/';
+	$GLOBALS['sharesPath'] = sys_get_temp_dir() . '/omniopt-sec-test-shares/';
 	return get_user_folder(null, 'e2e_user', 'e2e_exp', '../0') === null;
 })());
 
 sec_check('get_user_folder rejects traversal in experiment name', (function () {
-	$GLOBALS['sharesPath'] = sys_get_temp_dir() . '/omnopt-sec-test-shares/';
+	$GLOBALS['sharesPath'] = sys_get_temp_dir() . '/omniopt-sec-test-shares/';
 	return get_user_folder(null, 'e2e_user', '../pwn', '') === null;
 })());
 

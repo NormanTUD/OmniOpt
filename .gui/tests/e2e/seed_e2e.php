@@ -64,8 +64,8 @@ function e2e_seed_run($run_dir, string $uuid, array $options = []) {
 			'bo_torch',
 			'COMPLETED',
 			'sobol',
-			$malicious ? '</script><script>window.__omnoptXss=1</script>' : $i,
-			$malicious ? '"><img src=x onerror="window.__omnoptImgXss=1">' : $i * 2,
+			$malicious ? '</script><script>window.__omnioptXss=1</script>' : $i,
+			$malicious ? '"><img src=x onerror="window.__omnioptImgXss=1">' : $i * 2,
 			10.0 - $i * 0.5,
 		];
 	}
@@ -77,10 +77,10 @@ function e2e_seed_run($run_dir, string $uuid, array $options = []) {
 	e2e_put($run_dir . '/state_files/run_uuid', $uuid . "\n");
 	e2e_put($run_dir . '/hash.md5', md5($uuid));
 	e2e_put($run_dir . '/outfile', $malicious
-		? "Run-Program: <img src=x onerror=\"window.__omnoptRunXss=1\">\nEXIT_CODE: 0\n"
+		? "Run-Program: <img src=x onerror=\"window.__omnioptRunXss=1\">\nEXIT_CODE: 0\n"
 		: "Run-Program: python3 train.py --x %(x) --y %(y)\nEXIT_CODE: 0\nscancel 12345\n");
 	e2e_put($run_dir . '/oo_errors.txt', $malicious
-		? "Error log <img src=x onerror=\"window.__omnoptErrXss=1\">\n"
+		? "Error log <img src=x onerror=\"window.__omnioptErrXss=1\">\n"
 		: "No evaluation errors.\n");
 	e2e_put($run_dir . '/progressbar', "Progress: 8/8\n");
 	e2e_put($run_dir . '/verbose_log.txt', "INFO all good\n");
@@ -96,10 +96,10 @@ function e2e_seed_run($run_dir, string $uuid, array $options = []) {
 	e2e_put($run_dir . '/worker_usage.csv', "trial_index,worker\n0,0\n1,1\n");
 	e2e_put($run_dir . '/arm_evals_results.csv', "trial_index,arm_name,RESULT\n0,arm_0,10\n1,arm_1,9.5\n");
 	e2e_put($run_dir . '/ui_url.txt', $malicious
-		? "https://example.org/?q=');window.__omnoptUrlXss=1;//\n"
+		? "https://example.org/?q=');window.__omnioptUrlXss=1;//\n"
 		: "https://example.org/gui.php?experiment_name=e2e_exp\n");
 	e2e_put($run_dir . '/profile_svg', $malicious
-		? "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"><script>window.__omnoptSvgXss=1</script><rect width=\"10\" height=\"10\"/></svg>"
+		? "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"><script>window.__omnioptSvgXss=1</script><rect width=\"10\" height=\"10\"/></svg>"
 		: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\"><rect width=\"10\" height=\"10\" fill=\"steelblue\"/></svg>");
 	e2e_put($run_dir . '/formula.txt', "x + y\n");
 	e2e_put($run_dir . '/formula_pretty.txt', "x + y\n");
@@ -117,8 +117,8 @@ function e2e_seed_run($run_dir, string $uuid, array $options = []) {
 	], JSON_PRETTY_PRINT));
 
 	$debugLines = [
-		json_encode(['function_stack' => [['function' => $malicious ? '<img src=x onerror="window.__omnoptFnXss=1">' : 'main', 'line_number' => $malicious ? '<img src=x onerror="window.__omnoptLineXss=1">' : '10']], 'time' => $malicious ? '<img src=x onerror="window.__omnoptTimeXss=1">' : '2026-01-01 10:00:00', 'msg' => 'e2e debug message']),
-		json_encode(['function_stack' => [['function' => 'worker', 'line_number' => '20']], 'time' => '2026-01-01 10:00:01', 'msg' => $malicious ? '<img src=x onerror="window.__omnoptMsgXss=1">' : 'e2e debug message 2']),
+		json_encode(['function_stack' => [['function' => $malicious ? '<img src=x onerror="window.__omnioptFnXss=1">' : 'main', 'line_number' => $malicious ? '<img src=x onerror="window.__omnioptLineXss=1">' : '10']], 'time' => $malicious ? '<img src=x onerror="window.__omnioptTimeXss=1">' : '2026-01-01 10:00:00', 'msg' => 'e2e debug message']),
+		json_encode(['function_stack' => [['function' => 'worker', 'line_number' => '20']], 'time' => '2026-01-01 10:00:01', 'msg' => $malicious ? '<img src=x onerror="window.__omnioptMsgXss=1">' : 'e2e debug message 2']),
 	];
 	e2e_put($run_dir . '/log', implode("\n", $debugLines) . "\n");
 

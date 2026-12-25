@@ -6,17 +6,17 @@ test.describe('Security regressions', () => {
 		await openShareRun(page, meta.fixture.xssUser, meta.fixture.xssExperiment, meta.fixture.xssRun);
 		await page.waitForTimeout(500);
 		const flags = await page.evaluate(() => ({
-			xss: window.__omnoptXss,
-			img: window.__omnoptImgXss,
-			run: window.__omnoptRunXss,
-			err: window.__omnoptErrXss,
-			url: window.__omnoptUrlXss,
-			svg: window.__omnoptSvgXss,
-			debugFn: window.__omnoptFnXss,
-			debugLine: window.__omnoptLineXss,
-			debugTime: window.__omnoptTimeXss,
-			debugMsg: window.__omnoptMsgXss,
-			injected: document.querySelectorAll('img[onerror*="omnopt"], img[src="x"]').length
+			xss: window.__omnioptXss,
+			img: window.__omnioptImgXss,
+			run: window.__omnioptRunXss,
+			err: window.__omnioptErrXss,
+			url: window.__omnioptUrlXss,
+			svg: window.__omnioptSvgXss,
+			debugFn: window.__omnioptFnXss,
+			debugLine: window.__omnioptLineXss,
+			debugTime: window.__omnioptTimeXss,
+			debugMsg: window.__omnioptMsgXss,
+			injected: document.querySelectorAll('img[onerror*="omniopt"], img[src="x"]').length
 		}));
 		for (const [key, value] of Object.entries(flags)) {
 			expect(value, `Malicious payload executed/injected: ${key}`).toBeFalsy();
@@ -26,7 +26,7 @@ test.describe('Security regressions', () => {
 			expect(sandboxed).not.toBeNull();
 		}
 		const bodyHtml = await page.content();
-		expect(bodyHtml).not.toContain('<script>window.__omnoptXss=1');
+		expect(bodyHtml).not.toContain('<script>window.__omnioptXss=1');
 		expect(bodyHtml).not.toContain('<img src=x');
 		expect(bodyHtml).toContain('\\u003C/script\\u003E');
 	});

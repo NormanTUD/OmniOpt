@@ -18,7 +18,7 @@ done
 
 mkdir -p "$OUT"
 if [ "${E2E_SKIP_BUILD:-0}" != "1" ]; then
-	docker build "${BUILD_ARGS[@]}" -t omnopt-e2e -f "$ROOT/tests/e2e/Dockerfile" "$ROOT"
+	docker build "${BUILD_ARGS[@]}" -t omniopt-e2e -f "$ROOT/tests/e2e/Dockerfile" "$ROOT"
 fi
 
 RUN_ARGS=(--rm -v "$OUT:/out")
@@ -28,4 +28,4 @@ if [ "$HEADED" = "1" ]; then
 	echo "Headed browser view: http://localhost:${VNC_PORT}/vnc.html?autoconnect=1&resize=scale"
 fi
 
-docker run "${RUN_ARGS[@]}" omnopt-e2e "${PLAY_ARGS[@]}"
+docker run "${RUN_ARGS[@]}" omniopt-e2e "${PLAY_ARGS[@]}"

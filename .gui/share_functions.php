@@ -3709,13 +3709,19 @@
 	}
 
 	function add_param_to_current_url(string $key, string $value): string {
+		$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
+		$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+		if (!is_string($host) || !preg_match('/^[A-Za-z0-9.-]+(?::\d+)?$/', $host)) {
+			$host = 'localhost';
+		}
 		$uri = $_SERVER['REQUEST_URI'] ?? '';
-		$parts = parse_url($uri);
-		$path = $parts['path'] ?? '';
+		$parts = parse_url($scheme . '://' . $host . $uri);
 		parse_str($parts['query'] ?? '', $query);
 		$query[$key] = $value;
 
-		return $path . '?' . http_build_query($query);
+		return $scheme . '://' . $host
+			. ($parts['path'] ?? '')
+			. '?' . http_build_query($query);
 	}
 
 	function get_export_tab ($tabs, $warnings, $run_dir) {

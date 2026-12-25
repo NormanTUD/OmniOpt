@@ -56,6 +56,11 @@ async function putInCache(cache, request, response) {
 		return;
 	}
 
+	const cacheControl = (response.headers.get("cache-control") || "").toLowerCase();
+	if (cacheControl.includes("no-store")) {
+		return;
+	}
+
 	try {
 		await cache.put(request, response.clone());
 	} catch (error) {

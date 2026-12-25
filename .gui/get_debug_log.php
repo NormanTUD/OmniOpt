@@ -1,4 +1,5 @@
 <?php
+	header('Cache-Control: no-store, max-age=0');
 	include_once("share_functions.php");
 
 	try {

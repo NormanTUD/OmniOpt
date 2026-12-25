@@ -307,6 +307,9 @@ e2e_zip($bundle_run . '/bundle.zip', [
 $symlink_run = $shares . '/e2e_user/e2e_symlink/0';
 @mkdir($symlink_run, 0777, true);
 @symlink($shares . '/e2e_user/e2e_exp/0/outfile', $symlink_run . '/link_out');
+@mkdir($symlink_run . '/single_runs/1', 0777, true);
+@symlink($shares . '/e2e_user/e2e_exp/0/outfile', $symlink_run . '/single_runs/1/1_0_log.out');
+@symlink($shares . '/e2e_user/e2e_exp/0', $symlink_run . '/subdir');
 @mkdir($shares . '/e2e_user/e2e_symlink_run', 0777, true);
 @symlink($shares . '/e2e_user/e2e_exp/0', $shares . '/e2e_user/e2e_symlink_run/0');
 

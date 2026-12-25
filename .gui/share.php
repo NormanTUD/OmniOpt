@@ -139,6 +139,9 @@
 
 	if(!count($errors) && $user_id && $experiment_name && $run_nr != -1 && $run_nr !== null && is_dir($run_dir)) {
 		$password_hash_file = "$run_dir/password.sha256";
+		if (file_exists($password_hash_file)) {
+			header("Cache-Control: no-store, max-age=0");
+		}
 
 		if(!file_exists($password_hash_file) || isset($_POST["password"]) && share_password_matches($password_hash_file, $_POST["password"])) {
 			if (file_exists($password_hash_file) && isset($_POST["password"])) {

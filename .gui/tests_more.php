@@ -71,7 +71,7 @@ function create_test_dir($structure) {
 				file_put_contents("$path/$subName", $subContent);
 			}
 		} else {
-			mkdir($path);
+			file_put_contents($path, $content);
 		}
 	}
 	return $base;

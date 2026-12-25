@@ -4,7 +4,7 @@
 
 	$file = get_get("file");
 
-	if (!is_string($file) || $file === "") {
+	if (!is_string($file) || $file === "" || strpos($file, "\0") !== false) {
 		http_response_code(400);
 		header('Content-Type: text/plain; charset=utf-8');
 		echo "Invalid path";
@@ -26,13 +26,11 @@
 	if (!share_authenticate_run(dirname($real), get_get("password"))) {
 		http_response_code(403);
 		header('Content-Type: text/plain; charset=utf-8');
-		header('X-Content-Type-Options: nosniff');
 		echo "Password required";
 		exit;
 	}
 
 	header('Content-Type: image/svg+xml');
-	header('X-Content-Type-Options: nosniff');
 	header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");
 	header('Cache-Control: no-store');
 	echo file_get_contents($real);

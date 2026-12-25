@@ -1,5 +1,4 @@
 <?php
-	header('X-Content-Type-Options: nosniff');
 	error_reporting(E_ALL);
 	set_error_handler(
 		function ($severity, $message, $file, $line) {

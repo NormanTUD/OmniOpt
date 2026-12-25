@@ -311,7 +311,6 @@
 
 	function respond_with_json($data) {
 		header('Content-Type: application/json');
-		header('X-Content-Type-Options: nosniff');
 
 		$hash = hash("md5", json_encode($data));
 
@@ -457,7 +456,6 @@
 	function respond_with_password_required() {
 		http_response_code(403);
 		header('Content-Type: application/json; charset=utf-8');
-		header('X-Content-Type-Options: nosniff');
 		echo json_encode(["error" => "Password required"]);
 		exit(1);
 	}
@@ -3446,12 +3444,10 @@
 							exit(1);
 						}
 
-						$content_encoding = 'UTF-8';
-						if (!mb_check_encoding(file_get_contents($file, false, null, 0, 2 * 1024 * 1024), 'UTF-8')) {
-							$content_encoding = mb_detect_encoding(file_get_contents($file, false, null, 0, 2 * 1024 * 1024));
-						}
+						$sample = file_get_contents($file, false, null, 0, 2 * 1024 * 1024);
+						$is_valid_text = is_string($sample) && mb_check_encoding($sample, 'UTF-8');
 
-						if ($content_encoding == "ASCII" || $content_encoding == "UTF-8" || is_valid_zip_file($file)) {
+						if ($is_valid_text || is_valid_zip_file($file)) {
 							try {
 								$moved = move_uploaded_file($file, $dest);
 								if (!$moved) {
@@ -3543,7 +3539,7 @@
 			$get_password = function_exists("password_hash") ? password_hash($candidate_hash, PASSWORD_DEFAULT) : $candidate_hash;
 		}
 
-		if ($found_hash_file && is_null($update_uuid)) {
+		if ($found_hash_file && ($update_uuid === null || $update_uuid === "")) {
 			list($user, $experiment_name, $run_id) = extract_path_components($found_hash_file_dir);
 			$old_url = remove_extra_slashes_from_url("$BASEURL/share?user_id=$user_id&experiment_name=$experiment_name&run_nr=$run_id");
 			echo "This project already seems to have been uploaded. See $old_url\n";

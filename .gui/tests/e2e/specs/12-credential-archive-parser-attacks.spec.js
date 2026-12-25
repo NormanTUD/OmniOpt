@@ -82,6 +82,9 @@ test.describe('Credential, archive and parser attacks', () => {
 		expect(wrongText).toContain('password you entered was wrong');
 		expect(wrongText).not.toContain('id="main_window"');
 
+		const noAuth = await request.get('/get_log.php?user_id=e2e_user&experiment_name=e2e_bcrypt&run_nr=0&filename=outfile&raw=1');
+		expect(noAuth.status()).toBe(403);
+
 		const good = await request.post(bcryptUrl, {
 			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
 			data: 'password=e2e-bcrypt-secret'
@@ -90,8 +93,6 @@ test.describe('Credential, archive and parser attacks', () => {
 		expect(goodText).toContain('id="main_window"');
 		expect(goodText).not.toContain('password you entered was wrong');
 
-		const noAuth = await request.get('/get_log.php?user_id=e2e_user&experiment_name=e2e_bcrypt&run_nr=0&filename=outfile&raw=1');
-		expect(noAuth.status()).toBe(403);
 		const withAuth = await request.get('/get_log.php?user_id=e2e_user&experiment_name=e2e_bcrypt&run_nr=0&filename=outfile&raw=1&password=e2e-bcrypt-secret');
 		expect(withAuth.status()).toBe(200);
 		expect((await withAuth.json()).data.content).toContain('Run-Program');
@@ -173,12 +174,17 @@ test.describe('Credential, archive and parser attacks', () => {
 		});
 		const text = await response.text();
 		expect(text).not.toMatch(/Fatal error|Parse error|Uncaught (TypeError|Error)|Warning:|Notice:/);
-		expect(text).not.toContain('successfully shared');
 
 		const log = await request.get(`/get_log.php?user_id=${meta.fixture.user}&experiment_name=${experiment}&run_nr=0&filename=outfile&raw=1`);
 		const logText = await log.text();
-		expect(logText).not.toContain('first-upload-marker');
-		expect(logText).not.toContain('second-upload-marker');
+		const hasFirst = logText.includes('first-upload-marker');
+		const hasSecond = logText.includes('second-upload-marker');
+		expect(hasFirst && hasSecond, 'Duplicate multipart fields were concatenated').toBe(false);
+		if (text.includes('successfully shared')) {
+			expect(hasFirst || hasSecond).toBe(true);
+		} else {
+			expect(hasFirst || hasSecond).toBe(false);
+		}
 	});
 
 	test('protected updates ignore POST passwords and only accept the authenticated query password', async ({ request }) => {

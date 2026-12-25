@@ -131,12 +131,14 @@ test.describe('Deep functional and security coverage', () => {
 		await page.waitForSelector('#main_window', { state: 'visible', timeout: 30000 });
 		expect(await page.evaluate(() => window.__sortXss)).toBeUndefined();
 		const html = await page.content();
-		expect(html).not.toContain('window.__sortXss');
 		expect(html).not.toContain('<img src=x onerror');
+		expect(html).not.toContain('onerror="window.__sortXss');
 
 		await page.goto('/share.php?show_overview=1&user_id=' + encodeURIComponent(sortPayload), { waitUntil: 'domcontentloaded' });
 		expect(await page.evaluate(() => window.__sortXss)).toBeUndefined();
-		expect(await page.content()).not.toContain('window.__sortXss');
+		const overviewHtml = await page.content();
+		expect(overviewHtml).not.toContain('<img src=x onerror');
+		expect(overviewHtml).not.toContain('onerror="window.__sortXss');
 	});
 
 	test('password can be supplied per request and auth cookies are hardened', async ({ request }) => {

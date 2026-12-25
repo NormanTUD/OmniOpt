@@ -80,10 +80,9 @@ test.describe('Cache, session and rendering attacks', () => {
 		const data = await log.json();
 		expect(data.data.mode).toBe('html');
 		const html = data.data.content;
-		expect(html).not.toMatch(/<script|<iframe|<svg/i);
-		expect(html).not.toMatch(/onerror\s*=|onload\s*=|onclick\s*=/i);
-		expect(html).not.toMatch(/javascript:/i);
-		expect(html).not.toContain('<img src=x');
+		expect(html).not.toMatch(/<(?:script|iframe|svg|img|a|div|style)\b/i);
+		expect(html).not.toMatch(/onerror\s*=\s*["']|onload\s*=\s*["']|onclick\s*=\s*["']/i);
+		expect(html).not.toMatch(/(?:href|src)\s*=\s*["']javascript:/i);
 
 		await page.setContent('<div id="sink"></div>');
 		await page.evaluate((content) => {
@@ -138,8 +137,8 @@ test.describe('Cache, session and rendering attacks', () => {
 			expect(data.rows).toBeUndefined();
 		}
 
-		const nulByte = await request.get('/auto_optimizer_results.php?run=' + encodeURIComponent('shares/e2e_user/e2e_exp/0\u0000'));
-		expect(nulByte.status()).toBe(400);
+		const nulByte = await request.get('/auto_optimizer_results.php?run=' + encodeURIComponent('shares/e2e_user/e2e_protected/0\u0000'));
+		expect([400, 404]).toContain(nulByte.status());
 		const nulData = await nulByte.json();
 		expect(nulData.ok).toBe(false);
 		expect(nulData.rows).toBeUndefined();

@@ -22,7 +22,7 @@
 
 	$db_path = "stats/usage_statistics.db";
 
-	$element_id = get_get("element_id");
+	$element_id = isset($_GET["element_id"]) && is_scalar($_GET["element_id"]) ? (string)$_GET["element_id"] : null;
 
 	$data = fetch_data($db_path, $element_id);
 

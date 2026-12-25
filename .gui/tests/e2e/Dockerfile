@@ -19,6 +19,7 @@ RUN docker-php-ext-configure gd --with-jpeg --with-freetype \
     && docker-php-ext-enable xdebug
 
 RUN a2enmod rewrite headers \
+    && (a2dismod alias || true) \
     && sed -ri 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
     && printf '%s\n' 'ServerName localhost' 'ServerTokens Prod' 'ServerSignature Off' >> /etc/apache2/apache2.conf
 

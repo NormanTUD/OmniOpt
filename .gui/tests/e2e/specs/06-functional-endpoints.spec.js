@@ -232,10 +232,14 @@ test.describe('Functional endpoints', () => {
 		expect(tutorialText).not.toContain('<script>alert(1)</script>');
 	});
 
-	test('GUI alias redirect keeps subpaths safe and loads', async ({ page }) => {
+	test('GUI alias redirect keeps subpaths safe and loads', async ({ page, request }) => {
+		const response = await request.get('/index.php?partition=demo&user_id=e2e_user', { maxRedirects: 0 });
+		expect([301, 302, 303, 307, 308]).toContain(response.status());
+		const location = (await response.headers())['location'] || '';
+		expect(location).toContain('gui.php?');
+		expect(location).toContain('partition=demo');
+		expect(location).toContain('user_id=e2e_user');
 		await gotoPage(page, '/index.php?partition=demo&user_id=e2e_user');
-		expect(page.url()).toContain('/gui.php?');
-		expect(page.url()).toContain('partition=demo');
-		expect(page.url()).toContain('user_id=e2e_user');
+		expect(new URL(page.url()).pathname).toBe('/gui.php');
 	});
 });

@@ -2,7 +2,6 @@
 	require __DIR__ . "/auto_optimizer_security.php";
 
 	header("Content-Type: application/json; charset=utf-8");
-	header("X-Content-Type-Options: nosniff");
 	header("Cache-Control: no-store");
 
 	function ao_results_error(string $message, int $status = 400): void {

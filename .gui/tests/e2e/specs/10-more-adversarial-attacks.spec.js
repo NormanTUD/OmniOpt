@@ -185,6 +185,7 @@ test.describe('Further adversarial attacks', () => {
 	});
 
 	test('array and duplicate parameters are handled safely across public endpoints', async ({ request }) => {
+		await request.get('/usage_stats.php');
 		const urls = [
 			'/get_overview_data.php?user_id[]=e2e_user&experiment_name=e2e_exp&run_nr=0',
 			'/get_overview_data.php?user_id=e2e_user&experiment_name=e2e_exp&run_nr[]=0',
@@ -284,7 +285,7 @@ test.describe('Further adversarial attacks', () => {
 		const xxeMarker = `XXE_MARKER_${experiment}`;
 		const svg = `<?xml version="1.0"?>\n<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>\n<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><text>&xxe; ${xxeMarker}</text><script>window.__uploadSvgXss=1</script></svg>`;
 		const upload = await uploadLegacy(request, experiment, {
-			outfile: { content: svg, name: 'evil.svg', mimeType: 'image/svg+xml' }
+			profile_svg: { content: svg, name: 'evil.svg', mimeType: 'image/svg+xml' }
 		});
 		expect(await upload.text()).toMatch(/successfully shared|See http/i);
 

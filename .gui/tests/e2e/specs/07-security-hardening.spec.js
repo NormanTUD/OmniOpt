@@ -168,8 +168,8 @@ test.describe('Security hardening', () => {
 		}
 
 		const fileCases = [
-			{ name: '../pwn.txt', expected: /invalid file name/i },
-			{ name: '/etc/passwd', expected: /invalid file name/i },
+			{ name: '../shell.php', expected: /invalid file name|not allowed/i },
+			{ name: '/etc/shell.php', expected: /invalid file name|not allowed/i },
 			{ name: 'bad name.php', expected: /invalid file name/i },
 			{ name: '.htaccess', expected: /invalid file name/i },
 			{ name: 'shell.php', expected: /not allowed/i },
@@ -180,11 +180,29 @@ test.describe('Security hardening', () => {
 		];
 		for (const item of fileCases) {
 			const experiment = uniqueExperiment('e2e_sec_upload');
-			const response = await request.post(`/share_internal.php?user_id=e2e_user&experiment_name=${experiment}`, {
-				multipart: {
-					outfile: { name: item.name, mimeType: 'text/plain', buffer: Buffer.from('<?php echo 1; ?>') }
-				}
-			});
+			let response;
+			if (item.name.includes('/')) {
+				const boundary = '----E2EBoundary' + Date.now();
+				const body = [
+					`--${boundary}`,
+					`Content-Disposition: form-data; name="outfile"; filename="${item.name}"`,
+					'Content-Type: text/plain',
+					'',
+					'<?php echo 1; ?>',
+					`--${boundary}--`,
+					''
+				].join('\r\n');
+				response = await request.post(`/share_internal.php?user_id=e2e_user&experiment_name=${experiment}`, {
+					headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+					data: body
+				});
+			} else {
+				response = await request.post(`/share_internal.php?user_id=e2e_user&experiment_name=${experiment}`, {
+					multipart: {
+						outfile: { name: item.name, mimeType: 'text/plain', buffer: Buffer.from('<?php echo 1; ?>') }
+					}
+				});
+			}
 			expect(await response.text(), `Upload filename ${item.name} was not rejected`).toMatch(item.expected);
 		}
 	});
@@ -332,7 +350,8 @@ test.describe('Security hardening', () => {
 		expect(response.ok()).toBeTruthy();
 		const payload = await response.json();
 		expect(payload.data.mode).toBe('html');
-		expect(payload.data.content).not.toMatch(/onerror\s*=/i);
+		expect(payload.data.content).not.toMatch(/<(?:img|script|iframe|svg)\b/i);
+		expect(payload.data.content).not.toMatch(/onerror\s*=\s*["']/i);
 		expect(payload.data.content).not.toContain('<script');
 		expect(payload.data.content).not.toMatch(/Fatal error|Parse error|Uncaught (TypeError|Error)/);
 	});

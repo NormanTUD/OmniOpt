@@ -119,7 +119,6 @@
 	$bash_script = implode("\n", $bash_lines);
 
 	header('Content-Type: application/bash');
-	header('X-Content-Type-Options: nosniff');
 ?>
 #!/usr/bin/env bash -i
 

@@ -71,8 +71,7 @@ test.describe('Remaining surface attacks', () => {
 				request,
 				makeManifest(meta.fixture.user, experiment, [manifestEntry('outfile', marker)], {
 					update: true,
-					update_uuid: updateUuid,
-					password: 'wrong-password'
+					update_uuid: updateUuid
 				}),
 				buildZip({ outfile: marker })
 			);

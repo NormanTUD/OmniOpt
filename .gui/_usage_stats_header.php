@@ -13,7 +13,7 @@
 
 	function log_error($error_message) {
 		error_log($error_message);
-		echo "<p>Error: $error_message</p>";
+		echo "<p>Error: " . htmlspecialchars((string)$error_message, ENT_QUOTES, 'UTF-8') . "</p>";
 	}
 
 	require "_header_base.php";
@@ -351,7 +351,7 @@
 			if (!isset($params[$param])) {
 				dier("$param is not set");
 			}
-			if (!preg_match($patterns[$param], $params[$param])) {
+			if (!is_scalar($params[$param]) || !preg_match($patterns[$param], (string)$params[$param])) {
 				dier("Invalid format for parameter: $param");
 			}
 		}

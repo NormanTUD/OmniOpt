@@ -70,6 +70,13 @@
 	}
 
 	if($errors == 0) {
+		if (!share_authenticate_run($dir_real, get_get("password"))) {
+			http_response_code(403);
+			header('Content-Type: text/plain; charset=utf-8');
+			header('X-Content-Type-Options: nosniff');
+			echo "Password required.\n";
+			exit(1);
+		}
 		if (is_link($zip_file_path) || !is_file($zip_file_path)) {
 			echo "Archive could not be found.\n";
 			$errors++;

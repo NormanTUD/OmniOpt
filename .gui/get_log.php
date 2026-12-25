@@ -18,6 +18,9 @@
 		if (is_link(rtrim($run_folder, "/")) || !share_path_is_within($run_folder, $GLOBALS["sharesPath"])) {
 			respond_with_error("Invalid run folder");
 		}
+		if (!share_authenticate_run($run_folder, get_get("password"))) {
+			respond_with_password_required();
+		}
 
 		// Fallback: unpack bundle.zip if the requested file isn't there yet.
 		if (!file_exists("$run_folder/$filename")) {
@@ -85,6 +88,7 @@
 
 				$out_file = ansi_to_html(htmlentities($content));
 				$out_file = highlight_debug_info($out_file);
+				$out_file = sanitize_safe_html($out_file);
 				respond_with_json([
 					"content" => $out_file,
 					"mode" => "html",

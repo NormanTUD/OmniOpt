@@ -23,6 +23,14 @@
 		exit;
 	}
 
+	if (!share_authenticate_run(dirname($real), get_get("password"))) {
+		http_response_code(403);
+		header('Content-Type: text/plain; charset=utf-8');
+		header('X-Content-Type-Options: nosniff');
+		echo "Password required";
+		exit;
+	}
+
 	header('Content-Type: image/svg+xml');
 	header('X-Content-Type-Options: nosniff');
 	header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");

@@ -12,6 +12,9 @@
 		if (is_link(rtrim($run_folder, "/")) || !share_path_is_within($run_folder, $GLOBALS["sharesPath"])) {
 			respond_with_error("Invalid run folder");
 		}
+		if (!share_authenticate_run($run_folder, get_get("password"))) {
+			respond_with_password_required();
+		}
 
 		// Fallback: unpack bundle.zip if the requested log isn't there yet.
 		if (!file_exists("$run_folder/log")) {

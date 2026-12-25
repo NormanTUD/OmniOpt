@@ -94,6 +94,10 @@
 		exit(1);
 	}
 
+	if (!share_authenticate_run($run_folder, get_get("password"))) {
+		respond_with_password_required();
+	}
+
 	// Fallback: unpack a bundle.zip on disk if results.csv is missing
 	// (server may have been missing the PHP zip extension at upload time).
 	if (!file_exists("$run_folder/results.csv")) {

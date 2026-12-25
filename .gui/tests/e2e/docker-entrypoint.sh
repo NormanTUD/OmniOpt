@@ -9,6 +9,7 @@ mkdir -p /var/www/.tools
 
 chown -R www-data:www-data /var/www/html/shares /var/www/html/stats /var/www/html/e2e-artifacts /var/www/html/tests/e2e/generated /var/www/.tools
 chmod -R u+rwX,g+rwX /var/www/html/shares /var/www/html/stats /var/www/html/e2e-artifacts /var/www/html/tests/e2e/generated /var/www/.tools
+chmod 0755 /var/www/html/shares
 
 XDEBUG_MODE=off php /var/www/html/tests/e2e/seed_e2e.php
 chown -R www-data:www-data /var/www/.tools

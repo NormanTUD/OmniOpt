@@ -92,6 +92,11 @@
 	if (isset($_GET["live_version"])) {
 		header("Content-Type: application/json; charset=utf-8");
 		header("Cache-Control: no-store, max-age=0");
+		if (is_dir($run_dir) && !share_authenticate_run($run_dir, get_get("password"))) {
+			http_response_code(403);
+			echo json_encode(["error" => "Password required"]);
+			exit(0);
+		}
 		echo json_encode(["version" => get_share_live_version($run_dir)]);
 		exit(0);
 	}
@@ -136,6 +141,9 @@
 		$password_hash_file = "$run_dir/password.sha256";
 
 		if(!file_exists($password_hash_file) || isset($_POST["password"]) && share_password_matches($password_hash_file, $_POST["password"])) {
+			if (file_exists($password_hash_file) && isset($_POST["password"])) {
+				share_remember_run_auth($run_dir);
+			}
 			[$result_names, $result_min_max, $warnings] = get_result_names_and_min_max($run_dir, $warnings);
 
 			if(count($result_names) && count($result_min_max)) {

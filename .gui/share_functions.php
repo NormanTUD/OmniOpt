@@ -389,6 +389,64 @@
 		return hash_equals($stored_hash, $candidate_hash);
 	}
 
+	function share_run_password_file($run_dir) {
+		if (!is_string($run_dir) || $run_dir === "") {
+			return null;
+		}
+		return rtrim($run_dir, "/") . "/password.sha256";
+	}
+
+	function share_run_password_session_key($run_dir) {
+		$real = realpath($run_dir);
+		return "share_auth_" . sha1($real !== false ? $real : (string)$run_dir);
+	}
+
+	function share_authenticate_run($run_dir, $candidate = null) {
+		$password_file = share_run_password_file($run_dir);
+		if ($password_file === null || !is_file($password_file)) {
+			return true;
+		}
+		$size = @filesize($password_file);
+		if ($size === false || $size > 256) {
+			return false;
+		}
+		$stored = @file_get_contents($password_file);
+		if (!is_string($stored)) {
+			return false;
+		}
+		$stored = trim($stored);
+		if ($stored === "") {
+			return false;
+		}
+		if (is_string($candidate) && $candidate !== "" && share_password_hash_matches($stored, $candidate)) {
+			return true;
+		}
+		if (session_status() === PHP_SESSION_NONE) {
+			@session_start();
+		}
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			return !empty($_SESSION[share_run_password_session_key($run_dir)]);
+		}
+		return false;
+	}
+
+	function share_remember_run_auth($run_dir) {
+		if (session_status() === PHP_SESSION_NONE) {
+			@session_start();
+		}
+		if (session_status() === PHP_SESSION_ACTIVE) {
+			$_SESSION[share_run_password_session_key($run_dir)] = true;
+		}
+	}
+
+	function respond_with_password_required() {
+		http_response_code(403);
+		header('Content-Type: application/json; charset=utf-8');
+		header('X-Content-Type-Options: nosniff');
+		echo json_encode(["error" => "Password required"]);
+		exit(1);
+	}
+
 	function share_path_is_within($path, $directory) {
 		$dir_real = realpath($directory);
 		$path_real = realpath($path);

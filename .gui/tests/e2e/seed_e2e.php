@@ -45,6 +45,21 @@ function e2e_csv($path, array $header, array $rows) {
 	fclose($fh);
 }
 
+function e2e_zip($path, array $entries) {
+	if (!class_exists('ZipArchive')) {
+		return;
+	}
+	@unlink($path);
+	$zip = new ZipArchive();
+	if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+		return;
+	}
+	foreach ($entries as $name => $content) {
+		$zip->addFromString($name, $content);
+	}
+	$zip->close();
+}
+
 function e2e_seed_run($run_dir, string $uuid, array $options = []) {
 	$malicious = !empty($options['malicious']);
 	$password = $options['password'] ?? null;
@@ -209,6 +224,20 @@ e2e_put($tools . '/auto_optimizer_learning.json', json_encode([
 		'result_names' => ['RESULT=min'],
 	]],
 ], JSON_PRETTY_PRINT));
+
+foreach (['e2e_exp', 'e2e_protected'] as $zip_experiment) {
+	$zip_run = $shares . '/e2e_user/' . $zip_experiment . '/0';
+	e2e_zip($zip_run . '/everything_but_singleruns_zip', [
+		'results.csv' => (string) @file_get_contents($zip_run . '/results.csv'),
+		'outfile' => (string) @file_get_contents($zip_run . '/outfile'),
+	]);
+}
+
+$symlink_run = $shares . '/e2e_user/e2e_symlink/0';
+@mkdir($symlink_run, 0777, true);
+@symlink($shares . '/e2e_user/e2e_exp/0/outfile', $symlink_run . '/link_out');
+@mkdir($shares . '/e2e_user/e2e_symlink_run', 0777, true);
+@symlink($shares . '/e2e_user/e2e_exp/0', $shares . '/e2e_user/e2e_symlink_run/0');
 
 chmod($shares . '/e2e_user', 0777);
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($shares . '/e2e_user', FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $item) {

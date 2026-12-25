@@ -360,6 +360,29 @@
 		return $path;
 	}
 
+	function share_path_contains_symlink($path) {
+		if (!is_string($path) || $path === "") {
+			return false;
+		}
+		$current = strpos($path, "/") === 0 ? "/" : "";
+		foreach (explode("/", $path) as $part) {
+			if ($part === "" || $part === ".") {
+				continue;
+			}
+			if ($current === "") {
+				$current = $part;
+			} elseif ($current === "/") {
+				$current .= $part;
+			} else {
+				$current .= "/" . $part;
+			}
+			if (is_link($current)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	function share_is_blocked_upload_filename($filename) {
 		if (!is_string($filename) || $filename === "") {
 			return true;

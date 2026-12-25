@@ -13,7 +13,8 @@
 
 	$shares_real = realpath($GLOBALS["sharesPath"]);
 	$real = realpath($file);
-	if ($shares_real === false || $real === false || !is_file($real)
+	if (share_path_contains_symlink($file)
+		|| $shares_real === false || $real === false || !is_file($real)
 		|| strpos($real, rtrim($shares_real, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) !== 0
 		|| basename($real) !== "profile_svg"
 		|| !is_valid_svg_file($real)) {

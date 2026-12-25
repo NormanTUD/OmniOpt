@@ -447,7 +447,30 @@
 		}
 	}
 
-	if ($user_id !== null && $experiment_name !== null && ($num_offered_files > 0 || isset($_GET["update"]))) {
+	if ($user_id !== null && $experiment_name !== null && $num_offered_files > 0) {
+		foreach ($offered_files as $offered_file) {
+			if (!is_array($offered_file)) {
+				continue;
+			}
+			$check_file = $offered_file["file"] ?? null;
+			$check_name = $offered_file["filename"] ?? null;
+			if (!is_string($check_file) || !$check_file || !file_exists($check_file) || !filesize($check_file)
+				|| !is_string($check_name) || $check_name === "") {
+				continue;
+			}
+			$safe_check_name = share_validate_relative_path($check_name);
+			if ($safe_check_name === null) {
+				print("Error sharing the job. Invalid file name.\n");
+				exit(1);
+			}
+			if (preg_match("/\.svg$/i", $safe_check_name)) {
+				$safe_check_name = "profile_svg";
+			}
+			if (share_is_blocked_upload_filename($safe_check_name)) {
+				print("Error sharing the job. This file type is not allowed.\n");
+				exit(1);
+			}
+		}
 		$userFolder = get_user_folder($uuid_folder, $user_id, $experiment_name);
 		if(!$userFolder) {
 			die("Could not create user folder");

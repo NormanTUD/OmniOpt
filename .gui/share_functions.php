@@ -3571,8 +3571,9 @@
 
 	function get_offered_files($acceptable_files, $acceptable_file_names, $i) {
 		foreach ($acceptable_files as $acceptable_file) {
+			$tmp_name = $_FILES[$acceptable_file]['tmp_name'] ?? null;
 			$offered_files[$acceptable_file] = array(
-				"file" => $_FILES[$acceptable_file]['tmp_name'] ?? null,
+				"file" => is_string($tmp_name) && $tmp_name !== "" ? $tmp_name : null,
 				"filename" => $acceptable_file_names[$i]
 			);
 			$i++;
